@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/doctrine-schema": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\DoctrineSchema\\DoctrineSchemaBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/packages\/ibexa_doctrine_schema.yaml": {
+                    "contents": "cGFyYW1ldGVyczoKICAgIGRhdGFiYXNlX2NoYXJzZXQ6ICclZW52KERBVEFCQVNFX0NIQVJTRVQpJScKICAgICMgY29sbGF0aW9uIGN1cnJlbnRseSBoYXMgZWZmZWN0IG9uIE15U1FMIG9ubHkKICAgIGRhdGFiYXNlX2NvbGxhdGlvbjogJyVlbnYoREFUQUJBU0VfQ09MTEFUSU9OKSUnCgojIElmIHlvdSBhcmUgbm90IHVzaW5nIE15U1FMLCB5b3UgY2FuIGNvbW1lbnQtb3V0IHRoaXMgc2VjdGlvbgppYmV4YV9kb2N0cmluZV9zY2hlbWE6CiAgICB0YWJsZXM6CiAgICAgICAgb3B0aW9uczoKICAgICAgICAgICAgY2hhcnNldDogJyVkYXRhYmFzZV9jaGFyc2V0JScKICAgICAgICAgICAgY29sbGF0ZTogJyVkYXRhYmFzZV9jb2xsYXRpb24lJwo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcRG9jdHJpbmVTY2hlbWFcXERvY3RyaW5lU2NoZW1hQnVuZGxlIjogWyJhbGwiXQogIH0sCiAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

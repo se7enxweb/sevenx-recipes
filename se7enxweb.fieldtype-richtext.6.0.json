@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/fieldtype-richtext": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\FieldTypeRichText\\IbexaFieldTypeRichTextBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/packages\/ibexa_richtext.yaml": {
+                    "contents": "aWJleGFfZmllbGR0eXBlX3JpY2h0ZXh0OgogICAgZW5hYmxlZF9hdHRyaWJ1dGVfdHlwZXM6CiAgICAgICAgLSBudW1iZXIKICAgICAgICAtIHN0cmluZwogICAgICAgIC0gYm9vbGVhbgogICAgICAgIC0gY2hvaWNlCiAgICAgICAgLSBsaW5rCg==",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcRmllbGRUeXBlUmljaFRleHRcXEliZXhhRmllbGRUeXBlUmljaFRleHRCdW5kbGUiOiBbImFsbCJdCiAgfSwKICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iCiAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

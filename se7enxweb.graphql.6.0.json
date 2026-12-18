@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/graphql": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\GraphQL\\IbexaGraphQLBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcR3JhcGhRTFxcSWJleGFHcmFwaFFMQnVuZGxlIjogWyJhbGwiXQogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

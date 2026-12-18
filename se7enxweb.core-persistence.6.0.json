@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/core-persistence": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\CorePersistence\\IbexaCorePersistenceBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQ29yZVBlcnNpc3RlbmNlXFxJYmV4YUNvcmVQZXJzaXN0ZW5jZUJ1bmRsZSI6IFsiYWxsIl0KICB9Cn0K",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

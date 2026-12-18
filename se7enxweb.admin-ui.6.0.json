@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/admin-ui": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\AdminUi\\IbexaAdminUiBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/ibexa_admin_ui.yaml": {
+                    "contents": "aWJleGEuYWRtaW5fdWk6CiAgICByZXNvdXJjZTogJ0BJYmV4YUFkbWluVWlCdW5kbGUvUmVzb3VyY2VzL2NvbmZpZy9yb3V0aW5nLnlhbWwnCiAgICBkZWZhdWx0czoKICAgICAgICBzaXRlYWNjZXNzX2dyb3VwX3doaXRlbGlzdDogJyVhZG1pbl9ncm91cF9uYW1lJScKCmliZXhhLmFkbWluX3VpLnJlc3Q6CiAgICByZXNvdXJjZTogJ0BJYmV4YUFkbWluVWlCdW5kbGUvUmVzb3VyY2VzL2NvbmZpZy9yb3V0aW5nX3Jlc3QueWFtbCcKICAgIHByZWZpeDogJyVpYmV4YS5yZXN0LnBhdGhfcHJlZml4JScK",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQWRtaW5VaVxcSWJleGFBZG1pblVpQnVuZGxlIjogWyJhbGwiXQogIH0sCiAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

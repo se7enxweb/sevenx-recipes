@@ -1,0 +1,32 @@
+{
+    "manifests": {
+        "se7enxweb\/solr": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\Solr\\IbexaSolrBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                },
+                "env": {
+                    "SOLR_DSN": "http:\/\/localhost:8983\/solr",
+                    "SOLR_CORE": "collection1"
+                }
+            },
+            "files": {
+                "config\/packages\/ibexa_solr.yaml": {
+                    "contents": "IyBCYXNlIGNvbmZpZ3VyYXRpb24gZm9yIFNvbHIsIGZvciBtb3JlIG9wdGlvbnMgc2VlOiBodHRwczovL2RvYy5pYmV4YS5jby9lbi9sYXRlc3QvZ3VpZGUvc2VhcmNoL3NlYXJjaC8jc29sci1idW5kbGUKIyBDYW4gaGF2ZSBzZXZlcmFsIGNvbm5lY3Rpb25zIHVzZWQgYnkgZWFjaCBJYmV4YSBSZXBvc2l0b3JpZXMgaW4gaWJleGEueWFtbAoKaWJleGFfc29scjoKICAgIGVuZHBvaW50czoKICAgICAgICBlbmRwb2ludDA6CiAgICAgICAgICAgIGRzbjogJyVlbnYoc3RyaW5nOlNPTFJfRFNOKSUnCiAgICAgICAgICAgIGNvcmU6ICclZW52KHN0cmluZzpTT0xSX0NPUkUpJScKICAgIGNvbm5lY3Rpb25zOgogICAgICAgIGRlZmF1bHQ6CiAgICAgICAgICAgIGVudHJ5X2VuZHBvaW50czoKICAgICAgICAgICAgICAgIC0gZW5kcG9pbnQwCiAgICAgICAgICAgIG1hcHBpbmc6CiAgICAgICAgICAgICAgICBkZWZhdWx0OiBlbmRwb2ludDAK",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcU29sclxcSWJleGFTb2xyQnVuZGxlIjogWyJhbGwiXQogIH0sCiAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogIH0sCiAgImVudiI6IHsKICAgICJTT0xSX0RTTiI6ICJodHRwOi8vbG9jYWxob3N0Ojg5ODMvc29sciIsCiAgICAiU09MUl9DT1JFIjogImNvbGxlY3Rpb24xIgogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

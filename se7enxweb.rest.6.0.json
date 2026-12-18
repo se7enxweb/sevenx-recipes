@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/rest": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\Rest\\IbexaRestBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/ibexa_rest.yaml": {
+                    "contents": "aWJleGEucmVzdDoKICAgIHJlc291cmNlOiAnQEliZXhhUmVzdEJ1bmRsZS9SZXNvdXJjZXMvY29uZmlnL3JvdXRpbmcueW1sJwogICAgcHJlZml4OiAnJWliZXhhLnJlc3QucGF0aF9wcmVmaXglJwoKaWJleGEucmVzdC5vcHRpb25zOgogICAgcmVzb3VyY2U6ICdASWJleGFSZXN0QnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55bWwnCiAgICBwcmVmaXg6ICclaWJleGEucmVzdC5wYXRoX3ByZWZpeCUnCiAgICB0eXBlOiByZXN0X29wdGlvbnMK",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcUmVzdFxcSWJleGFSZXN0QnVuZGxlIjogWyJhbGwiXQogIH0sCiAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

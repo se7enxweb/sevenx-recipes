@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/system-info": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\SystemInfo\\IbexaSystemInfoBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/ibexa_system_info.yaml": {
+                    "contents": "aWJleGEuc3lzdGVtX2luZm86CiAgcmVzb3VyY2U6ICdASWJleGFTeXN0ZW1JbmZvQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sJwo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcU3lzdGVtSW5mb1xcSWJleGFTeXN0ZW1JbmZvQnVuZGxlIjogWyJhbGwiXQogIH0sCiAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

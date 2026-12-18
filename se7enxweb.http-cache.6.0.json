@@ -1,0 +1,32 @@
+{
+    "manifests": {
+        "se7enxweb\/http-cache": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\HttpCache\\IbexaHttpCacheBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/packages\/ibexa_http_cache.yaml": {
+                    "contents": "IyMgRk9TSHR0cENhY2hlIENvbmZpZ3VyYXRpb24KZm9zX2h0dHBfY2FjaGU6CiAgICBjYWNoZV9jb250cm9sOgogICAgICAgIHJ1bGVzOgogICAgICAgICAgICAjIE1ha2Ugc3VyZSBhbHJlYWR5IGNhY2hlYWJsZSAoZnJlc2gpIHJlc3BvbnNlcyBmcm9tIEliZXhhIHdoaWNoIGFyZSBlcnJvcnMvcmVkaXJlY3QgZ2V0cyBsb3dlciB0dGwgKHRoZW4gZGVmYXVsdF90dGwpCiAgICAgICAgICAgIC0gICBtYXRjaDoKICAgICAgICAgICAgICAgICAgICBtYXRjaF9yZXNwb25zZTogInJlc3BvbnNlLmlzRnJlc2goKSAmJiAoIHJlc3BvbnNlLmlzU2VydmVyRXJyb3IoKSB8fCByZXNwb25zZS5pc0NsaWVudEVycm9yKCkgfHwgcmVzcG9uc2UuaXNSZWRpcmVjdCgpICkiCiAgICAgICAgICAgICAgICBoZWFkZXJzOgogICAgICAgICAgICAgICAgICAgIG92ZXJ3cml0ZTogdHJ1ZQogICAgICAgICAgICAgICAgICAgIGNhY2hlX2NvbnRyb2w6CiAgICAgICAgICAgICAgICAgICAgICAgIG1heF9hZ2U6IDUKICAgICAgICAgICAgICAgICAgICAgICAgc19tYXhhZ2U6IDIwCiAgICAgICAgICAgICMgRXhhbXBsZSBvZiBwZXJmb3JtYW5jZSB0dW5pbmcsIGZvcmNlIFRUTCBvbiA0MDQgcGFnZXMgdG8gYXZvaWQgY3Jhd2xlcnMgLyAuLi4gdGFraW5nIHRvIG11Y2ggbG9hZAogICAgICAgICAgICAjIFNob3VsZCBub3QgYmUgc2V0IHRvIGhpZ2gsIGFzIGNhY2hlZCA0MDQncyBjYW4gY2F1c2UgaXNzdWVzIGZvciBmdXR1cmUgcm91dGVzLCB1cmwgYWxpYXNlcywgd2lsZGNhcmRzLCAuLgogICAgICAgICAgICAtICAgbWF0Y2g6CiAgICAgICAgICAgICAgICAgICAgbWF0Y2hfcmVzcG9uc2U6ICIhcmVzcG9uc2UuaXNGcmVzaCgpICYmIHJlc3BvbnNlLmlzTm90Rm91bmQoKSIKICAgICAgICAgICAgICAgIGhlYWRlcnM6CiAgICAgICAgICAgICAgICAgICAgb3ZlcndyaXRlOiB0cnVlCiAgICAgICAgICAgICAgICAgICAgY2FjaGVfY29udHJvbDoKICAgICAgICAgICAgICAgICAgICAgICAgcHVibGljOiB0cnVlCiAgICAgICAgICAgICAgICAgICAgICAgIG1heF9hZ2U6IDAKICAgICAgICAgICAgICAgICAgICAgICAgc19tYXhhZ2U6IDIwCg==",
+                    "executable": false
+                },
+                "config\/routes\/ibexa_http_cache.yaml": {
+                    "contents": "aWJleGEuaHR0cF9jYWNoZToKICAgIHJlc291cmNlOiAnQEliZXhhSHR0cENhY2hlQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55bWwnCg==",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcSHR0cENhY2hlXFxJYmV4YUh0dHBDYWNoZUJ1bmRsZSI6IFsiYWxsIl0KICB9LAogICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgImNvbmZpZy8iOiAiJUNPTkZJR19ESVIlLyIKICB9Cn0K",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}
