@@ -24,7 +24,8 @@ the following resolution to decide which directory to serve:
 |---------------------|--------------------------|-------------------------|--------------------|-------------|
 | `4.6`               | `dev-4.6`                | `1.0.x-dev`             | `1.0`              | **`1.0`**   |
 | `4.6.x-LB`         | `dev-4.6.x-LB`           | `1.2.x-dev`             | `1.2`              | **`1.2`**   |
-| `master`            | `dev-master`             | `1.3.x-dev`             | `1.3`              | **`1.3`**   |
+| `5.x` (was `master`) | `5.x-dev`               | none (numeric branch)   | `5.9999999`        | **`5.1`**   |
+| `6.0`               | `6.0.x-dev`              | none (numeric branch)   | `6.0`              | **`6.0`**   |
 | `5.x-LB`           | `dev-5.x-LB`             | `1.4.x-dev`             | `1.4`              | **`1.4`**   |
 
 > The `4.6.x-dev` slot is what a project requiring `"se7enxweb/exponential-platform-dxp": "4.6.x-dev"`
@@ -34,6 +35,11 @@ the following resolution to decide which directory to serve:
 > security configuration of the Ibexa 4.6 recipe, Encore 3, webpack pinned to 5.106.2 because
 > later webpack 5 releases removed what Encore 3 copyFiles needs). The other slots ship the 5.0
 > frontend build (`@ibexa/frontend-config` v5) with Encore 6, which works with current webpack 5.
+>
+> The `5.x` branch (renamed from `master`) is numeric, so its branch alias does not apply either:
+> Flex normalises `5.x-dev` to `5.9999999` and takes the highest slot at or below it, `5.1`.
+> `5.1` is a copy of `1.3` (DXP 5.x, no Legacy Bridge), so a `5.x-dev` project gets exactly what a
+> `dev-master` project got from `1.3`. Keep `1.3` and `5.1` in step. `6.0.x-dev` selects `6.0`.
 >
 > The `5.0` slot is present for historical reasons / fallback. Do not delete either slot.
 
@@ -47,6 +53,8 @@ the following resolution to decide which directory to serve:
 | `1.4`       | Ibexa DXP 5.x + eZ Publish Legacy Bridge ← **you are here** | `se7enxweb/exponential-platform-dxp/1.4/` |
 | `4.6.x-dev` | Ibexa DXP 4.6 (4.6 frontend build; v4x skeleton)    | `se7enxweb/exponential-platform-dxp/4.6.x-dev/`  |
 | `5.0`       | Legacy / historical                                | `se7enxweb/exponential-platform-dxp/5.0/`         |
+| `5.1`       | Ibexa DXP 5.x — pure (copy of `1.3`, for the `5.x` branch) | `se7enxweb/exponential-platform-dxp/5.1/`  |
+| `6.0`       | Ibexa DXP 6.0 — upstream `ibexa/oss` 6.0 recipe, Symfony 8 | `se7enxweb/exponential-platform-dxp/6.0/`  |
 
 ### Stale / unregistered directories (do not use)
 
@@ -127,7 +135,7 @@ and its `composer.json` requires `"se7enxweb/exponential-platform-dxp": "dev-5.x
 1. Create the directory, e.g. `se7enxweb/exponential-platform-dxp/1.5/`.
 2. Add the version string to the `recipes` array in `index.json`:
    ```json
-   "se7enxweb/exponential-platform-dxp": ["1.0","1.2","1.3","1.4","1.5","4.6.x-dev","5.0"]
+   "se7enxweb/exponential-platform-dxp": ["1.0","1.2","1.3","1.4","1.5","4.6.x-dev","5.0","5.1","6.0"]
    ```
 3. Add a matching `branch-alias` entry in the **package repo's** `composer.json`
    on the relevant branch so Flex normalises to the new slot number.
