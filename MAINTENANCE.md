@@ -27,6 +27,7 @@ the following resolution to decide which directory to serve:
 | `5.x` (was `master`) | `5.x-dev`               | none (numeric branch)   | `5.9999999`        | **`5.1`**   |
 | `6.0`               | `6.0.x-dev`              | none (numeric branch)   | `6.0`              | **`6.0`**   |
 | `5.x-LB`           | `dev-5.x-LB`             | `1.4.x-dev`             | `1.4`              | **`1.4`**   |
+| `6.x-LB`           | `dev-6.x-LB`             | `1.5.x-dev`             | `1.5`              | **`1.5`**   |
 
 > The `4.6.x-dev` slot is what a project requiring `"se7enxweb/exponential-platform-dxp": "4.6.x-dev"`
 > gets, which is how `exponential-platform-v4x-dxp-skeleton` installs: a numeric branch (`4.6`)
@@ -51,6 +52,7 @@ the following resolution to decide which directory to serve:
 | `1.2`       | Ibexa DXP 4.6 + eZ Publish Legacy Bridge           | `se7enxweb/exponential-platform-dxp/1.2/`         |
 | `1.3`       | Ibexa DXP 5.x — pure (no Legacy Bridge)            | `se7enxweb/exponential-platform-dxp/1.3/`         |
 | `1.4`       | Ibexa DXP 5.x + eZ Publish Legacy Bridge ← **you are here** | `se7enxweb/exponential-platform-dxp/1.4/` |
+| `1.5`       | DXP 6.0 + Legacy Bridge 6.x: the `6.0` slot plus the legacy files, bundles and scripts of `1.4` | `se7enxweb/exponential-platform-dxp/1.5/` |
 | `4.6.x-dev` | Ibexa DXP 4.6 (4.6 frontend build; v4x skeleton)    | `se7enxweb/exponential-platform-dxp/4.6.x-dev/`  |
 | `5.0`       | Legacy / historical                                | `se7enxweb/exponential-platform-dxp/5.0/`         |
 | `5.1`       | Ibexa DXP 5.x — pure (copy of `1.3`, for the `5.x` branch) | `se7enxweb/exponential-platform-dxp/5.1/`  |
