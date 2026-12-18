@@ -1,0 +1,35 @@
+{
+    "manifests": {
+        "se7enxweb\/exponential-platform-dxp-core": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\Core\\IbexaCoreBundle": [
+                        "all"
+                    ],
+                    "Ibexa\\Bundle\\LegacySearchEngine\\IbexaLegacySearchEngineBundle": [
+                        "all"
+                    ],
+                    "Ibexa\\Bundle\\IO\\IbexaIOBundle": [
+                        "all"
+                    ],
+                    "Ibexa\\Bundle\\Debug\\IbexaDebugBundle": [
+                        "dev",
+                        "test",
+                        "behat"
+                    ],
+                    "Ibexa\\Bundle\\RepositoryInstaller\\IbexaRepositoryInstallerBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQ29yZVxcSWJleGFDb3JlQnVuZGxlIjogWyJhbGwiXSwKICAgICJJYmV4YVxcQnVuZGxlXFxMZWdhY3lTZWFyY2hFbmdpbmVcXEliZXhhTGVnYWN5U2VhcmNoRW5naW5lQnVuZGxlIjogWyJhbGwiXSwKICAgICJJYmV4YVxcQnVuZGxlXFxJT1xcSWJleGFJT0J1bmRsZSI6IFsiYWxsIl0sCiAgICAiSWJleGFcXEJ1bmRsZVxcRGVidWdcXEliZXhhRGVidWdCdW5kbGUiOiBbImRldiIsICJ0ZXN0IiwgImJlaGF0Il0sCiAgICAiSWJleGFcXEJ1bmRsZVxcUmVwb3NpdG9yeUluc3RhbGxlclxcSWJleGFSZXBvc2l0b3J5SW5zdGFsbGVyQnVuZGxlIjogWyJhbGwiXQogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

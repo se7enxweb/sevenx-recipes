@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/admin-ui-assets": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\AdminUiAssets\\IbexaAdminUiAssetsBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQWRtaW5VaUFzc2V0c1xcSWJleGFBZG1pblVpQXNzZXRzQnVuZGxlIjogWyJhbGwiXQogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/cron": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\Cron\\IbexaCronBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQ3JvblxcSWJleGFDcm9uQnVuZGxlIjogWyJhbGwiXQogIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

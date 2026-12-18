@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/twig-components": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\TwigComponents\\IbexaTwigComponentsBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/packages\/ibexa_twig_components.yaml": {
+                    "contents": "IyMgVW5jb21tZW50IGFuZCBjaGFuZ2UgY29uZmlndXJhdGlvbiBiZWxvdyBpZiB5b3Ugd2lzaCB0byBjb25maWd1cmUgdHdpZyBjb21wb25lbnRzCgojaWJleGFfdHdpZ19jb21wb25lbnRzOgojICAgIGV4YW1wbGVfY29tcG9uZW50c19ncm91cDoKIyAgICAgICAgZXhhbXBsZV9odG1sX2NvbXBvbmVudDoKIyAgICAgICAgICAgIHR5cGU6IGh0bWwKIyAgICAgICAgICAgIGFyZ3VtZW50czoKIyAgICAgICAgICAgICAgICBjb250ZW50OiAnc29tZSBleGFtcGxlIGh0bWwgY29udGVudCcK",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImFsaWFzZXMiOiBbXSwKICAgICJidW5kbGVzIjogewogICAgICAgICJJYmV4YVxcQnVuZGxlXFxUd2lnQ29tcG9uZW50c1xcSWJleGFUd2lnQ29tcG9uZW50c0J1bmRsZSI6IFsiYWxsIl0KICAgIH0sCiAgICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogICAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

@@ -5,14 +5,38 @@
         "sevenx-dxp": "se7enxweb/exponential-platform-dxp"
     },
     "recipes": {
+        "se7enxweb/admin-ui": [
+            "6.0"
+        ],
+        "se7enxweb/admin-ui-assets": [
+            "6.0"
+        ],
         "se7enxweb/content-browser": [
             "1.4"
+        ],
+        "se7enxweb/content-forms": [
+            "6.0"
+        ],
+        "se7enxweb/core-persistence": [
+            "6.0"
+        ],
+        "se7enxweb/core-search": [
+            "6.0"
+        ],
+        "se7enxweb/cron": [
+            "6.0"
+        ],
+        "se7enxweb/design-engine": [
+            "6.0"
+        ],
+        "se7enxweb/design-system-twig": [
+            "6.0"
         ],
         "se7enxweb/doctrine-dbal-schema": [
             "1.0"
         ],
-        "se7enxweb/ezplatform-solr-search-engine": [
-            "3.3"
+        "se7enxweb/doctrine-schema": [
+            "6.0"
         ],
         "se7enxweb/exponential-platform-dxp": [
             "1.0",
@@ -24,14 +48,62 @@
             "5.1",
             "6.0"
         ],
+        "se7enxweb/exponential-platform-dxp-core": [
+            "6.0"
+        ],
+        "se7enxweb/ezplatform-solr-search-engine": [
+            "3.3"
+        ],
+        "se7enxweb/fieldtype-matrix": [
+            "6.0"
+        ],
+        "se7enxweb/fieldtype-query": [
+            "6.0"
+        ],
+        "se7enxweb/fieldtype-richtext": [
+            "6.0"
+        ],
+        "se7enxweb/graphql": [
+            "6.0"
+        ],
+        "se7enxweb/http-cache": [
+            "6.0"
+        ],
         "se7enxweb/layouts-core": [
             "1.4"
+        ],
+        "se7enxweb/messenger": [
+            "6.0"
+        ],
+        "se7enxweb/notifications": [
+            "6.0"
+        ],
+        "se7enxweb/rest": [
+            "6.0"
+        ],
+        "se7enxweb/search": [
+            "6.0"
         ],
         "se7enxweb/site-bundle": [
             "3.1"
         ],
+        "se7enxweb/solr": [
+            "6.0"
+        ],
+        "se7enxweb/standard-design": [
+            "6.0"
+        ],
+        "se7enxweb/system-info": [
+            "6.0"
+        ],
         "se7enxweb/tagsbundle": [
             "5.0"
+        ],
+        "se7enxweb/twig-components": [
+            "6.0"
+        ],
+        "se7enxweb/user": [
+            "6.0"
         ]
     },
     "recipe-conflicts": [],

@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/standard-design": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\StandardDesign\\IbexaStandardDesignBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcU3RhbmRhcmREZXNpZ25cXEliZXhhU3RhbmRhcmREZXNpZ25CdW5kbGUiOiBbImFsbCJdCiAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

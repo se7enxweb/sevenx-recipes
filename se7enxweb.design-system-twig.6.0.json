@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/design-system-twig": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\DesignSystemTwig\\IbexaDesignSystemTwigBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImFsaWFzZXMiOiBbXSwKICAgICJidW5kbGVzIjogewogICAgICAgICJJYmV4YVxcQnVuZGxlXFxEZXNpZ25TeXN0ZW1Ud2lnXFxJYmV4YURlc2lnblN5c3RlbVR3aWdCdW5kbGUiOiBbImFsbCJdCiAgICB9Cn0K",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

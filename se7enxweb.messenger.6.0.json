@@ -1,0 +1,21 @@
+{
+    "manifests": {
+        "se7enxweb\/messenger": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\Messenger\\IbexaMessengerBundle": [
+                        "all"
+                    ]
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImFsaWFzZXMiOiBbXSwKICAgICJidW5kbGVzIjogewogICAgICAgICJJYmV4YVxcQnVuZGxlXFxNZXNzZW5nZXJcXEliZXhhTWVzc2VuZ2VyQnVuZGxlIjogWyJhbGwiXQogICAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

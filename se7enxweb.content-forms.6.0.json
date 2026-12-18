@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/content-forms": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\ContentForms\\IbexaContentFormsBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/ibexa_content_forms.yaml": {
+                    "contents": "aWJleGEuY29udGVudF9mb3JtczoKICAgIHJlc291cmNlOiAnQEliZXhhQ29udGVudEZvcm1zQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sJwo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcQ29udGVudEZvcm1zXFxJYmV4YUNvbnRlbnRGb3Jtc0J1bmRsZSI6IFsiYWxsIl0KICB9LAogICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgImNvbmZpZy8iOiAiJUNPTkZJR19ESVIlLyIKICB9Cn0K",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}

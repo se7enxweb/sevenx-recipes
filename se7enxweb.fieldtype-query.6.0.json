@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/fieldtype-query": {
+            "manifest": {
+                "aliases": [],
+                "bundles": {
+                    "Ibexa\\Bundle\\FieldTypeQuery\\IbexaFieldTypeQueryBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/ibexa_fieldtype_query.yaml": {
+                    "contents": "aWJleGEuZmllbGRfdHlwZV9xdWVyeToKICAgIHJlc291cmNlOiAnQEliZXhhRmllbGRUeXBlUXVlcnlCdW5kbGUvUmVzb3VyY2VzL2NvbmZpZy9yb3V0aW5nL3Jlc3QueWFtbCcK",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10sCiAgImJ1bmRsZXMiOiB7CiAgICAiSWJleGFcXEJ1bmRsZVxcRmllbGRUeXBlUXVlcnlcXEliZXhhRmllbGRUeXBlUXVlcnlCdW5kbGUiOiBbImFsbCJdCiAgfSwKICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iCiAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "c930907458c582135769010017bd9b4b0a268cc1"
+        }
+    }
+}
