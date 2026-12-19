@@ -103,7 +103,7 @@
                     "executable": false
                 },
                 "config\/packages\/synergy.yaml": {
-                    "contents": "IyA3eCBTeW5lcmd5IGlzIG9uZSBwYWNrYWdlIHdpdGggZXZlcnkgU3ltZm9ueSBjb21wb25lbnQsIGxpa2Ugc3ltZm9ueS9zeW1mb255LgojIEZyYW1ld29ya0J1bmRsZSA3LjQgc3dpdGNoZXMgYSBmZWF0dXJlIG9mZiBieSBkZWZhdWx0IHdoZW4gaXQgcnVucyBmcm9tIHN1Y2ggYQojIGZ1bGwtc3RhY2sgcGFja2FnZSAodGhlIFN5bWZvbnlcQnVuZGxlXEZ1bGxTdGFjayBjbGFzcyBleGlzdHMpLCB3aGVyZSBhIHByb2plY3QKIyBvbiB0aGUgc2VwYXJhdGUgc3ltZm9ueS8qIHBhY2thZ2VzIGdldHMgaXQgb24gYXMgc29vbiBhcyB0aGUgcGFja2FnZSBpcwojIGluc3RhbGxlZC4gQSBwcm9qZWN0IG9uIFN5bmVyZ3kgdHVybnMgb24gaGVyZSB3aGF0IGFuIEV4cG9uZW50aWFsIFBsYXRmb3JtCiMgcHJvamVjdCBvbiB0aGUgc2VwYXJhdGUgcGFja2FnZXMgaGFzIG9uLCBhbmQgdGhlIGZlYXR1cmVzIHdob3NlIGNsYXNzZXMKIyBidW5kbGVzIGZpbmQgaW4gU3luZXJneSBhbmQgdXNlIChBUEkgUGxhdGZvcm0gcmVnaXN0ZXJzIEpzb25TdHJlYW1lciBzZXJ2aWNlcwojIHdoZW4gdGhlIGNsYXNzZXMgZXhpc3QpLgpmcmFtZXdvcms6CiAgICBmb3JtOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgIGNzcmZfcHJvdGVjdGlvbjoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICBhc3NldHM6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgaHR0cF9jbGllbnQ6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgbm90aWZpZXI6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgcHJvcGVydHlfaW5mbzoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICBzZXJpYWxpemVyOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgICAgICBlbmFibGVfYXR0cmlidXRlczogdHJ1ZQogICAgdmFsaWRhdGlvbjoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICAgICAgZW5hYmxlX2F0dHJpYnV0ZXM6IHRydWUKICAgIHdlYl9saW5rOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgIHR5cGVfaW5mbzoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICBqc29uX3N0cmVhbWVyOgogICAgICAgIGVuYWJsZWQ6IHRydWUK",
+                    "contents": "IyA3eCBTeW5lcmd5IGlzIG9uZSBwYWNrYWdlIHdpdGggZXZlcnkgU3ltZm9ueSBjb21wb25lbnQsIGxpa2Ugc3ltZm9ueS9zeW1mb255LgojIEZyYW1ld29ya0J1bmRsZSA3LjQgc3dpdGNoZXMgYSBmZWF0dXJlIG9mZiBieSBkZWZhdWx0IHdoZW4gaXQgcnVucyBmcm9tIHN1Y2ggYQojIGZ1bGwtc3RhY2sgcGFja2FnZSAodGhlIFN5bWZvbnlcQnVuZGxlXEZ1bGxTdGFjayBjbGFzcyBleGlzdHMpLCB3aGVyZSBhIHByb2plY3QKIyBvbiB0aGUgc2VwYXJhdGUgc3ltZm9ueS8qIHBhY2thZ2VzIGdldHMgaXQgb24gYXMgc29vbiBhcyB0aGUgcGFja2FnZSBpcwojIGluc3RhbGxlZC4gQSBwcm9qZWN0IG9uIFN5bmVyZ3kgdHVybnMgb24gaGVyZSB3aGF0IGFuIEV4cG9uZW50aWFsIFBsYXRmb3JtCiMgcHJvamVjdCBvbiB0aGUgc2VwYXJhdGUgcGFja2FnZXMgaGFzIG9uLCBhbmQgdGhlIGZlYXR1cmVzIHdob3NlIGNsYXNzZXMKIyBidW5kbGVzIGZpbmQgaW4gU3luZXJneSBhbmQgdXNlIChBUEkgUGxhdGZvcm0gcmVnaXN0ZXJzIEpzb25TdHJlYW1lciBzZXJ2aWNlcwojIHdoZW4gdGhlIGNsYXNzZXMgZXhpc3QpLgpmcmFtZXdvcms6CiAgICBmb3JtOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgIGNzcmZfcHJvdGVjdGlvbjoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICBhc3NldHM6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgaHR0cF9jbGllbnQ6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgbm90aWZpZXI6CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAgcHJvcGVydHlfaW5mbzoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICBzZXJpYWxpemVyOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgICAgICBlbmFibGVfYXR0cmlidXRlczogdHJ1ZQogICAgdmFsaWRhdGlvbjoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICAgICAgZW5hYmxlX2F0dHJpYnV0ZXM6IHRydWUKICAgIHdlYl9saW5rOgogICAgICAgIGVuYWJsZWQ6IHRydWUKICAgIHVpZDoKICAgICAgICBlbmFibGVkOiB0cnVlCiAgICB0eXBlX2luZm86CiAgICAgICAgZW5hYmxlZDogdHJ1ZQogICAganNvbl9zdHJlYW1lcjoKICAgICAgICBlbmFibGVkOiB0cnVlCg==",
                     "executable": false
                 },
                 "config\/packages\/translation.yaml": {
@@ -165,9 +165,17 @@
                 "templates\/base.html.twig": {
                     "contents": "PCFET0NUWVBFIGh0bWw+CjxodG1sPgogICAgPGhlYWQ+CiAgICAgICAgPG1ldGEgY2hhcnNldD0iVVRGLTgiPgogICAgICAgIDx0aXRsZT57JSBibG9jayB0aXRsZSAlfVdlbGNvbWUheyUgZW5kYmxvY2sgJX08L3RpdGxlPgogICAgICAgIDxsaW5rIHJlbD0iaWNvbiIgaHJlZj0iZGF0YTppbWFnZS9zdmcreG1sLDxzdmcgeG1sbnM9JTIyaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmclMjIgdmlld0JveD0lMjIwIDAgMTI4IDEyOCUyMj48dGV4dCB5PSUyMjEuMmVtJTIyIGZvbnQtc2l6ZT0lMjI5NiUyMj7imqvvuI88L3RleHQ+PHRleHQgeT0lMjIxLjNlbSUyMiB4PSUyMjAuMmVtJTIyIGZvbnQtc2l6ZT0lMjI3NiUyMiBmaWxsPSUyMiUyM2ZmZiUyMj5zZjwvdGV4dD48L3N2Zz4iPgogICAgICAgIHslIGJsb2NrIHN0eWxlc2hlZXRzICV9CiAgICAgICAgeyUgZW5kYmxvY2sgJX0KCiAgICAgICAgeyUgYmxvY2sgamF2YXNjcmlwdHMgJX0KICAgICAgICB7JSBlbmRibG9jayAlfQoKICAgICAgICB7JSBzZXQgZnJhbmtlbnBocF9ob3RfcmVsb2FkID0gYXBwLnJlcXVlc3Quc2VydmVyLmdldCgnRlJBTktFTlBIUF9IT1RfUkVMT0FEJykgJX0KICAgICAgICB7JSBpZiBmcmFua2VucGhwX2hvdF9yZWxvYWQgJX0KICAgICAgICA8bWV0YSBuYW1lPSJmcmFua2VucGhwLWhvdC1yZWxvYWQ6dXJsIiBjb250ZW50PSJ7eyBmcmFua2VucGhwX2hvdF9yZWxvYWQgfX0iPgogICAgICAgIDxzY3JpcHQgc3JjPSJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL2lkaW9tb3JwaCI+PC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCBzcmM9Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9ucG0vZnJhbmtlbnBocC1ob3QtcmVsb2FkLytlc20iIHR5cGU9Im1vZHVsZSI+PC9zY3JpcHQ+CiAgICAgICAgeyUgZW5kaWYgJX0KICAgIDwvaGVhZD4KICAgIDxib2R5PgogICAgICAgIHslIGJsb2NrIGJvZHkgJX17JSBlbmRibG9jayAlfQogICAgPC9ib2R5Pgo8L2h0bWw+Cg==",
                     "executable": false
+                },
+                "src\/Controller\/.gitignore": {
+                    "contents": "IyBUaGUgY29udHJvbGxlcnMgb2YgdGhlIHByb2plY3QuIFRoaXMgZmlsZSBrZWVwcyB0aGUgZGlyZWN0b3J5LCB3aGljaCBjb25maWcvcm91dGVzCiMgaW1wb3J0cywgaW4gdGhlIHJlY2lwZTogRmxleCBkb2VzIG5vdCBpbnN0YWxsIGVtcHR5IGZpbGVzLgo=",
+                    "executable": false
+                },
+                "translations\/.gitignore": {
+                    "contents": "IyBUaGUgdHJhbnNsYXRpb25zIG9mIHRoZSBwcm9qZWN0LiBUaGlzIGZpbGUga2VlcHMgdGhlIGRpcmVjdG9yeSBpbiB0aGUgcmVjaXBlOgojIEZsZXggZG9lcyBub3QgaW5zdGFsbCBlbXB0eSBmaWxlcy4K",
+                    "executable": false
                 }
             },
-            "ref": "78b921bc63ea69e566142f6da0958cc462ee8f5b"
+            "ref": "1811d379df9524c94d9e1d22cfcb339f7024a752"
         }
     }
 }
