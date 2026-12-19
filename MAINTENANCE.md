@@ -37,6 +37,10 @@ the following resolution to decide which directory to serve:
 > later webpack 5 releases removed what Encore 3 copyFiles needs). The other slots ship the 5.0
 > frontend build (`@ibexa/frontend-config` v5) with Encore 6, which works with current webpack 5.
 >
+> The `4.6` slot is a copy of `4.6.x-dev` for released 4.6 versions of the metapackage: a tag such
+> as `v4.6.33.1` normalises to `4.6`, and without a `4.6` slot the highest slot at or below it would
+> be `1.5` (the 6.x Legacy Bridge slot). Keep `4.6` and `4.6.x-dev` in step.
+>
 > The `5.x` branch (renamed from `master`) is numeric, so its branch alias does not apply either:
 > Flex normalises `5.x-dev` to `5.9999999` and takes the highest slot at or below it, `5.1`.
 > `5.1` is a copy of `1.3` (DXP 5.x, no Legacy Bridge), so a `5.x-dev` project gets exactly what a
