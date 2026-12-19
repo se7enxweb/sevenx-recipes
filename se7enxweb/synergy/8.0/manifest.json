@@ -25,7 +25,8 @@
         ".editorconfig": ".editorconfig",
         ".symfony.local.yaml": ".symfony.local.yaml",
         "templates/": "templates/",
-        "translations/": "translations/"
+        "translations/": "translations/",
+        "AGENTS.md": "AGENTS.md"
     },
     "env": {
         "APP_ENV": "dev",

@@ -158,7 +158,7 @@ and its `composer.json` requires `"se7enxweb/exponential-platform-dxp": "dev-5.x
 
 7x Synergy replaces `symfony/symfony` and every Symfony component and bundle, so Flex never installs
 those packages and never runs their recipes. Slot `8.0` carries the recipes those packages would have
-brought, from symfony/recipes: console 5.3, framework-bundle, routing, property-info, validator,
+brought, from symfony/recipes (including the AGENTS.md of framework-bundle 8.2): console 5.3, framework-bundle, routing, property-info, validator,
 security-bundle, security-csrf, twig-bundle, translation, mailer, messenger, debug-bundle and
 web-profiler-bundle 8.2, and uid 7.0. Their bundles, files, environment variables, gitignore entries
 and composer scripts are merged; the recipes' own conflict, alias and docker-compose entries are left
