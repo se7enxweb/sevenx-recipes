@@ -163,3 +163,15 @@ security-bundle, security-csrf, twig-bundle, translation, mailer, messenger, deb
 web-profiler-bundle 8.2, and uid 7.0. Their bundles, files, environment variables, gitignore entries
 and composer scripts are merged; the recipes' own conflict, alias and docker-compose entries are left
 out. Synergy 8.x versions (8.1.x-dev to 8.3.x-dev) all normalise to slot 8.0.
+
+Slots `7.4` and `5.4` are built the same way for the 7x Synergy 7.4 line (Exponential Platform DXP 5,
+skeleton `5.x`) and the 5.4 line (the DXP 4.6 lines): for every package above, the symfony/recipes slot
+Flex would have picked for that package at Symfony 7.4 or 5.4. Slot `7.4` takes console 5.3,
+framework-bundle, routing and security-bundle 7.4, property-info and web-profiler-bundle 7.3, validator
+and uid 7.0, twig-bundle 6.4, translation 6.3, messenger 6.0, debug-bundle 5.3 and mailer 4.3 (there is
+no security-csrf recipe below 8.2). Slot `5.4` takes console, routing, validator, security-bundle,
+translation, debug-bundle and web-profiler-bundle 5.3, framework-bundle, twig-bundle and messenger 5.4
+and mailer 4.3 (property-info, security-csrf and uid have no recipe at or below 5.4). Both carry
+`config/packages/synergy.yaml` of slot `8.0`, and their `symfony-cmd` composer scripts run as
+`bin/console` PHP scripts, because Synergy replaces symfony/console. Synergy 7.4.x selects `7.4`,
+Synergy 5.4.x selects `5.4`.
