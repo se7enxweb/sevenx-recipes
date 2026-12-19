@@ -26,3 +26,5 @@ framework:
         enable_annotations: true
     web_link:
         enabled: true
+    uid:
+        enabled: true

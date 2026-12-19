@@ -1,0 +1,2 @@
+# The controllers of the project. This file keeps the directory, which config/routes
+# imports, in the recipe: Flex does not install empty files.

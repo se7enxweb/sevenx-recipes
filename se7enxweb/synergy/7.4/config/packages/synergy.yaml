@@ -27,6 +27,8 @@ framework:
         enable_attributes: true
     web_link:
         enabled: true
+    uid:
+        enabled: true
     type_info:
         enabled: true
     json_streamer:
