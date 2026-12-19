@@ -6,27 +6,45 @@
     },
     "recipes": {
         "se7enxweb/admin-ui": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/admin-ui-assets": [
+            "4.6",
+            "5.0",
             "6.0"
+        ],
+        "se7enxweb/behat": [
+            "4.6",
+            "5.0"
         ],
         "se7enxweb/content-browser": [
             "1.4"
         ],
         "se7enxweb/content-forms": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/core-persistence": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/core-search": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/cron": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/design-engine": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/design-system-twig": [
@@ -36,6 +54,8 @@
             "1.0"
         ],
         "se7enxweb/doctrine-schema": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/exponential-platform-dxp": [
@@ -50,24 +70,36 @@
             "6.0"
         ],
         "se7enxweb/exponential-platform-dxp-core": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/ezplatform-solr-search-engine": [
             "3.3"
         ],
         "se7enxweb/fieldtype-matrix": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/fieldtype-query": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/fieldtype-richtext": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/graphql": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/http-cache": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/layouts-core": [
@@ -77,21 +109,35 @@
             "6.0"
         ],
         "se7enxweb/notifications": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
+        "se7enxweb/rector": [
+            "4.6",
+            "5.0"
+        ],
         "se7enxweb/rest": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/search": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/site-bundle": [
             "3.1"
         ],
         "se7enxweb/solr": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/standard-design": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/synergy": [
@@ -100,15 +146,21 @@
             "8.0"
         ],
         "se7enxweb/system-info": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/tagsbundle": [
             "5.0"
         ],
         "se7enxweb/twig-components": [
+            "4.6",
+            "5.0",
             "6.0"
         ],
         "se7enxweb/user": [
+            "4.6",
+            "5.0",
             "6.0"
         ]
     },

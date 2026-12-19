@@ -1,0 +1,28 @@
+{
+    "manifests": {
+        "se7enxweb\/rector": {
+            "manifest": {
+                "bundles": [],
+                "copy-from-recipe": {
+                    "rector.config.js": "rector.config.js",
+                    "rector.php": "rector.php"
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiBbXSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJyZWN0b3IuY29uZmlnLmpzIjogInJlY3Rvci5jb25maWcuanMiLAogICAgICAgICJyZWN0b3IucGhwIjogInJlY3Rvci5waHAiCiAgICB9Cn0K",
+                    "executable": false
+                },
+                "rector.config.js": {
+                    "contents": "bW9kdWxlLmV4cG9ydHMgPSB7CiAgICBjb25maWc6IHsKICAgICAgICBwYXRoczogWwogICAgICAgICAgICB7CiAgICAgICAgICAgICAgICBpbnB1dDogJ3NyYy9idW5kbGUvUmVzb3VyY2VzL3B1YmxpYycsCiAgICAgICAgICAgICAgICBvdXRwdXQ6ICdzcmMvYnVuZGxlL1Jlc291cmNlcy9wdWJsaWMnLAogICAgICAgICAgICB9LAogICAgICAgICAgICB7CiAgICAgICAgICAgICAgICBpbnB1dDogJ3NyYy9idW5kbGUvdWktZGV2L3NyYy9tb2R1bGVzJywKICAgICAgICAgICAgICAgIG91dHB1dDogJ3NyYy9idW5kbGUvdWktZGV2L3NyYy9tb2R1bGVzJywKICAgICAgICAgICAgfSwKICAgICAgICBdLAogICAgICAgIC8vIHByZXR0aWVyQ29uZmlnUGF0aDogJ3BhdGhUb1ByZXR0aWVyQ29uZmlnRmlsZScsCiAgICB9LAogICAgcGx1Z2luczogKHBsdWdpbnMpID0+IHsKICAgICAgICAvLyBtb2RpZnkgZW5hYmxlZCBwbHVnaW5zCiAgICAgICAgcmV0dXJuIHBsdWdpbnM7CiAgICB9LAogICAgcGx1Z2luc0NvbmZpZzogKGNvbmZpZykgPT4gewogICAgICAgIC8vIG1vZGlmeSBwbHVnaW5zIGNvbmZpZwogICAgICAgIHJldHVybiBjb25maWc7CiAgICB9LAp9Owo=",
+                    "executable": false
+                },
+                "rector.php": {
+                    "contents": "PD9waHAKCi8qKgogKiBAY29weXJpZ2h0IENvcHlyaWdodCAoQykgSWJleGEgQVMuIEFsbCByaWdodHMgcmVzZXJ2ZWQuCiAqIEBsaWNlbnNlIEZvciBmdWxsIGNvcHlyaWdodCBhbmQgbGljZW5zZSBpbmZvcm1hdGlvbiB2aWV3IExJQ0VOU0UgZmlsZSBkaXN0cmlidXRlZCB3aXRoIHRoaXMgc291cmNlIGNvZGUuCiAqLwpkZWNsYXJlKHN0cmljdF90eXBlcz0xKTsKCnVzZSBJYmV4YVxDb250cmFjdHNcUmVjdG9yXFNldHNcSWJleGFTZXRMaXN0Owp1c2UgUmVjdG9yXENvbmZpZ1xSZWN0b3JDb25maWc7CgpyZXR1cm4gUmVjdG9yQ29uZmlnOjpjb25maWd1cmUoKQogICAtPndpdGhQYXRocygKICAgICAgIFsKICAgICAgICAgICBfX0RJUl9fIC4gJy9zcmMnLCAvLyBzZWUgaWYgaXQgbWF0Y2hlcyB5b3VyIHByb2plY3Qgc3RydWN0dXJlCiAgICAgICAgICAgX19ESVJfXyAuICcvdGVzdHMnCiAgICAgICBdCiAgICkKICAgLT53aXRoU2V0cygKICAgICAgIFsKICAgICAgICAgICBJYmV4YVNldExpc3Q6OklCRVhBXzUwLT52YWx1ZSAvLyBydWxlIHNldCBmb3IgdXBncmFkaW5nIHRvIEliZXhhIERYUCA1LjAKICAgICAgIF0KICAgKTsK",
+                    "executable": false
+                }
+            },
+            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+        }
+    }
+}
