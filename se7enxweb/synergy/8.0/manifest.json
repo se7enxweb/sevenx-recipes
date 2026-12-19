@@ -53,8 +53,8 @@
         "/vendor/"
     ],
     "composer-scripts": {
-        "cache:clear": "symfony-cmd",
-        "assets:install %PUBLIC_DIR%": "symfony-cmd"
+        "bin/console cache:clear": "php-script",
+        "bin/console assets:install %PUBLIC_DIR%": "php-script"
     },
     "dotenv": {
         "dev": {
