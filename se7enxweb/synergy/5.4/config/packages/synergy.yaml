@@ -14,8 +14,6 @@ framework:
         enabled: true
     http_client:
         enabled: true
-    lock:
-        enabled: true
     notifier:
         enabled: true
     property_info:
