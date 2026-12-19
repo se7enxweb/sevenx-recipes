@@ -1,21 +1,27 @@
 {
     "manifests": {
-        "se7enxweb/tagsbundle": {
+        "se7enxweb\/tagsbundle": {
             "manifest": {
                 "bundles": {
-                    "Netgen\\TagsBundle\\NetgenTagsBundle": ["all"]
+                    "Netgen\\TagsBundle\\NetgenTagsBundle": [
+                        "all"
+                    ]
                 },
                 "copy-from-recipe": {
-                    "config/": "%CONFIG_DIR%/"
+                    "config\/": "%CONFIG_DIR%\/"
                 }
             },
             "files": {
-                "config/routes/netgen_tags.yaml": {
-                    "contents": ["netgen_tags:", "    resource: \"@NetgenTagsBundle/Resources/config/routing.yaml\"", ""],
+                "config\/routes\/netgen_tags.yaml": {
+                    "contents": "bmV0Z2VuX3RhZ3M6CiAgICByZXNvdXJjZTogIkBOZXRnZW5UYWdzQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sIgo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcVGFnc0J1bmRsZVxcTmV0Z2VuVGFnc0J1bmRsZSI6IFsiYWxsIl0KICAgIH0sCiAgICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogICAgfQp9Cg==",
                     "executable": false
                 }
             },
-            "ref": "2ad788f0459b0106a24e7d4d0abee684c96ba786"
+            "ref": "6bdb4570eecf0db4c8ebe8201c106212e953f95c"
         }
     }
 }
