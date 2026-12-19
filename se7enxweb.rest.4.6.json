@@ -1,0 +1,16 @@
+{
+    "manifests": {
+        "se7enxweb\/rest": {
+            "manifest": {
+                "bundles": []
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiBbXQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+        }
+    }
+}

@@ -1,0 +1,23 @@
+{
+    "manifests": {
+        "se7enxweb\/twig-components": {
+            "manifest": {
+                "bundles": {
+                    "Ibexa\\Bundle\\TwigComponents\\IbexaTwigComponentsBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkliZXhhXFxCdW5kbGVcXFR3aWdDb21wb25lbnRzXFxJYmV4YVR3aWdDb21wb25lbnRzQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0KICAgIH0sCiAgICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogICAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+        }
+    }
+}

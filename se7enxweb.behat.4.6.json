@@ -1,0 +1,45 @@
+{
+    "manifests": {
+        "se7enxweb\/behat": {
+            "manifest": {
+                "bundles": {
+                    "FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle": [
+                        "test",
+                        "behat"
+                    ],
+                    "Ibexa\\Bundle\\Behat\\IbexaBehatBundle": [
+                        "behat"
+                    ]
+                },
+                "copy-from-package": {
+                    "behat_ibexa_oss.yaml": "behat_ibexa_oss.yaml",
+                    "behat_ibexa_headless.yaml": "behat_ibexa_headless.yaml",
+                    "behat_ibexa_experience.yaml": "behat_ibexa_experience.yaml",
+                    "behat_ibexa_commerce.yaml": "behat_ibexa_commerce.yaml"
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/packages\/behat\/monolog.yaml": {
+                    "contents": "bW9ub2xvZzoKICAgIGhhbmRsZXJzOgogICAgICAgIHRyYXZpczoKICAgICAgICAgICAgdHlwZTogc3RyZWFtCiAgICAgICAgICAgIGxldmVsOiBlcnJvcgo=",
+                    "executable": false
+                },
+                "config\/routes\/behat\/graphiql.yaml": {
+                    "contents": "b3ZlcmJsb2dfZ3JhcGhpcWw6CiAgICByZXNvdXJjZTogIkBPdmVyYmxvZ0dyYXBoaVFMQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy54bWwiCg==",
+                    "executable": false
+                },
+                "config\/routes\/behat\/ibexa_behat.yaml": {
+                    "contents": "aWJleGEuYmVoYXQ6CiAgICByZXNvdXJjZTogJ0BJYmV4YUJlaGF0QnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sJwo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MueWFtbCI6ICJiZWhhdF9pYmV4YV9vc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2hlYWRsZXNzLnlhbWwiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2V4cGVyaWVuY2UueWFtbCI6ICJiZWhhdF9pYmV4YV9leHBlcmllbmNlLnlhbWwiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS55YW1sIjogImJlaGF0X2liZXhhX2NvbW1lcmNlLnlhbWwiCiAgICB9LAogICAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAgICAgImNvbmZpZy8iOiAiJUNPTkZJR19ESVIlLyIKICAgIH0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+        }
+    }
+}

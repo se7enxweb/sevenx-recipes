@@ -1,0 +1,23 @@
+{
+    "manifests": {
+        "se7enxweb\/rector": {
+            "manifest": {
+                "bundles": [],
+                "copy-from-recipe": {
+                    "rector.php": "rector.php"
+                }
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiBbXSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJyZWN0b3IucGhwIjogInJlY3Rvci5waHAiCiAgICB9Cn0K",
+                    "executable": false
+                },
+                "rector.php": {
+                    "contents": "PD9waHAKCi8qKgogKiBAY29weXJpZ2h0IENvcHlyaWdodCAoQykgSWJleGEgQVMuIEFsbCByaWdodHMgcmVzZXJ2ZWQuCiAqIEBsaWNlbnNlIEZvciBmdWxsIGNvcHlyaWdodCBhbmQgbGljZW5zZSBpbmZvcm1hdGlvbiB2aWV3IExJQ0VOU0UgZmlsZSBkaXN0cmlidXRlZCB3aXRoIHRoaXMgc291cmNlIGNvZGUuCiAqLwpkZWNsYXJlKHN0cmljdF90eXBlcz0xKTsKCnVzZSBJYmV4YVxDb250cmFjdHNcUmVjdG9yXFNldHNcSWJleGFTZXRMaXN0Owp1c2UgUmVjdG9yXENvbmZpZ1xSZWN0b3JDb25maWc7CgpyZXR1cm4gUmVjdG9yQ29uZmlnOjpjb25maWd1cmUoKQogICAtPndpdGhQYXRocygKICAgICAgIFsKICAgICAgICAgICBfX0RJUl9fIC4gJy9zcmMnLCAvLyBzZWUgaWYgaXQgbWF0Y2hlcyB5b3VyIHByb2plY3Qgc3RydWN0dXJlCiAgICAgICAgICAgX19ESVJfXyAuICcvdGVzdHMnCiAgICAgICBdCiAgICkKICAgLT53aXRoU2V0cygKICAgICAgIFsKICAgICAgICAgICBJYmV4YVNldExpc3Q6OklCRVhBXzQ2LT52YWx1ZSAvLyBydWxlIHNldCBmb3IgdXBncmFkaW5nIHRvIEliZXhhIERYUCA0LjYKICAgICAgIF0KICAgKTsK",
+                    "executable": false
+                }
+            },
+            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+        }
+    }
+}
