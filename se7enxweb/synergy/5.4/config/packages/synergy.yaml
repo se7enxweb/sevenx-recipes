@@ -1,10 +1,30 @@
 # 7x Synergy is one package with every Symfony component, like symfony/symfony.
-# FrameworkBundle switches forms and CSRF protection off by default when it runs
-# from such a full-stack package (the Symfony\Bundle\FullStack class exists), so
-# a project on Synergy turns them on here, as a project on the separate
-# symfony/form and symfony/security-csrf packages gets them by default.
+# FrameworkBundle 5.4 switches a feature off by default when it runs from such a
+# full-stack package (the Symfony\Bundle\FullStack class exists), where a project
+# on the separate symfony/* packages gets it on as soon as the package is
+# installed. A project on Synergy turns on here what an Exponential Platform
+# project on the separate packages has on, including the annotation (attribute)
+# mapping of the validator and the serializer.
 framework:
     form:
         enabled: true
     csrf_protection:
+        enabled: true
+    assets:
+        enabled: true
+    http_client:
+        enabled: true
+    lock:
+        enabled: true
+    notifier:
+        enabled: true
+    property_info:
+        enabled: true
+    serializer:
+        enabled: true
+        enable_annotations: true
+    validation:
+        enabled: true
+        enable_annotations: true
+    web_link:
         enabled: true
