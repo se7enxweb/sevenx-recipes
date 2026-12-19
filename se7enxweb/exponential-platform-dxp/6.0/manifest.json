@@ -1,52 +1,149 @@
 {
-  "aliases": ["exponential-dxp", "exponential-platform-dxp"],
+  "aliases": [
+    "exponential-dxp",
+    "exponential-platform-dxp"
+  ],
   "bundles": {
-    "Symfony\\Bundle\\FrameworkBundle\\FrameworkBundle": ["all"],
-    "Symfony\\Bundle\\SecurityBundle\\SecurityBundle": ["all"],
-    "Symfony\\Bundle\\TwigBundle\\TwigBundle": ["all"],
-    "Symfony\\Bundle\\MonologBundle\\MonologBundle": ["all"],
-    "Symfony\\WebpackEncoreBundle\\WebpackEncoreBundle": ["all"],
-    "Doctrine\\Bundle\\DoctrineBundle\\DoctrineBundle": ["all"],
-    "Doctrine\\Bundle\\MigrationsBundle\\DoctrineMigrationsBundle": ["all"],
-    "Bazinga\\Bundle\\JsTranslationBundle\\BazingaJsTranslationBundle": ["all"],
-    "FOS\\JsRoutingBundle\\FOSJsRoutingBundle": ["all"],
-    "FOS\\HttpCacheBundle\\FOSHttpCacheBundle": ["all"],
-    "JMS\\TranslationBundle\\JMSTranslationBundle": ["all"],
-    "Liip\\ImagineBundle\\LiipImagineBundle": ["all"],
-    "Nelmio\\CorsBundle\\NelmioCorsBundle": ["all"],
-    "Oneup\\FlysystemBundle\\OneupFlysystemBundle": ["all"],
-    "Knp\\Bundle\\MenuBundle\\KnpMenuBundle": ["all"],
-    "Ibexa\\Bundle\\Core\\IbexaCoreBundle": ["all"],
-    "Ibexa\\Bundle\\CorePersistence\\IbexaCorePersistenceBundle": ["all"],
-    "Ibexa\\Bundle\\CoreSearch\\IbexaCoreSearchBundle": ["all"],
-    "Ibexa\\Bundle\\LegacySearchEngine\\IbexaLegacySearchEngineBundle": ["all"],
-    "Ibexa\\Bundle\\IO\\IbexaIOBundle": ["all"],
-    "Ibexa\\Bundle\\Debug\\IbexaDebugBundle": ["dev", "test", "behat"],
-    "Ibexa\\Bundle\\HttpCache\\IbexaHttpCacheBundle": ["all"],
-    "Ibexa\\Bundle\\Rest\\IbexaRestBundle": ["all"],
-    "Ibexa\\Bundle\\Solr\\IbexaSolrBundle": ["all"],
-    "Ibexa\\Bundle\\SystemInfo\\IbexaSystemInfoBundle": ["all"],
-    "Ibexa\\Bundle\\Cron\\IbexaCronBundle": ["all"],
-    "Ibexa\\Bundle\\RepositoryInstaller\\IbexaRepositoryInstallerBundle": ["all"],
-    "Ibexa\\Bundle\\DoctrineSchema\\DoctrineSchemaBundle": ["all"],
-    "Ibexa\\Bundle\\ContentForms\\IbexaContentFormsBundle": ["all"],
-    "Ibexa\\Bundle\\DesignEngine\\IbexaDesignEngineBundle": ["all"],
-    "Ibexa\\Bundle\\StandardDesign\\IbexaStandardDesignBundle": ["all"],
-    "Ibexa\\Bundle\\FieldTypeRichText\\IbexaFieldTypeRichTextBundle": ["all"],
-    "Ibexa\\Bundle\\AdminUi\\IbexaAdminUiBundle": ["all"],
-    "Ibexa\\Bundle\\User\\IbexaUserBundle": ["all"],
-    "Ibexa\\Bundle\\AdminUiAssets\\IbexaAdminUiAssetsBundle": ["all"],
-    "Ibexa\\Bundle\\FieldTypeMatrix\\IbexaFieldTypeMatrixBundle": ["all"],
-    "Ibexa\\Bundle\\GraphQL\\IbexaGraphQLBundle": ["all"],
-    "Ibexa\\Bundle\\FieldTypeQuery\\IbexaFieldTypeQueryBundle": ["all"],
-    "Ibexa\\Bundle\\Search\\IbexaSearchBundle": ["all"],
-    "Ibexa\\Bundle\\Notifications\\IbexaNotificationsBundle": ["all"],
-    "Overblog\\GraphQLBundle\\OverblogGraphQLBundle": ["all"],
-    "Twig\\Extra\\TwigExtraBundle\\TwigExtraBundle": ["all"],
-    "BabDev\\PagerfantaBundle\\BabDevPagerfantaBundle": ["all"],
-    "Lexik\\Bundle\\JWTAuthenticationBundle\\LexikJWTAuthenticationBundle": ["all"],
-    "Ibexa\\Bundle\\TwigComponents\\IbexaTwigComponentsBundle": ["all"],
-    "Ibexa\\Bundle\\Messenger\\IbexaMessengerBundle": ["all"]
+    "Symfony\\Bundle\\FrameworkBundle\\FrameworkBundle": [
+      "all"
+    ],
+    "Symfony\\Bundle\\SecurityBundle\\SecurityBundle": [
+      "all"
+    ],
+    "Symfony\\Bundle\\TwigBundle\\TwigBundle": [
+      "all"
+    ],
+    "Symfony\\Bundle\\MonologBundle\\MonologBundle": [
+      "all"
+    ],
+    "Symfony\\WebpackEncoreBundle\\WebpackEncoreBundle": [
+      "all"
+    ],
+    "Doctrine\\Bundle\\DoctrineBundle\\DoctrineBundle": [
+      "all"
+    ],
+    "Doctrine\\Bundle\\MigrationsBundle\\DoctrineMigrationsBundle": [
+      "all"
+    ],
+    "Bazinga\\Bundle\\JsTranslationBundle\\BazingaJsTranslationBundle": [
+      "all"
+    ],
+    "FOS\\JsRoutingBundle\\FOSJsRoutingBundle": [
+      "all"
+    ],
+    "FOS\\HttpCacheBundle\\FOSHttpCacheBundle": [
+      "all"
+    ],
+    "JMS\\TranslationBundle\\JMSTranslationBundle": [
+      "all"
+    ],
+    "Liip\\ImagineBundle\\LiipImagineBundle": [
+      "all"
+    ],
+    "Nelmio\\CorsBundle\\NelmioCorsBundle": [
+      "all"
+    ],
+    "Oneup\\FlysystemBundle\\OneupFlysystemBundle": [
+      "all"
+    ],
+    "Knp\\Bundle\\MenuBundle\\KnpMenuBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Core\\IbexaCoreBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\CorePersistence\\IbexaCorePersistenceBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\CoreSearch\\IbexaCoreSearchBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\LegacySearchEngine\\IbexaLegacySearchEngineBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\IO\\IbexaIOBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Debug\\IbexaDebugBundle": [
+      "dev",
+      "test",
+      "behat"
+    ],
+    "Ibexa\\Bundle\\HttpCache\\IbexaHttpCacheBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Rest\\IbexaRestBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Solr\\IbexaSolrBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\SystemInfo\\IbexaSystemInfoBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Cron\\IbexaCronBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\RepositoryInstaller\\IbexaRepositoryInstallerBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\DoctrineSchema\\DoctrineSchemaBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\ContentForms\\IbexaContentFormsBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\DesignEngine\\IbexaDesignEngineBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\StandardDesign\\IbexaStandardDesignBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\FieldTypeRichText\\IbexaFieldTypeRichTextBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\AdminUi\\IbexaAdminUiBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\User\\IbexaUserBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\AdminUiAssets\\IbexaAdminUiAssetsBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\FieldTypeMatrix\\IbexaFieldTypeMatrixBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\GraphQL\\IbexaGraphQLBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\FieldTypeQuery\\IbexaFieldTypeQueryBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Search\\IbexaSearchBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Notifications\\IbexaNotificationsBundle": [
+      "all"
+    ],
+    "Overblog\\GraphQLBundle\\OverblogGraphQLBundle": [
+      "all"
+    ],
+    "Twig\\Extra\\TwigExtraBundle\\TwigExtraBundle": [
+      "all"
+    ],
+    "BabDev\\PagerfantaBundle\\BabDevPagerfantaBundle": [
+      "all"
+    ],
+    "Lexik\\Bundle\\JWTAuthenticationBundle\\LexikJWTAuthenticationBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\TwigComponents\\IbexaTwigComponentsBundle": [
+      "all"
+    ],
+    "Ibexa\\Bundle\\Messenger\\IbexaMessengerBundle": [
+      "all"
+    ]
   },
   "copy-from-recipe": {
     "config/": "%CONFIG_DIR%/",
@@ -86,19 +183,19 @@
     "IBEXA_EDITION": "oss"
   },
   "composer-scripts": {
-    "cache:clear": "symfony-cmd",
-    "assets:install %PUBLIC_DIR%": "symfony-cmd",
+    "bin/console cache:clear": "php-script",
+    "bin/console assets:install %PUBLIC_DIR%": "php-script",
     "yarn install": "script",
     "yarn ibexa-generate-tsconfig --use-relative-paths": "script",
-    "ibexa:encore:compile --config-name app": "symfony-cmd",
-    "bazinga:js-translation:dump %PUBLIC_DIR%/assets --merge-domains": "symfony-cmd",
-    "ibexa:encore:compile --frontend-configs-name ibexa": "symfony-cmd",
-    "ibexa:encore:compile --frontend-configs-name internals": "symfony-cmd",
-    "ibexa:encore:compile --frontend-configs-name libs": "symfony-cmd",
-    "ibexa:encore:compile --frontend-configs-name richtext": "symfony-cmd",
-    "ibexa:encore:compile": "symfony-cmd"
+    "bin/console ibexa:encore:compile --config-name app": "php-script",
+    "bin/console bazinga:js-translation:dump %PUBLIC_DIR%/assets --merge-domains": "php-script",
+    "bin/console ibexa:encore:compile --frontend-configs-name ibexa": "php-script",
+    "bin/console ibexa:encore:compile --frontend-configs-name internals": "php-script",
+    "bin/console ibexa:encore:compile --frontend-configs-name libs": "php-script",
+    "bin/console ibexa:encore:compile --frontend-configs-name richtext": "php-script",
+    "bin/console ibexa:encore:compile": "php-script"
   },
-    "gitignore": [
-        "/tsconfig.ibexa.json"
-    ]
+  "gitignore": [
+    "/tsconfig.ibexa.json"
+  ]
 }

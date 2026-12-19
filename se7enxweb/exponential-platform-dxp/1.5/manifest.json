@@ -191,19 +191,19 @@
         "IBEXA_EDITION": "oss"
     },
     "composer-scripts": {
-        "cache:clear": "symfony-cmd",
-        "assets:install %PUBLIC_DIR%": "symfony-cmd",
+        "bin/console cache:clear": "php-script",
+        "bin/console assets:install %PUBLIC_DIR%": "php-script",
         "yarn install": "script",
         "yarn ibexa-generate-tsconfig --use-relative-paths": "script",
-        "ibexa:encore:compile --config-name app": "symfony-cmd",
-        "bazinga:js-translation:dump %PUBLIC_DIR%/assets --merge-domains": "symfony-cmd",
-        "ibexa:encore:compile --frontend-configs-name ibexa": "symfony-cmd",
-        "ibexa:encore:compile --frontend-configs-name internals": "symfony-cmd",
-        "ibexa:encore:compile --frontend-configs-name libs": "symfony-cmd",
-        "ibexa:encore:compile --frontend-configs-name richtext": "symfony-cmd",
-        "ibexa:encore:compile": "symfony-cmd",
+        "bin/console ibexa:encore:compile --config-name app": "php-script",
+        "bin/console bazinga:js-translation:dump %PUBLIC_DIR%/assets --merge-domains": "php-script",
+        "bin/console ibexa:encore:compile --frontend-configs-name ibexa": "php-script",
+        "bin/console ibexa:encore:compile --frontend-configs-name internals": "php-script",
+        "bin/console ibexa:encore:compile --frontend-configs-name libs": "php-script",
+        "bin/console ibexa:encore:compile --frontend-configs-name richtext": "php-script",
+        "bin/console ibexa:encore:compile": "php-script",
         "bin/install-legacy-links": "php-script",
-        "ezpublish:legacy:script bin/php/ezpgenerateautoloads.php": "symfony-cmd"
+        "bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php": "php-script"
     },
     "gitignore": [
         "/tsconfig.ibexa.json"
