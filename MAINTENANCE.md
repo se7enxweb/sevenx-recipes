@@ -175,3 +175,13 @@ and mailer 4.3 (property-info, security-csrf and uid have no recipe at or below 
 `config/packages/synergy.yaml` of slot `8.0`, and their `symfony-cmd` composer scripts run as
 `bin/console` PHP scripts, because Synergy replaces symfony/console. Synergy 7.4.x selects `7.4`,
 Synergy 5.4.x selects `5.4`.
+
+Flex drops a recipe version when a locked package matches a `recipe-conflicts` entry of an endpoint index,
+but it looks packages up by name only. On Synergy `symfony/framework-bundle` is never a locked package, so
+the upstream conflicts on it never apply: a Synergy 7.4 project got webpack-encore-bundle recipe 2.3, which
+is written for FrameworkBundle 8.2 (its `asset:` key fails to load on 7.4). `index.json` therefore carries,
+for every upstream recipe conflict on a package Synergy replaces, the same constraint on
+`se7enxweb/synergy` (Synergy versions follow the Symfony versions). Conflicts on other packages
+(symfony/flex, doctrine/*, phpunit ...) stay with the upstream index. Refresh the list from the
+`recipe-conflicts` of https://raw.githubusercontent.com/symfony/recipes/flex/main/index.json when upstream
+adds conflicts.
