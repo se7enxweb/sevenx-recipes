@@ -1,0 +1,19 @@
+{
+    "manifests": {
+        "se7enxweb\/exponential-platform-dxp": {
+            "manifest": {
+                "aliases": [
+                    "exponential-dxp",
+                    "exponential-platform-dxp"
+                ]
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImFsaWFzZXMiOiBbCiAgICAgICAgImV4cG9uZW50aWFsLWR4cCIsCiAgICAgICAgImV4cG9uZW50aWFsLXBsYXRmb3JtLWR4cCIKICAgIF0KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "5d06bbb26a2846c974956404208cf82bc0bfa3f6"
+        }
+    }
+}

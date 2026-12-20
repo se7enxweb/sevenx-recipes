@@ -41,6 +41,13 @@ the following resolution to decide which directory to serve:
 > as `v4.6.33.1` normalises to `4.6`, and without a `4.6` slot the highest slot at or below it would
 > be `1.5` (the 6.x Legacy Bridge slot). Keep `4.6` and `4.6.x-dev` in step.
 >
+> The `2.5` and `3.3` slots exist so that the eZ Platform 2.5 and 3.3 lines of the metapackage
+> (tags `v2.5.32.N`, `v3.3.44.N`, normalised to `2.5` and `3.3`) do not fall through to `1.5`, the
+> 6.x Legacy Bridge slot, whose Ibexa 6 bundles do not exist in those stacks. They are deliberately
+> empty (manifest only): the projects on those lines (Exponential Platform Nexus 1.0/1.1, Platform
+> Legacy 3.x) commit their own configuration, as they did when they required `se7enxweb/oss`, which
+> has no recipe.
+>
 > The `5.x` branch (renamed from `master`) is numeric, so its branch alias does not apply either:
 > Flex normalises `5.x-dev` to `5.9999999` and takes the highest slot at or below it, `5.1`.
 > `5.1` is a copy of `1.3` (DXP 5.x, no Legacy Bridge), so a `5.x-dev` project gets exactly what a
@@ -58,6 +65,8 @@ the following resolution to decide which directory to serve:
 | `1.4`       | Ibexa DXP 5.x + eZ Publish Legacy Bridge ← **you are here** | `se7enxweb/exponential-platform-dxp/1.4/` |
 | `1.5`       | DXP 6.0 + Legacy Bridge 6.x: the `6.0` slot plus the legacy files, bundles and scripts of `1.4` | `se7enxweb/exponential-platform-dxp/1.5/` |
 | `4.6.x-dev` | Ibexa DXP 4.6 (4.6 frontend build; v4x skeleton)    | `se7enxweb/exponential-platform-dxp/4.6.x-dev/`  |
+| `2.5`       | eZ Platform 2.5 line (`v2.5.x.y`): manifest only, no files or bundles | `se7enxweb/exponential-platform-dxp/2.5/` |
+| `3.3`       | eZ Platform 3.3 line (`v3.3.x.y`): manifest only, no files or bundles | `se7enxweb/exponential-platform-dxp/3.3/` |
 | `5.0`       | Legacy / historical                                | `se7enxweb/exponential-platform-dxp/5.0/`         |
 | `5.1`       | Ibexa DXP 5.x — pure (copy of `1.3`, for the `5.x` branch) | `se7enxweb/exponential-platform-dxp/5.1/`  |
 | `6.0`       | Ibexa DXP 6.0 — upstream `ibexa/oss` 6.0 recipe, Symfony 8 | `se7enxweb/exponential-platform-dxp/6.0/`  |
