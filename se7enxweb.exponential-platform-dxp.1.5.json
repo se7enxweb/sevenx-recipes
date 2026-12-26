@@ -358,7 +358,7 @@
                     "executable": false
                 },
                 "config\/packages\/ibexa_assets.yaml": {
-                    "contents": "d2VicGFja19lbmNvcmU6CiAgICBidWlsZHM6CiAgICAgICAgaWJleGE6ICIla2VybmVsLnByb2plY3RfZGlyJS9wdWJsaWMvYXNzZXRzL2liZXhhL2J1aWxkIgogICAgICAgIHJpY2h0ZXh0OiAiJWtlcm5lbC5wcm9qZWN0X2RpciUvcHVibGljL2Fzc2V0cy9yaWNodGV4dC9idWlsZCIKICAgICAgICByZWFjdDogJyVrZXJuZWwucHJvamVjdF9kaXIlL3B1YmxpYy9hc3NldHMvcmVhY3QvYnVpbGQnCiAgICAgICAgcmVhY3QtZG9tOiAnJWtlcm5lbC5wcm9qZWN0X2RpciUvcHVibGljL2Fzc2V0cy9yZWFjdC1kb20vYnVpbGQnCgpmcmFtZXdvcms6CiAgICBhc3NldHM6CiAgICAgICAgcGFja2FnZXM6CiAgICAgICAgICAgIGliZXhhOgogICAgICAgICAgICAgICAganNvbl9tYW5pZmVzdF9wYXRoOiAnJWtlcm5lbC5wcm9qZWN0X2RpciUvcHVibGljL2Fzc2V0cy9pYmV4YS9idWlsZC9tYW5pZmVzdC5qc29uJwo=",
+                    "contents": "d2VicGFja19lbmNvcmU6CiAgICBidWlsZHM6CiAgICAgICAgaWJleGE6ICIla2VybmVsLnByb2plY3RfZGlyJS9wdWJsaWMvYXNzZXRzL2liZXhhL2J1aWxkIgogICAgICAgIHJpY2h0ZXh0OiAiJWtlcm5lbC5wcm9qZWN0X2RpciUvcHVibGljL2Fzc2V0cy9yaWNodGV4dC9idWlsZCIKICAgICAgICByZWFjdDogJyVrZXJuZWwucHJvamVjdF9kaXIlL3B1YmxpYy9hc3NldHMvcmVhY3QvYnVpbGQnCiAgICAgICAgcmVhY3QtZG9tOiAnJWtlcm5lbC5wcm9qZWN0X2RpciUvcHVibGljL2Fzc2V0cy9yZWFjdC1kb20vYnVpbGQnCgpmcmFtZXdvcms6CiAgICAjIFRoZSBhZG1pbiBidWlsZHMgaXRzIEphdmFTY3JpcHQgd2l0aCBXZWJwYWNrIEVuY29yZS4gU3luZXJneSBpbnN0YWxscyBldmVyeSBTeW1mb255IGNvbXBvbmVudCwgYW5kCiAgICAjIHNpbmNlIFN5bWZvbnkgOC4yIHRoZSBBc3NldE1hcHBlciBidW5kbGUgaXMgZW5hYmxlZCBvbmNlIGl0cyBjb21wb25lbnQgaXMgaW5zdGFsbGVkOiBpdCB3b3VsZCByZXdyaXRlCiAgICAjIHRoZSBhZG1pbidzIGFzc2V0KCkgbGlua3MgdG8gL2Fzc2V0cy8gYW5kIGZhaWwgdG8gY29tcGlsZSBpdHMgSmF2YVNjcmlwdC4KICAgIGFzc2V0X21hcHBlcjoKICAgICAgICBlbmFibGVkOiBmYWxzZQogICAgYXNzZXRzOgogICAgICAgIHBhY2thZ2VzOgogICAgICAgICAgICBpYmV4YToKICAgICAgICAgICAgICAgIGpzb25fbWFuaWZlc3RfcGF0aDogJyVrZXJuZWwucHJvamVjdF9kaXIlL3B1YmxpYy9hc3NldHMvaWJleGEvYnVpbGQvbWFuaWZlc3QuanNvbicK",
                     "executable": false
                 },
                 "config\/packages\/ibexa_doctrine_schema.yaml": {
@@ -874,7 +874,7 @@
                     "executable": false
                 }
             },
-            "ref": "c1aa0ac4a81f77b6c1c3b2ae10c9f87c2f27f815"
+            "ref": "7086914644ceaf4e161e07551bd83722a473241a"
         }
     }
 }

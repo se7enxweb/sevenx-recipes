@@ -6,6 +6,11 @@ webpack_encore:
         react-dom: '%kernel.project_dir%/public/assets/react-dom/build'
 
 framework:
+    # The admin builds its JavaScript with Webpack Encore. Synergy installs every Symfony component, and
+    # since Symfony 8.2 the AssetMapper bundle is enabled once its component is installed: it would rewrite
+    # the admin's asset() links to /assets/ and fail to compile its JavaScript.
+    asset_mapper:
+        enabled: false
     assets:
         packages:
             ibexa:
