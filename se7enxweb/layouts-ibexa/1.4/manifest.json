@@ -1,0 +1,14 @@
+{
+    "bundles": {
+        "Netgen\\Bundle\\LayoutsIbexaBundle\\NetgenLayoutsIbexaBundle": ["all"]
+    },
+    "add-lines": [
+        {
+            "file": "config/bundles.php",
+            "content": "    Netgen\\Bundle\\LayoutsIbexaBundle\\NetgenLayoutsIbexaBundle::class => ['all' => true],",
+            "position": "after_target",
+            "target": "Netgen\\Bundle\\LayoutsBundle\\NetgenLayoutsBundle::class",
+            "warn_if_missing": true
+        }
+    ]
+}

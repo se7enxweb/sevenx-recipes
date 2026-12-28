@@ -21,11 +21,29 @@
  *   vendor/se7enxweb/exponential/var/autoload
  *       -> ../../../../ezpublish_legacy/var/autoload
  *       (fixes ezpAutoloader __DIR__ when vendor copy is loaded first)
+ *
+ * A compiled container that is older than the installed packages is removed first.
  */
 
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+
+// Outside debug mode a compiled container is used as it is, also when Composer has just removed or moved the packages
+// it loads classes from: then every console command, cache:clear included, and every page ends with an error. Without
+// this file the next command compiles a new one.
+$installed = $root . '/vendor/composer/installed.json';
+foreach (glob($root . '/var/cache/*/App_Kernel*Container.php') ?: [] as $container) {
+    if (!is_file($installed) || filemtime($container) > filemtime($installed)) {
+        continue;
+    }
+    $name = substr($container, strlen($root) + 1);
+    if (@unlink($container)) {
+        echo "Outdated container removed: {$name}\n";
+    } else {
+        fwrite(STDERR, "The container {$name} is older than the packages and belongs to another user. If a command fails now, remove this file as that user and run: composer run-script post-update-cmd\n");
+    }
+}
 
 $links = [
     // [ link path (relative to project root), symlink target (relative to link's parent dir) ]

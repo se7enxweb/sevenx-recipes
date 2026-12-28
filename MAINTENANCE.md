@@ -145,6 +145,17 @@ and its `composer.json` requires `"se7enxweb/exponential-platform-dxp": "dev-5.x
 
 ---
 
+## Package: `se7enxweb/layouts-ibexa`
+
+The package replaces `netgen/layouts-ibexa` and has the same bundle class. When a project changes from
+one to the other, Flex installs the recipe of the new package first and undoes the recipe of the removed
+one afterwards, which takes the shared bundle out of `config/bundles.php`. Every page is then an error 500.
+The slot `1.4` therefore names the bundle twice: in `bundles` for a new project, and in `add-lines`, which
+Flex runs last, for a project that had the other package. `add-lines` does nothing when the line is there.
+Its `content` has to stay exactly as Flex writes the line. `add-lines` needs Flex 2, which PHP 8.1 has.
+
+---
+
 ## Adding a new recipe slot
 
 1. Create the directory, e.g. `se7enxweb/exponential-platform-dxp/1.5/`.
