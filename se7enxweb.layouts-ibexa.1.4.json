@@ -1,0 +1,29 @@
+{
+    "manifests": {
+        "se7enxweb\/layouts-ibexa": {
+            "manifest": {
+                "bundles": {
+                    "Netgen\\Bundle\\LayoutsIbexaBundle\\NetgenLayoutsIbexaBundle": [
+                        "all"
+                    ]
+                },
+                "add-lines": [
+                    {
+                        "file": "config\/bundles.php",
+                        "content": "    Netgen\\Bundle\\LayoutsIbexaBundle\\NetgenLayoutsIbexaBundle::class => ['all' => true],",
+                        "position": "after_target",
+                        "target": "Netgen\\Bundle\\LayoutsBundle\\NetgenLayoutsBundle::class",
+                        "warn_if_missing": true
+                    }
+                ]
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcQnVuZGxlXFxMYXlvdXRzSWJleGFCdW5kbGVcXE5ldGdlbkxheW91dHNJYmV4YUJ1bmRsZSI6IFsiYWxsIl0KICAgIH0sCiAgICAiYWRkLWxpbmVzIjogWwogICAgICAgIHsKICAgICAgICAgICAgImZpbGUiOiAiY29uZmlnL2J1bmRsZXMucGhwIiwKICAgICAgICAgICAgImNvbnRlbnQiOiAiICAgIE5ldGdlblxcQnVuZGxlXFxMYXlvdXRzSWJleGFCdW5kbGVcXE5ldGdlbkxheW91dHNJYmV4YUJ1bmRsZTo6Y2xhc3MgPT4gWydhbGwnID0+IHRydWVdLCIsCiAgICAgICAgICAgICJwb3NpdGlvbiI6ICJhZnRlcl90YXJnZXQiLAogICAgICAgICAgICAidGFyZ2V0IjogIk5ldGdlblxcQnVuZGxlXFxMYXlvdXRzQnVuZGxlXFxOZXRnZW5MYXlvdXRzQnVuZGxlOjpjbGFzcyIsCiAgICAgICAgICAgICJ3YXJuX2lmX21pc3NpbmciOiB0cnVlCiAgICAgICAgfQogICAgXQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "5c037079b9dc1c173f10aa446c6bc9d038ceb58a"
+        }
+    }
+}

@@ -109,6 +109,9 @@
         "se7enxweb/layouts-core": [
             "1.4"
         ],
+        "se7enxweb/layouts-ibexa": [
+            "1.4"
+        ],
         "se7enxweb/messenger": [
             "6.0"
         ],
