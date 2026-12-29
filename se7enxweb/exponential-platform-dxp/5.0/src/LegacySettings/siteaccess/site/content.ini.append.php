@@ -3,9 +3,6 @@
 [VersionView]
 AvailableSiteDesignList[]=ezwebin
 
-[ObjectRelationDataTypeSettings]
-ClassAttributeStartNode[]=236;AddRelatedBannerImageToDataType
-
 [CustomTagSettings]
 AvailableCustomTags[]=underline
 IsInline[underline]=true

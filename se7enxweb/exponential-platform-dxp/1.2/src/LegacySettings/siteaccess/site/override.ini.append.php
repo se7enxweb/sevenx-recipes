@@ -265,14 +265,6 @@ MatchFile=line/flash.tpl
 Subdir=templates
 Match[class_identifier]=flash
 
-[line_folder_short]
-Source=node/view/line.tpl
-MatchFile=line/folder_short.tpl
-Subdir=templates
-#Match[class_identifier]=folder
-#Match[node]=230
-Match[object]=168
-
 #[line_folder]
 #Source=node/view/line.tpl
 #MatchFile=line/folder.tpl

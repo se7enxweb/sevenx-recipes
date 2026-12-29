@@ -2,13 +2,13 @@
 
 [ContentSettings]
 TranslationList=
-StaticCache=enabled
+StaticCache=disabled
 ViewCaching=disabled
 
 [DebugSettings]
 DebugByIP=disabled
 ## DebugByIP=enabled
-DebugIPList[]=76.146.98.161
+DebugIPList[]
 DebugOutput=enabled
 # DebugOutput=disabled
 # DebugRedirection=disabled
@@ -37,8 +37,8 @@ SiteName=Exponential Platform Legacy - Legacy Site
 SiteURL=demo.example.com
 LoginPage=embedded
 
-# AdditionalLoginFormActionURL=http://ezwebin_site_admin/ez/index.php/ezwebin_site_admin/user/login
-AdditionalLoginFormActionURL=http://edit.graham.example.com/user/login
+# Address of the login of your administration interface, or empty for no link.
+AdditionalLoginFormActionURL=
 
 IndexPage=/content/view/full/2/
 DefaultPage=/content/view/full/2/

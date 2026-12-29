@@ -11,7 +11,6 @@ Protocol=https
 Path=
 # Add parent nodeIDs to exclude content tree results from sitemap
 ExcludedNodeIDs[]
-ExcludedNodeIDs[]=353
 
 [SiteAccessSettings]
 # Specify every siteaccess a separate sitemap shall be created for.
