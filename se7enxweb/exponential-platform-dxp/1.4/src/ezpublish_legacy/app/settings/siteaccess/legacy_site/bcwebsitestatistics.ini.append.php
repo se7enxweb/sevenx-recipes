@@ -1,9 +1,11 @@
 <?php /* #?ini charset="utf-8"?
 
 [BCWebsiteStatisticsSettings]
-OrderSubmit=enabled
-PageSubmit=enabled
-Urchin=G-J1E20JGWNXX
+# Enter your own id in Urchin, set OrderSubmit and PageSubmit to enabled,
+# and add bcwebsitestatistics to ActiveExtensions in the override site.ini.
+OrderSubmit=disabled
+PageSubmit=disabled
+Urchin=
 HostName=disabled
 ShopName=eZPublish
 Script=http://www.google-analytics.com/urchin.js

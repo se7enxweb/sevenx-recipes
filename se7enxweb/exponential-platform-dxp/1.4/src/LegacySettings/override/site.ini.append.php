@@ -36,7 +36,8 @@ ActiveExtensions[]=recaptcha
 ActiveExtensions[]=eztags
 ActiveExtensions[]=birthday
 ActiveExtensions[]=ezoe
-ActiveExtensions[]=bcwebsitestatistics
+# Statistics: enter your own id in bcwebsitestatistics.ini first.
+#ActiveExtensions[]=bcwebsitestatistics
 ActiveExtensions[]=bcgooglesitemaps
 ActiveExtensions[]=ezjscore
 ActiveExtensions[]=ezoe

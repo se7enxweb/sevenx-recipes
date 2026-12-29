@@ -7,9 +7,6 @@ LoginPage=custom
 [SiteAccessSettings]
 RequireUserLogin=true
 RelatedSiteAccessList[]
-RelatedSiteAccessList[]=fh_eng
-RelatedSiteAccessList[]=bold_eng
-RelatedSiteAccessList[]=bold_ger
 RelatedSiteAccessList[]=legacy_admin
 RelatedSiteAccessList[]=legacy_site
 RelatedSiteAccessList[]=site

@@ -38,7 +38,8 @@ parameters:
             - recaptcha
             - xrowmetadata
             - bcgooglesitemaps
-            - bcwebsitestatistics
+            # Statistics: enter your own id in bcwebsitestatistics.ini first.
+            #- bcwebsitestatistics
             - ezwebin
             - sevenx_themes_simple
             - app

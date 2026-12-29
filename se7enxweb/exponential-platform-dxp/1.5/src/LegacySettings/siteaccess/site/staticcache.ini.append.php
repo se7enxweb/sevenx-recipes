@@ -21,28 +21,10 @@ MaxCacheDepth=8
 # subtree.
 CachedURLArray[]
 CachedURLArray[]=/
-CachedURLArray[]=/Contact
-CachedURLArray[]=/contact
-CachedURLArray[]=/About
-CachedURLArray[]=/about
-CachedURLArray[]=/Professional
-CachedURLArray[]=/professional
-CachedURLArray[]=/Resume
-CachedURLArray[]=/resume
-CachedURLArray[]=/Customers
-CachedURLArray[]=/customers
-CachedURLArray[]=/Portfolio
-CachedURLArray[]=/portfolio*
-CachedURLArray[]=/Writing
-CachedURLArray[]=/writing*
-CachedURLArray[]=/ezinfo/about
-CachedURLArray[]=/ezinfo/copyright
-CachedURLArray[]=/content/view/tagcloud/2
-CachedURLArray[]=/content/view/sitemap/2
 
 # A list of site accesses to generate static content for
+# Empty: every related siteaccess that needs no login.
 CachedSiteAccesses[]
-CachedSiteAccesses[]=grahambrookins
 
 # A list of locations that will be updated whenever an object is published. You
 # can NOT use a wildcard here.

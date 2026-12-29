@@ -1,4 +1,4 @@
-1;95;0c<?php /* #?ini charset="utf-8"?
+<?php /* #?ini charset="utf-8"?
 
 [StylesheetSettings]
 SiteCSS=var/storage/packages/eZ-systems/ezwebin_design_blue/files/default/file/site-colors.css
