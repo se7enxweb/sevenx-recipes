@@ -15,18 +15,15 @@
         "behat_ibexa_commerce.php": "behat_ibexa_commerce.php"
     },
     "copy-from-recipe": {
+        ".env.behat": ".env.behat",
         "config/": "%CONFIG_DIR%/",
         "tests/": "tests/"
     },
-    "add-lines": [
-        {
-            "file": "config/bundles.php",
-            "content": "    FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle::class => ['test' => true, 'behat' => true],",
-            "position": "after_target",
-            "target": "Ibexa\\Bundle\\Behat\\IbexaBehatBundle::class",
-            "warn_if_missing": true
+    "dotenv": {
+        "behat": {
+            "APP_SECRET": "%generate(secret)%"
         }
-    ],
+    },
     "post-install-output": [
         "  * The tests run in the environment <info>behat</info>. If <comment>getAllowedEnvs()</comment> in <info>src/Kernel.php</info>",
         "    lists the allowed environments, add <info>behat</info> to that list."
