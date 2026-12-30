@@ -159,13 +159,13 @@ Its `content` has to stay exactly as Flex writes the line. `add-lines` needs Fle
 ## Package: `se7enxweb/behat`
 
 Slot `6.0` is for behat 6.0. Its test settings are PHP files (`behat_ibexa_oss.php` and so on); 4.6 and 5.0 have
-YAML files of the same names, so those versions keep their own slots. Slots `5.0` and `6.0` have no
-route for GraphiQL: line 5 registers that bundle for `dev` only, and line 6 does not install it.
+YAML files of the same names, so those versions keep their own slots. No slot has a
+route for GraphiQL: lines 4.6 and 5 register that bundle for `dev` only, and line 6 does not install it.
 
 The contributed recipe of `friends-of-behat/symfony-extension` runs first and registers that bundle for `test` only.
 Flex does not add an environment to a bundle that is registered already, so `bundles` alone would leave it out of
-`behat`, and no scenario starts ("references class Behat\Mink\Session but no such service exists"). Slots `5.0`
-and `6.0` therefore also name the bundle in `add-lines`, which Flex runs last. The line then stands twice in
+`behat`, and no scenario starts ("references class Behat\Mink\Session but no such service exists"). All slots
+therefore also name the bundle in `add-lines`, which Flex runs last. The line then stands twice in
 `config/bundles.php`; the second one counts, and Flex writes them as one the next time it changes the file. The
 `content` has to stay exactly as Flex writes the line.
 
