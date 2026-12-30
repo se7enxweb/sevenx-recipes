@@ -1,0 +1,50 @@
+{
+    "manifests": {
+        "se7enxweb\/behat": {
+            "manifest": {
+                "bundles": {
+                    "FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle": [
+                        "test",
+                        "behat"
+                    ],
+                    "Ibexa\\Bundle\\Behat\\IbexaBehatBundle": [
+                        "behat"
+                    ]
+                },
+                "copy-from-package": {
+                    "behat_ibexa_oss.php": "behat_ibexa_oss.php",
+                    "behat_ibexa_headless.php": "behat_ibexa_headless.php",
+                    "behat_ibexa_experience.php": "behat_ibexa_experience.php",
+                    "behat_ibexa_commerce.php": "behat_ibexa_commerce.php"
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/",
+                    "tests\/": "tests\/"
+                },
+                "post-install-output": [
+                    "  * The tests run in the environment <info>behat<\/info>. If <comment>getAllowedEnvs()<\/comment> in <info>src\/Kernel.php<\/info>",
+                    "    lists the allowed environments, add <info>behat<\/info> to that list."
+                ]
+            },
+            "files": {
+                "config\/packages\/behat\/monolog.yaml": {
+                    "contents": "bW9ub2xvZzoKICAgIGhhbmRsZXJzOgogICAgICAgIHRyYXZpczoKICAgICAgICAgICAgdHlwZTogc3RyZWFtCiAgICAgICAgICAgIGxldmVsOiBlcnJvcgo=",
+                    "executable": false
+                },
+                "config\/routes\/behat\/ibexa_behat.yaml": {
+                    "contents": "aWJleGEuYmVoYXQ6CiAgICByZXNvdXJjZTogJ0BJYmV4YUJlaGF0QnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sJwo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MucGhwIjogImJlaGF0X2liZXhhX29zcy5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9oZWFkbGVzcy5waHAiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MucGhwIiwKICAgICAgICAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiOiAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS5waHAiOiAiYmVoYXRfaWJleGFfY29tbWVyY2UucGhwIgogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJ0ZXN0cy8iOiAidGVzdHMvIgogICAgfSwKICAgICJwb3N0LWluc3RhbGwtb3V0cHV0IjogWwogICAgICAgICIgICogVGhlIHRlc3RzIHJ1biBpbiB0aGUgZW52aXJvbm1lbnQgPGluZm8+YmVoYXQ8L2luZm8+LiBJZiA8Y29tbWVudD5nZXRBbGxvd2VkRW52cygpPC9jb21tZW50PiBpbiA8aW5mbz5zcmMvS2VybmVsLnBocDwvaW5mbz4iLAogICAgICAgICIgICAgbGlzdHMgdGhlIGFsbG93ZWQgZW52aXJvbm1lbnRzLCBhZGQgPGluZm8+YmVoYXQ8L2luZm8+IHRvIHRoYXQgbGlzdC4iCiAgICBdCn0K",
+                    "executable": false
+                },
+                "tests\/bootstrap.php": {
+                    "contents": "PD9waHAKCmRlY2xhcmUoc3RyaWN0X3R5cGVzPTEpOwoKdXNlIFN5bWZvbnlcQ29tcG9uZW50XERvdGVudlxEb3RlbnY7CgpyZXF1aXJlX29uY2UgZGlybmFtZShfX0RJUl9fKSAuICcvdmVuZG9yL2F1dG9sb2FkLnBocCc7CgppZiAobWV0aG9kX2V4aXN0cyhEb3RlbnY6OmNsYXNzLCAnYm9vdEVudicpKSB7CiAgICAobmV3IERvdGVudigpKS0+Ym9vdEVudihkaXJuYW1lKF9fRElSX18pIC4gJy8uZW52Jyk7Cn0KCmlmICgkX1NFUlZFUlsnQVBQX0RFQlVHJ10pIHsKICAgIHVtYXNrKDAwMDApOwp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "31ecf9273793b5800d71da72bb02e8bd4039ea45"
+        }
+    }
+}
