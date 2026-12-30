@@ -18,6 +18,15 @@
         "config/": "%CONFIG_DIR%/",
         "tests/": "tests/"
     },
+    "add-lines": [
+        {
+            "file": "config/bundles.php",
+            "content": "    FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle::class => ['test' => true, 'behat' => true],",
+            "position": "after_target",
+            "target": "Ibexa\\Bundle\\Behat\\IbexaBehatBundle::class",
+            "warn_if_missing": true
+        }
+    ],
     "post-install-output": [
         "  * The tests run in the environment <info>behat</info>. If <comment>getAllowedEnvs()</comment> in <info>src/Kernel.php</info>",
         "    lists the allowed environments, add <info>behat</info> to that list."
