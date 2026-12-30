@@ -156,6 +156,38 @@ Its `content` has to stay exactly as Flex writes the line. `add-lines` needs Fle
 
 ---
 
+## Package: `se7enxweb/behat`
+
+Slot `6.0` is for behat 6.0. Its test settings are PHP files (`behat_ibexa_oss.php` and so on); 4.6 and 5.0 have
+YAML files of the same names, so those versions keep their own slots. Slot `6.0` has no route for GraphiQL, because
+line 6 does not install that bundle.
+
+The contributed recipe of `friends-of-behat/symfony-extension` runs first and registers that bundle for `test` only.
+Flex does not add an environment to a bundle that is registered already, so `bundles` alone would leave it out of
+`behat`, and no scenario starts ("references class Behat\Mink\Session but no such service exists"). Slot `6.0`
+therefore also names the bundle in `add-lines`, which Flex runs last. The line then stands twice in
+`config/bundles.php`; the second one counts, and Flex writes them as one the next time it changes the file. The
+`content` has to stay exactly as Flex writes the line.
+
+The tests run in the environment `behat`. The kernel of line 4.6 and 5 accepts every environment. The kernel of
+line 6 (`se7enxweb/synergy`, slot `8.0`) accepts only the names in `getAllowedEnvs()`, and `behat` is one of them.
+A project created before that keeps its own `src/Kernel.php`: its owner adds `behat` to the list by hand. The recipe
+never changes that file; it prints a reminder. `composer recipes:update` does not bring a change made within a slot:
+`index.json` has no address for older versions of a recipe, so Flex says that the project has the latest version.
+
+Slot `6.0` also brings `.env.behat`, because `.env` of a new project has an empty `APP_SECRET` and only `.env.dev`
+gets a value. Flex adds a marked block with a generated `APP_SECRET` to the file. The values are for tests only. The
+file is meant to be committed with the project, like `.env.dev`; values that must stay private belong in
+`.env.behat.local`, which `.gitignore` leaves out. A project that already has a `.env.behat` keeps its content: Flex
+adds the block at the end, so the value in the block wins, and the owner may delete the block.
+
+A project with the recipe of slot `5.0` that moves to behat 6.0: `composer recipes:update se7enxweb/behat` removes the
+GraphiQL route and adds `.env.behat`, but it neither generates the secret nor adds `behat` to the bundle line. Both
+have to be added by hand, or with `composer recipes:install se7enxweb/behat --force --reset` afterwards. That command
+puts back every file of the recipe, so own changes in them are lost: commit first and compare with `git diff`.
+
+---
+
 ## Adding a new recipe slot
 
 1. Create the directory, e.g. `se7enxweb/exponential-platform-dxp/1.5/`.
