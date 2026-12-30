@@ -156,6 +156,19 @@ Its `content` has to stay exactly as Flex writes the line. `add-lines` needs Fle
 
 ---
 
+## Package: `se7enxweb/behat`
+
+Slot `6.0` is for behat 6.0. Its test settings are PHP files (`behat_ibexa_oss.php` and so on); 4.6 and 5.0 have
+YAML files of the same names, so those versions keep their own slots. Slot `6.0` has no route for GraphiQL, because
+line 6 does not install that bundle.
+
+The tests run in the environment `behat`. The kernel of line 4.6 and 5 accepts every environment. The kernel of
+line 6 (`se7enxweb/synergy`, slot `8.0`) accepts only the names in `getAllowedEnvs()`, and `behat` is one of them.
+A project created before that keeps its own `src/Kernel.php`: its owner adds `behat` to the list by hand, or runs
+`composer recipes:update se7enxweb/synergy`. The recipe never changes that file; it prints a reminder.
+
+---
+
 ## Adding a new recipe slot
 
 1. Create the directory, e.g. `se7enxweb/exponential-platform-dxp/1.5/`.
