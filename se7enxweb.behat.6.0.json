@@ -21,6 +21,15 @@
                     "config\/": "%CONFIG_DIR%\/",
                     "tests\/": "tests\/"
                 },
+                "add-lines": [
+                    {
+                        "file": "config\/bundles.php",
+                        "content": "    FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle::class => ['test' => true, 'behat' => true],",
+                        "position": "after_target",
+                        "target": "Ibexa\\Bundle\\Behat\\IbexaBehatBundle::class",
+                        "warn_if_missing": true
+                    }
+                ],
                 "post-install-output": [
                     "  * The tests run in the environment <info>behat<\/info>. If <comment>getAllowedEnvs()<\/comment> in <info>src\/Kernel.php<\/info>",
                     "    lists the allowed environments, add <info>behat<\/info> to that list."
@@ -36,7 +45,7 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MucGhwIjogImJlaGF0X2liZXhhX29zcy5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9oZWFkbGVzcy5waHAiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MucGhwIiwKICAgICAgICAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiOiAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS5waHAiOiAiYmVoYXRfaWJleGFfY29tbWVyY2UucGhwIgogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJ0ZXN0cy8iOiAidGVzdHMvIgogICAgfSwKICAgICJwb3N0LWluc3RhbGwtb3V0cHV0IjogWwogICAgICAgICIgICogVGhlIHRlc3RzIHJ1biBpbiB0aGUgZW52aXJvbm1lbnQgPGluZm8+YmVoYXQ8L2luZm8+LiBJZiA8Y29tbWVudD5nZXRBbGxvd2VkRW52cygpPC9jb21tZW50PiBpbiA8aW5mbz5zcmMvS2VybmVsLnBocDwvaW5mbz4iLAogICAgICAgICIgICAgbGlzdHMgdGhlIGFsbG93ZWQgZW52aXJvbm1lbnRzLCBhZGQgPGluZm8+YmVoYXQ8L2luZm8+IHRvIHRoYXQgbGlzdC4iCiAgICBdCn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MucGhwIjogImJlaGF0X2liZXhhX29zcy5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9oZWFkbGVzcy5waHAiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MucGhwIiwKICAgICAgICAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiOiAiYmVoYXRfaWJleGFfZXhwZXJpZW5jZS5waHAiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS5waHAiOiAiYmVoYXRfaWJleGFfY29tbWVyY2UucGhwIgogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJ0ZXN0cy8iOiAidGVzdHMvIgogICAgfSwKICAgICJhZGQtbGluZXMiOiBbCiAgICAgICAgewogICAgICAgICAgICAiZmlsZSI6ICJjb25maWcvYnVuZGxlcy5waHAiLAogICAgICAgICAgICAiY29udGVudCI6ICIgICAgRnJpZW5kc09mQmVoYXRcXFN5bWZvbnlFeHRlbnNpb25cXEJ1bmRsZVxcRnJpZW5kc09mQmVoYXRTeW1mb255RXh0ZW5zaW9uQnVuZGxlOjpjbGFzcyA9PiBbJ3Rlc3QnID0+IHRydWUsICdiZWhhdCcgPT4gdHJ1ZV0sIiwKICAgICAgICAgICAgInBvc2l0aW9uIjogImFmdGVyX3RhcmdldCIsCiAgICAgICAgICAgICJ0YXJnZXQiOiAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGU6OmNsYXNzIiwKICAgICAgICAgICAgIndhcm5faWZfbWlzc2luZyI6IHRydWUKICAgICAgICB9CiAgICBdLAogICAgInBvc3QtaW5zdGFsbC1vdXRwdXQiOiBbCiAgICAgICAgIiAgKiBUaGUgdGVzdHMgcnVuIGluIHRoZSBlbnZpcm9ubWVudCA8aW5mbz5iZWhhdDwvaW5mbz4uIElmIDxjb21tZW50PmdldEFsbG93ZWRFbnZzKCk8L2NvbW1lbnQ+IGluIDxpbmZvPnNyYy9LZXJuZWwucGhwPC9pbmZvPiIsCiAgICAgICAgIiAgICBsaXN0cyB0aGUgYWxsb3dlZCBlbnZpcm9ubWVudHMsIGFkZCA8aW5mbz5iZWhhdDwvaW5mbz4gdG8gdGhhdCBsaXN0LiIKICAgIF0KfQo=",
                     "executable": false
                 },
                 "tests\/bootstrap.php": {
@@ -44,7 +53,7 @@
                     "executable": false
                 }
             },
-            "ref": "31ecf9273793b5800d71da72bb02e8bd4039ea45"
+            "ref": "e83a694c2ef00eee30fcf894d1a627aba5350966"
         }
     }
 }
