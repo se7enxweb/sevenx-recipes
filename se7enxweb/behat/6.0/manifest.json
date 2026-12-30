@@ -19,6 +19,15 @@
         "config/": "%CONFIG_DIR%/",
         "tests/": "tests/"
     },
+    "add-lines": [
+        {
+            "file": "config/bundles.php",
+            "content": "    FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle::class => ['test' => true, 'behat' => true],",
+            "position": "after_target",
+            "target": "Ibexa\\Bundle\\Behat\\IbexaBehatBundle::class",
+            "warn_if_missing": true
+        }
+    ],
     "dotenv": {
         "behat": {
             "APP_SECRET": "%generate(secret)%"
