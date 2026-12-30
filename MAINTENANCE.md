@@ -171,14 +171,20 @@ therefore also names the bundle in `add-lines`, which Flex runs last. The line t
 
 The tests run in the environment `behat`. The kernel of line 4.6 and 5 accepts every environment. The kernel of
 line 6 (`se7enxweb/synergy`, slot `8.0`) accepts only the names in `getAllowedEnvs()`, and `behat` is one of them.
-A project created before that keeps its own `src/Kernel.php`: its owner adds `behat` to the list by hand, or runs
-`composer recipes:update se7enxweb/synergy`. The recipe never changes that file; it prints a reminder.
+A project created before that keeps its own `src/Kernel.php`: its owner adds `behat` to the list by hand. The recipe
+never changes that file; it prints a reminder. `composer recipes:update` does not bring a change made within a slot:
+`index.json` has no address for older versions of a recipe, so Flex says that the project has the latest version.
 
 Slot `6.0` also brings `.env.behat`, because `.env` of a new project has an empty `APP_SECRET` and only `.env.dev`
 gets a value. Flex adds a marked block with a generated `APP_SECRET` to the file. The values are for tests only. The
 file is meant to be committed with the project, like `.env.dev`; values that must stay private belong in
 `.env.behat.local`, which `.gitignore` leaves out. A project that already has a `.env.behat` keeps its content: Flex
 adds the block at the end, so the value in the block wins, and the owner may delete the block.
+
+A project with the recipe of slot `5.0` that moves to behat 6.0: `composer recipes:update se7enxweb/behat` removes the
+GraphiQL route and adds `.env.behat`, but it neither generates the secret nor adds `behat` to the bundle line. Both
+have to be added by hand, or with `composer recipes:install se7enxweb/behat --force --reset` afterwards. That command
+puts back every file of the recipe, so own changes in them are lost: commit first and compare with `git diff`.
 
 ---
 
