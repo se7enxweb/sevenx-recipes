@@ -20,15 +20,20 @@
                 "copy-from-recipe": {
                     "config\/": "%CONFIG_DIR%\/",
                     "tests\/": "tests\/"
-                }
+                },
+                "add-lines": [
+                    {
+                        "file": "config\/bundles.php",
+                        "content": "    FriendsOfBehat\\SymfonyExtension\\Bundle\\FriendsOfBehatSymfonyExtensionBundle::class => ['test' => true, 'behat' => true],",
+                        "position": "after_target",
+                        "target": "Ibexa\\Bundle\\Behat\\IbexaBehatBundle::class",
+                        "warn_if_missing": true
+                    }
+                ]
             },
             "files": {
                 "config\/packages\/behat\/monolog.yaml": {
                     "contents": "bW9ub2xvZzoKICAgIGhhbmRsZXJzOgogICAgICAgIHRyYXZpczoKICAgICAgICAgICAgdHlwZTogc3RyZWFtCiAgICAgICAgICAgIGxldmVsOiBlcnJvcgo=",
-                    "executable": false
-                },
-                "config\/routes\/behat\/graphiql.yaml": {
-                    "contents": "b3ZlcmJsb2dfZ3JhcGhpcWw6CiAgICByZXNvdXJjZTogIkBPdmVyYmxvZ0dyYXBoaVFMQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy54bWwiCg==",
                     "executable": false
                 },
                 "config\/routes\/behat\/ibexa_behat.yaml": {
@@ -36,7 +41,7 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MueWFtbCI6ICJiZWhhdF9pYmV4YV9vc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2hlYWRsZXNzLnlhbWwiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2V4cGVyaWVuY2UueWFtbCI6ICJiZWhhdF9pYmV4YV9leHBlcmllbmNlLnlhbWwiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS55YW1sIjogImJlaGF0X2liZXhhX2NvbW1lcmNlLnlhbWwiCiAgICB9LAogICAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAgICAgImNvbmZpZy8iOiAiJUNPTkZJR19ESVIlLyIsCiAgICAgICAgInRlc3RzLyI6ICJ0ZXN0cy8iCiAgICB9Cn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIkZyaWVuZHNPZkJlaGF0XFxTeW1mb255RXh0ZW5zaW9uXFxCdW5kbGVcXEZyaWVuZHNPZkJlaGF0U3ltZm9ueUV4dGVuc2lvbkJ1bmRsZSI6IFsKICAgICAgICAgICAgInRlc3QiLAogICAgICAgICAgICAiYmVoYXQiCiAgICAgICAgXSwKICAgICAgICAiSWJleGFcXEJ1bmRsZVxcQmVoYXRcXEliZXhhQmVoYXRCdW5kbGUiOiBbCiAgICAgICAgICAgICJiZWhhdCIKICAgICAgICBdCiAgICB9LAogICAgImNvcHktZnJvbS1wYWNrYWdlIjogewogICAgICAgICJiZWhhdF9pYmV4YV9vc3MueWFtbCI6ICJiZWhhdF9pYmV4YV9vc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2hlYWRsZXNzLnlhbWwiOiAiYmVoYXRfaWJleGFfaGVhZGxlc3MueWFtbCIsCiAgICAgICAgImJlaGF0X2liZXhhX2V4cGVyaWVuY2UueWFtbCI6ICJiZWhhdF9pYmV4YV9leHBlcmllbmNlLnlhbWwiLAogICAgICAgICJiZWhhdF9pYmV4YV9jb21tZXJjZS55YW1sIjogImJlaGF0X2liZXhhX2NvbW1lcmNlLnlhbWwiCiAgICB9LAogICAgImNvcHktZnJvbS1yZWNpcGUiOiB7CiAgICAgICAgImNvbmZpZy8iOiAiJUNPTkZJR19ESVIlLyIsCiAgICAgICAgInRlc3RzLyI6ICJ0ZXN0cy8iCiAgICB9LAogICAgImFkZC1saW5lcyI6IFsKICAgICAgICB7CiAgICAgICAgICAgICJmaWxlIjogImNvbmZpZy9idW5kbGVzLnBocCIsCiAgICAgICAgICAgICJjb250ZW50IjogIiAgICBGcmllbmRzT2ZCZWhhdFxcU3ltZm9ueUV4dGVuc2lvblxcQnVuZGxlXFxGcmllbmRzT2ZCZWhhdFN5bWZvbnlFeHRlbnNpb25CdW5kbGU6OmNsYXNzID0+IFsndGVzdCcgPT4gdHJ1ZSwgJ2JlaGF0JyA9PiB0cnVlXSwiLAogICAgICAgICAgICAicG9zaXRpb24iOiAiYWZ0ZXJfdGFyZ2V0IiwKICAgICAgICAgICAgInRhcmdldCI6ICJJYmV4YVxcQnVuZGxlXFxCZWhhdFxcSWJleGFCZWhhdEJ1bmRsZTo6Y2xhc3MiLAogICAgICAgICAgICAid2Fybl9pZl9taXNzaW5nIjogdHJ1ZQogICAgICAgIH0KICAgIF0KfQo=",
                     "executable": false
                 },
                 "tests\/bootstrap.php": {
@@ -44,7 +49,7 @@
                     "executable": false
                 }
             },
-            "ref": "1413692e3ec5e26140b7d9d1d57d950ff38d5381"
+            "ref": "56b0ec985b5fa4d5ebd68fb52df639bab9410be3"
         }
     }
 }
