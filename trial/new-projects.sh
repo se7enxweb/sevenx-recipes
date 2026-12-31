@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# trial/new-projects.sh <template folder> <recipes of master> <changed recipes>
+# (a) new project with the recipes of master, (b) with the changed ones, PostgreSQL without DATABASE_CHARSET,
+# (c) an existing project whose symfony.lock lacks the two entries
+set -u; T=$1; OLD=$2; NEW=$3; O=$RUNNER_TEMP/t; mkdir -p $O; bad=0
+r(){ timeout 900 php "$@"; }
+c(){ composer "$@" -n --no-progress --no-ansi; }
+fail(){ echo "::error::$1"; bad=1; }
+endpoint(){ python3 - "$1" <<'X'
+import json,sys
+d=json.load(open('composer.json')); e=d['extra']['symfony']; s=json.dumps(e['endpoint']); assert 'sevenx-recipes/master/' in s
+e['endpoint']=json.loads(s.replace('sevenx-recipes/master/','sevenx-recipes/%s/'%sys.argv[1])); json.dump(d,open('composer.json','w'),indent=4,ensure_ascii=False)
+X
+}
+cp -r $T $O/a; cp -r $T $O/b; (cd $O/a; endpoint $OLD); (cd $O/b; endpoint $NEW)
+why(){ grep -m1 -oE 'Environment variable not found: "[A-Z_]+"|non-existent [a-z]+ "[^"]+"|[A-Za-z\\]+Exception' $1; }
+con(){ local p=$1 e=$2; shift 2; local f=$O/$p.$e.$(echo "$*" | tr -c 'a-zA-Z0-9\n' _); APP_ENV=$e r bin/console "$@" --no-interaction > $f 2>&1; rc=$?; echo "  $e console $*: exit $rc $(why $f)"; }
+dump(){ # $1 project, $2 mark: resolved parameters, environment names with values and defaults, services
+ for e in dev prod; do for k in "--parameters --format=json" "--env-vars" "--format=json --show-hidden"; do APP_ENV=$e r bin/console debug:container $k > $O/dump.$1.$2.$e.$(echo $k | tr -dc 'a-z') 2>&1 || echo "  dump $2 $e $k failed: $(tail -3 $O/dump.$1.$2.$e.$(echo $k | tr -dc 'a-z') | tr '\n' ' ' | cut -c1-200)"; done; done; }
+probe(){ mkdir -p src/Command; cat > src/Command/MailProbeCommand.php <<'X'
+<?php
+namespace App\Command;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+class MailProbeCommand extends Command
+{
+    private $mailer;
+    public function __construct(MailerInterface $mailer) { $this->mailer = $mailer; parent::__construct('app:mail-probe'); }
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $this->mailer->send((new Email())->from('a@example.org')->to('b@example.org')->subject('t')->text('t'));
+        $output->writeln('SENT');
+        return 0;
+    }
+}
+X
+}
+web(){ (cd public; APP_ENV=$2 r -S 127.0.0.1:18$3 index.php > $O/$1.$2.web 2>&1) & sleep 3
+ for u in / /login /admin; do echo "  $2 GET $u: $(curl -s -m 90 -o $O/$1.page -w '%{http_code}' http://127.0.0.1:18$3$u) $(grep -oE '<title>[^<]{0,140}' $O/$1.page | head -1 | tr '\n' ' ')"; done; pkill -f "127.0.0.1:18$3 index.php"; wait; }
+need(){ [ $1 = a ] || [ $rc = 0 ] || fail "$1: $2"; }
+new(){ # $1 project, $2 recipes, $3 port: the documented installation
+ cd $O/$1; echo "== ($1) recipes $2"; [ $1 = b ] && cat $O/a/composer.lock > composer.lock
+ c $([ $1 = a ] && echo update || echo install) > $O/$1.log 2>&1; echo "composer exit $?; recipes configured $(grep -c Configuring $O/$1.log)"; [ -d vendor ] || { tail -20 $O/$1.log | cut -c1-300; exit 5; }
+ for f in .env .env.dev; do [ -f $f ] && echo "  $f: $(grep -oE '^[A-Z][A-Z0-9_]*=' $f | tr -d '=' | tr '\n' ' ')"; done
+ grep -A5 'Set.* these values' $O/$1.log
+ probe; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
+ echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; con $1 prod cache:clear --no-debug; con $1 prod list --no-debug
+ APP_ENV=prod r bin/console app:mail-probe --no-debug > /dev/null 2>&1
+ echo " documented: APP_ENV=prod, APP_SECRET, DATABASE_URL in .env.local"; cp .env .env.local; { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'; } >> .env.local
+ con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && [ $rc = 0 ] && fail "mail without MAILER_DSN was accepted in prod"; web $1 prod $3; dump $1 new; }
+new a $OLD 81; new b $NEW 82
+echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./public \) -prune -o -type f -print | sort)
+echo "== PostgreSQL 16, no DATABASE_CHARSET set by the site"; 
+docker run -d --rm --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 > /dev/null || fail "PostgreSQL did not start"
+q(){ docker exec pg psql -U postgres -At "$@" 2>&1; }
+for i in $(seq 30); do q -c 'select 1' > /dev/null && sleep 2 && q -c 'select 1' > /dev/null && break; sleep 2; done
+pgtest(){ # $1 project, $2 mark, $3 port; .env.local without DATABASE_CHARSET
+ cd $O/$1; echo " $2: DATABASE_CHARSET in .env: $(grep -c '^DATABASE_CHARSET=' .env)"; q -c "create database $2" > /dev/null
+ { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo "DATABASE_URL=\"postgresql://postgres@127.0.0.1:5432/$2?serverVersion=16&charset=utf8\""; } > .env.local
+ con $1 prod cache:clear; con $1 prod exponential:install exponential-oss; grep -m2 -iE 'SQLSTATE|error' $O/$1.prod.exponential_install_exponential_oss_ | cut -c1-200
+ cat $O/$1.prod.exponential_install_exponential_oss_ > $O/$2.install 2>/dev/null; echo "  tables $(q -d $2 -c "select count(*) from pg_tables where schemaname='public'"), content objects $(q -d $2 -c 'select count(*) from ezcontentobject' | head -1) $(q -d $2 -c 'select count(*) from ibexa_content' | head -1)"; web $1 prod $3
+ docker exec pg pg_dump -U postgres -s $2 2>/dev/null | grep -vE '^(--|.(un)?restrict |$)' > $O/$2.schema; }
+grep -q '^DATABASE_CHARSET=' $O/a/.env && cp $O/a/.env $O/a.env.full
+pgtest a pg_today 83
+grep -v '^DATABASE_CHARSET=' $O/a.env.full > $O/a/.env; pgtest a pg_today_without_name 84; cat $O/a.env.full > $O/a/.env
+pgtest b pg_changed 85
+for m in pg_today_without_name pg_changed; do cmp -s $O/pg_today.schema $O/$m.schema && echo "  schema of $m same as pg_today ($(wc -l < $O/$m.schema) lines)" || echo "  schema of $m differs from pg_today: $(diff $O/pg_today.schema $O/$m.schema | grep -c '^[<>]') lines"; done
+docker stop -t 5 pg > /dev/null 2>&1
+echo "== (c) existing project"; cd $O; cp -r a c; cd c; printf "parameters:\n    env(CACHE_NAMESPACE): 'own_default'\n    env(DATABASE_COLLATION): 'utf8mb4_general_ci'\n" > config/packages/aaa_own.yaml
+{ grep -vE '^(CACHE_NAMESPACE|DATABASE_COLLATION|MAILER_DSN|DATABASE_VERSION|TRUSTED_PROXIES|#+)' .env; echo OWN_SETTING=1; } > $O/own.env; cat $O/own.env > .env; cat $O/own.env > .env.local; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' >> .env.local; echo APP_SECRET=0123456789abcdef0123456789abcdef >> .env.local
+python3 -I - composer.json symfony.lock <<'X'
+import json,sys
+j=json.load(open(sys.argv[1])); s=j.get('scripts',{})
+if 'auto-scripts' in s: s['auto-scripts']={}
+for e in('post-install-cmd','post-update-cmd'):
+    if e in s: s[e]=[]
+open(sys.argv[1],'w').write(json.dumps(j,indent=4,ensure_ascii=False)+'\n')
+j=json.load(open(sys.argv[2])); print('entries taken out:',[k for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp') if j.pop(k,None) is not None]); open(sys.argv[2],'w').write(json.dumps(j,indent=4)+'\n')
+X
+snap(){ find . \( -path ./vendor -o -path ./var -o -path ./public/bundles \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum > $O/snap.$1; }
+con c dev cache:clear; con c prod cache:clear; dump c before; con c prod app:mail-probe; sed -i "s#$OLD#$NEW#" composer.json; grep -c "$NEW" composer.json; snap 1
+mv vendor $O/c-vendor-before; c install > $O/c.log 2>&1; echo "install exit $?; $(grep Configuring $O/c.log | sed 's/^ *//' | tr '\n' ';')"; snap 2
+echo "files changed:"; diff $O/snap.1 $O/snap.2 | grep '^[<>]' | awk '{print "  "$1,$3}' | tee $O/changed; awk '{print "  "substr($2,3)}' $O/changed > $O/files
+con c dev cache:clear; con c prod cache:clear; dump c after; con c prod app:mail-probe
+same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i "/container.build_/d;/build_time/d" $f $g; cmp -s $f $g && echo "  same: ${f##*before.} ($(wc -l < $f) lines)" || { same=0; echo "  DIFFERENT: ${f##*before.}"; diff $f $g | grep -v SECRET | cut -c1-160 | head -12; }; done
+[ $same = 1 ] || fail "The existing project changed"
+grep -q '^  \.env' $O/files && fail ".env of the existing project was changed"
+echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

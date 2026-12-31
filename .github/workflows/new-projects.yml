@@ -1,0 +1,38 @@
+name: New and existing projects with the changed recipes
+on:
+  push:
+    branches: [settings-stay-out-of-env-trial]
+permissions:
+  contents: read
+env:
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_MEMORY_LIMIT: '-1'
+  COMPOSER_NO_AUDIT: '0'
+jobs:
+  project:
+    name: ${{ matrix.repo }} ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {repo: exponential-platform-dxp-skeleton, branch: 5.x, php: '8.4'}
+          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
+          - {repo: exponential-platform-legacy, branch: 4.6.x, php: '8.3'}
+          - {repo: exponential-platform-dxp-skeleton, branch: 6.x, php: '8.4'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, sparse-checkout: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.branch }}', path: template, persist-credentials: false}
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_pgsql, pgsql
+          ini-values: memory_limit=-1, date.timezone=UTC
+          tools: composer:v2
+      - run: composer config -g github-oauth.github.com "${{ github.token }}"
+      - name: New project, PostgreSQL, existing project
+        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 3f3c4f81ecaac8c25db6a42d66f9536387e0c059
