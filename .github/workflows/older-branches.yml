@@ -1,0 +1,174 @@
+name: Cache invalidation of the older branches
+'on':
+  push:
+    branches:
+    - older-branches-trial
+permissions:
+  contents: read
+jobs:
+  k6-13:
+    name: k6.13 PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php:
+        - '7.4'
+        - '8.4'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: package
+        persist-credentials: false
+        repository: se7enxweb/ezpublish-kernel
+        ref: 1b9c72054c8b3e82cda3918caa782ac59d52eb94
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ matrix.php }}
+        coverage: none
+        extensions: curl, xml, mbstring, ctype, intl
+        ini-values: memory_limit=1G, date.timezone=UTC, error_reporting=22527
+        tools: composer:v2, phpunit:9.6
+    - name: Keep Composer's security check on
+      run: |
+        echo "COMPOSER_NO_AUDIT=0" >> "$GITHUB_ENV"
+        echo "COMPOSER_NO_SECURITY_BLOCKING=0" >> "$GITHUB_ENV"
+    - name: Install
+      run: |
+        mkdir project
+        cat > project/composer.json <<'JSON'
+        {
+          "require": {
+            "se7enxweb/friendsofsymfony-http-cache-bundle": "^1.3.18",
+            "se7enxweb/synergy": "^3.4.62"
+          },
+          "autoload": {
+            "psr-4": {
+              "eZ\\": "../package/eZ/"
+            }
+          }
+        }
+        JSON
+        curl -fsSL --retry 3 -o accepted.json https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/569a7d61f63197c0168442509f432324d24ecbc0/composer.json
+        jq -e '(.config.audit.ignore | length) == 177 and (.config.policy.advisories["ignore-id"] | length) == 177' accepted.json
+        jq -s '.[0] + {config: {audit: .[1].config.audit, policy: .[1].config.policy}}' project/composer.json accepted.json > project/new.json
+        mv project/new.json project/composer.json
+        composer install --working-dir=project --no-interaction --no-progress --prefer-dist
+        composer audit --working-dir=project --locked --abandoned=report
+        composer show --working-dir=project
+    - name: PHPUnit
+      run: |
+        sed -i -E 's/function (setUp|tearDown)\(\)$/function \1(): void/' package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+        phpunit --no-configuration --bootstrap project/vendor/autoload.php package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+  k6-7:
+    name: k6.7 PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php:
+        - '7.4'
+        - '8.4'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: package
+        persist-credentials: false
+        repository: se7enxweb/ezpublish-kernel
+        ref: ac73ac460d8388e33775bc2f13ae9491d3cbb7fe
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ matrix.php }}
+        coverage: none
+        extensions: curl, xml, mbstring, ctype, intl
+        ini-values: memory_limit=1G, date.timezone=UTC, error_reporting=22527
+        tools: composer:v2, phpunit:9.6
+    - name: Keep Composer's security check on
+      run: |
+        echo "COMPOSER_NO_AUDIT=0" >> "$GITHUB_ENV"
+        echo "COMPOSER_NO_SECURITY_BLOCKING=0" >> "$GITHUB_ENV"
+    - name: Install
+      run: |
+        mkdir project
+        cat > project/composer.json <<'JSON'
+        {
+          "require": {
+            "se7enxweb/friendsofsymfony-http-cache-bundle": "^1.3.18",
+            "se7enxweb/synergy": "^3.4.62"
+          },
+          "autoload": {
+            "psr-4": {
+              "eZ\\": "../package/eZ/"
+            }
+          }
+        }
+        JSON
+        curl -fsSL --retry 3 -o accepted.json https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/569a7d61f63197c0168442509f432324d24ecbc0/composer.json
+        jq -e '(.config.audit.ignore | length) == 177 and (.config.policy.advisories["ignore-id"] | length) == 177' accepted.json
+        jq -s '.[0] + {config: {audit: .[1].config.audit, policy: .[1].config.policy}}' project/composer.json accepted.json > project/new.json
+        mv project/new.json project/composer.json
+        composer install --working-dir=project --no-interaction --no-progress --prefer-dist
+        composer audit --working-dir=project --locked --abandoned=report
+        composer show --working-dir=project
+    - name: PHPUnit
+      run: |
+        sed -i -E 's/function (setUp|tearDown)\(\)$/function \1(): void/' package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+        phpunit --no-configuration --bootstrap project/vendor/autoload.php package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+  h0-8:
+    name: h0.8 PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php:
+        - '7.4'
+        - '8.4'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: package
+        persist-credentials: false
+        repository: se7enxweb/ezplatform-http-cache
+        ref: 31464050da1152da7fe7a497855ec5f0672f3a57
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ matrix.php }}
+        coverage: none
+        extensions: curl, xml, mbstring, ctype, intl
+        ini-values: memory_limit=1G, date.timezone=UTC, error_reporting=22527
+        tools: composer:v2, phpunit:9.6
+    - name: Keep Composer's security check on
+      run: |
+        echo "COMPOSER_NO_AUDIT=0" >> "$GITHUB_ENV"
+        echo "COMPOSER_NO_SECURITY_BLOCKING=0" >> "$GITHUB_ENV"
+    - name: Install
+      run: |
+        mkdir project
+        cat > project/composer.json <<'JSON'
+        {
+          "require": {
+            "se7enxweb/friendsofsymfony-http-cache-bundle": "^1.3.18",
+            "se7enxweb/synergy": "^3.4.62"
+          },
+          "autoload": {
+            "psr-4": {
+              "EzSystems\\PlatformHttpCacheBundle\\Tests\\": "../package/tests/",
+              "EzSystems\\PlatformHttpCacheBundle\\": "../package/src/"
+            }
+          }
+        }
+        JSON
+        curl -fsSL --retry 3 -o accepted.json https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/569a7d61f63197c0168442509f432324d24ecbc0/composer.json
+        jq -e '(.config.audit.ignore | length) == 177 and (.config.policy.advisories["ignore-id"] | length) == 177' accepted.json
+        jq -s '.[0] + {config: {audit: .[1].config.audit, policy: .[1].config.policy}}' project/composer.json accepted.json > project/new.json
+        mv project/new.json project/composer.json
+        composer install --working-dir=project --no-interaction --no-progress --prefer-dist
+        composer audit --working-dir=project --locked --abandoned=report
+        composer show --working-dir=project
+    - name: PHPUnit
+      run: |
+        sed -i -E 's/function (setUp|tearDown)\(\)$/function \1(): void/' package/tests/AppCacheTest.php
+        phpunit --no-configuration --bootstrap project/vendor/autoload.php package/tests/AppCacheTest.php
