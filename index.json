@@ -107,6 +107,9 @@
             "5.0",
             "6.0"
         ],
+        "se7enxweb/information-collection-bundle": [
+            "5.0"
+        ],
         "se7enxweb/layouts-core": [
             "1.4"
         ],
