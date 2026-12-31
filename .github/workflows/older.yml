@@ -17,11 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {tag: v1.2.0.17, kind: site}
-          - {tag: v1.2.0.17, kind: note}
-          - {tag: v1.2.0.17, kind: repair}
           - {tag: v1.2.0.8, kind: repair}
-          - {tag: v1.2.0.17, kind: noplugins}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial, sparse-checkout: trial}

@@ -38,7 +38,17 @@ note) echo "== step 1"; c update $C $U --no-scripts > $W/u.log 2>&1; r=$?; rec $
  echo "== step 4"; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; [ $r = 0 ] || fail install; grep -q Configuring $W/i2.log && fail "Flex repeats"; con; st; eff own
  git add composer.lock symfony.lock; git commit -q -m "Updated packages"; echo "commit exit $?"; [ -z "$(git status --short)" ] || fail "something is left over"
  echo "== a later update"; c update se7enxweb/doctrine-schema > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; grep -q Configuring $W/u2.log && fail "Flex repeats at a later update"; eff own; st;;
-repair) echo "== updated without the steps"; PASS=src/DependencyInjection/CompilerPass/ExponentialMediaInstallerArgumentsPass.php; old=; [ -f $PASS ] || old=1; c update $([ -n "$old" ] || echo $C $U) --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || { grep -m5 -iE 'advisor|problem|conflict' $W/u.log | cut -c1-250; fail update; }; eff
+repair) echo "== updated without the steps"; PASS=src/DependencyInjection/CompilerPass/ExponentialMediaInstallerArgumentsPass.php; old=; [ -f $PASS ] || old=1
+ if [ -n "$old" ]; then echo "== step 1 of the guide: the requirements of the new version"; curl -sSf -o $W/new.json https://raw.githubusercontent.com/se7enxweb/exponential-platform-nexus/1.2.0.x/composer.json; python3 -I - $W/new.json <<'P'
+import json,sys
+j=json.load(open('composer.json')); n=json.load(open(sys.argv[1]))
+for k in('require','require-dev','conflict','replace','provide','config','repositories','minimum-stability','prefer-stable'):
+    if j.get(k)!=n.get(k): print('  taken over:',k); j.pop(k,None)
+    if k in n: j[k]=n[k]
+open('composer.json','w').write(json.dumps(j,indent=4,ensure_ascii=False)+'\n')
+P
+ git commit -q -m "composer.json of the new version" composer.json; fi
+ c update $([ -n "$old" ] || echo $C $U) --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || { grep -m5 -iE 'advisor|problem|conflict' $W/u.log | cut -c1-250; fail update; }; eff
  echo "== the search of the text"; blocks; n=$(blocks | wc -l); echo "blocks: $((n/2))"; [ $n -ge 2 ] || fail "no block found"; [ -z "$old" ] || [ $n = 4 ] || fail "not both blocks"
  for p in exponential-platform-dxp synergy; do sed -i "\\,^###> se7enxweb/$p ###,,\\,^###< se7enxweb/$p ###,d" .env; done; [ -z "$(blocks)" ] || fail "block still there"
  eff own; echo "left of Flex in .env: $(git diff -- .env | grep -cE '^[+-]($|[^+-])') lines"; git diff -- .env | grep -E '^[+-]' | sed -E 's/=.*/=/'
