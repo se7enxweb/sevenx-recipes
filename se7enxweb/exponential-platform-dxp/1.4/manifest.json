@@ -195,6 +195,6 @@
   },
   "composer-scripts": {
     "bin/install-legacy-links": "php-script",
-    "ezpublish:legacy:script bin/php/ezpgenerateautoloads.php": "symfony-cmd"
+    "bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php": "php-script"
   }
 }
