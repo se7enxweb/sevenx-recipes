@@ -38,10 +38,12 @@ note) echo "== step 1"; c update $C $U --no-scripts > $W/u.log 2>&1; r=$?; rec $
  echo "== step 4"; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; [ $r = 0 ] || fail install; grep -q Configuring $W/i2.log && fail "Flex repeats"; con; st; eff own
  git add composer.lock symfony.lock; git commit -q -m "Updated packages"; echo "commit exit $?"; [ -z "$(git status --short)" ] || fail "something is left over"
  echo "== a later update"; c update se7enxweb/doctrine-schema > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; grep -q Configuring $W/u2.log && fail "Flex repeats at a later update"; eff own; st;;
-repair) echo "== updated without the steps"; c update $C $U --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || { grep -m5 -iE 'advisor|problem|conflict' $W/u.log | cut -c1-250; fail update; }; eff
- echo "== the search of the text"; blocks; n=$(blocks | wc -l); echo "blocks: $((n/2))"; [ $n -ge 2 ] || fail "no block found"
+repair) echo "== updated without the steps"; PASS=src/DependencyInjection/CompilerPass/ExponentialMediaInstallerArgumentsPass.php; old=; [ -f $PASS ] || old=1; c update $([ -n "$old" ] || echo $C $U) --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || { grep -m5 -iE 'advisor|problem|conflict' $W/u.log | cut -c1-250; fail update; }; eff
+ echo "== the search of the text"; blocks; n=$(blocks | wc -l); echo "blocks: $((n/2))"; [ $n -ge 2 ] || fail "no block found"; [ -z "$old" ] || [ $n = 4 ] || fail "not both blocks"
  for p in exponential-platform-dxp synergy; do sed -i "\\,^###> se7enxweb/$p ###,,\\,^###< se7enxweb/$p ###,d" .env; done; [ -z "$(blocks)" ] || fail "block still there"
- eff own; echo "left of Flex in .env: $(git diff -- .env | grep -cE '^[+-]($|[^+-])') lines"; git diff -- .env | grep -E '^[+-]' | sed -E 's/=.*/=/' ; con maybe
+ eff own; echo "left of Flex in .env: $(git diff -- .env | grep -cE '^[+-]($|[^+-])') lines"; git diff -- .env | grep -E '^[+-]' | sed -E 's/=.*/=/'
+ if [ -n "$old" ]; then echo "== two of the three things of step 4 of the guide"; curl -sSf -o $PASS https://raw.githubusercontent.com/se7enxweb/exponential-platform-nexus/v1.2.0.9/$PASS; sed -i '/ExponentialInstallerTagPass/a\        $container->addCompilerPass(new CompilerPass\\ExponentialMediaInstallerArgumentsPass());' src/Kernel.php; git diff src/Kernel.php | grep '^[+-]'; php -l src/Kernel.php; mv var/cache/prod var/cache/prod.before-update; fi
+ con; [ -s $W/list ] && grep -m3 -iE 'error|exception|cannot' $W/list
  echo "== a later update"; c update se7enxweb/doctrine-schema se7enxweb/admin-ui > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; blocks && fail "the blocks came back"; eff own;;
 noplugins) c update $C $U --no-plugins > $W/u.log 2>&1; r=$?; rec $W/u.log $r; eff own; st; for x in vendor/autoload_runtime.php; do [ -e $x ] && echo "there: $x" || echo "MISSING: $x"; done; con maybe
  echo "== then a normal composer install"; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; eff; st; con maybe
