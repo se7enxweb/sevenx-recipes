@@ -1,0 +1,27 @@
+{
+    "manifests": {
+        "se7enxweb\/information-collection-bundle": {
+            "manifest": {
+                "bundles": {
+                    "Netgen\\Bundle\\InformationCollectionBundle\\NetgenInformationCollectionBundle": [
+                        "all"
+                    ]
+                },
+                "copy-from-recipe": {
+                    "config\/": "%CONFIG_DIR%\/"
+                }
+            },
+            "files": {
+                "config\/routes\/netgen_information_collection.yaml": {
+                    "contents": "bmV0Z2VuX2luZm9ybWF0aW9uX2NvbGxlY3Rpb246CiAgICByZXNvdXJjZTogIkBOZXRnZW5JbmZvcm1hdGlvbkNvbGxlY3Rpb25CdW5kbGUvUmVzb3VyY2VzL2NvbmZpZy9yb3V0aW5nLnlhbWwiCg==",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcQnVuZGxlXFxJbmZvcm1hdGlvbkNvbGxlY3Rpb25CdW5kbGVcXE5ldGdlbkluZm9ybWF0aW9uQ29sbGVjdGlvbkJ1bmRsZSI6IFsiYWxsIl0KICAgIH0sCiAgICAiY29weS1mcm9tLXJlY2lwZSI6IHsKICAgICAgICAiY29uZmlnLyI6ICIlQ09ORklHX0RJUiUvIgogICAgfQp9Cg==",
+                    "executable": false
+                }
+            },
+            "ref": "7456747fe9508de902be21b2d99784b4e88986c6"
+        }
+    }
+}
