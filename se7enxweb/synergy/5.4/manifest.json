@@ -25,14 +25,10 @@
         "templates/": "templates/",
         "translations/": "translations/"
     },
-    "env": {
-        "APP_ENV": "dev",
-        "APP_SECRET": "%generate(secret)%",
-        "MAILER_DSN": "null://null",
-        "#messenger-1": "Choose one of the transports below",
-        "#messenger-2": "MESSENGER_TRANSPORT_DSN=amqp://guest:guest@localhost:5672/%2f/messages",
-        "#messenger-3": "MESSENGER_TRANSPORT_DSN=redis://localhost:6379/messages",
-        "MESSENGER_TRANSPORT_DSN": "doctrine://default?auto_setup=0"
+    "dotenv": {
+        "dev": {
+            "APP_SECRET": "%generate(secret)%"
+        }
     },
     "gitignore": [
         "/.env.local",
