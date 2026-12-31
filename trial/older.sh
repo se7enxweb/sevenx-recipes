@@ -44,6 +44,10 @@ repair) echo "== updated without the steps"; PASS=src/DependencyInjection/Compil
  eff own; echo "left of Flex in .env: $(git diff -- .env | grep -cE '^[+-]($|[^+-])') lines"; git diff -- .env | grep -E '^[+-]' | sed -E 's/=.*/=/'
  if [ -n "$old" ]; then echo "== two of the three things of step 4 of the guide"; curl -sSf -o $PASS https://raw.githubusercontent.com/se7enxweb/exponential-platform-nexus/v1.2.0.9/$PASS; sed -i '/ExponentialInstallerTagPass/a\        $container->addCompilerPass(new CompilerPass\\ExponentialMediaInstallerArgumentsPass());' src/Kernel.php; git diff src/Kernel.php | grep '^[+-]'; php -l src/Kernel.php; mv var/cache/prod var/cache/prod.before-update; fi
  con; [ -s $W/list ] && grep -m3 -iE 'error|exception|cannot' $W/list
+ echo "== the other changes: config/bundles.php and the new files"; git diff config/bundles.php | grep '^[+-]'; git show HEAD:config/bundles.php | grep -q IbexaDoctrineMigrationsBundle || sed -i '/IbexaDoctrineMigrationsBundle/d' config/bundles.php
+ new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; [ -z "$old" ] || new="$new :!$PASS"; to=../added-by-the-update/$(date +%Y%m%d-%H%M%S)
+ git ls-files -z --others --exclude-standard -- $new | while IFS= read -r -d '' f; do mkdir -p "$to/$(dirname "$f")" && mv "$f" "$to/$f"; done; con; st
+ grep -q '^ibexa:doctrine:migrations' $W/list && fail "the migrations commands are still there"
  echo "== a later update"; c update se7enxweb/doctrine-schema se7enxweb/admin-ui > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; blocks && fail "the blocks came back"; eff own;;
 noplugins) c update $C $U --no-plugins > $W/u.log 2>&1; r=$?; rec $W/u.log $r; eff own; st; for x in vendor/autoload_runtime.php; do [ -e $x ] && echo "there: $x" || echo "MISSING: $x"; done; con maybe
  echo "== then a normal composer install"; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; eff; st; con maybe
