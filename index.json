@@ -5,6 +5,9 @@
         "sevenx-dxp": "se7enxweb/exponential-platform-dxp"
     },
     "recipes": {
+        "ibexa/jms-translation-bundle": [
+            "2.6"
+        ],
         "se7enxweb/admin-ui": [
             "4.6",
             "5.0",

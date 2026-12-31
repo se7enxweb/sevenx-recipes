@@ -1,0 +1,16 @@
+{
+    "manifests": {
+        "ibexa\/jms-translation-bundle": {
+            "manifest": {
+                "aliases": []
+            },
+            "files": {
+                "manifest.json": {
+                    "contents": "ewogICJhbGlhc2VzIjogW10KfQo=",
+                    "executable": false
+                }
+            },
+            "ref": "ceeec16018bda911f2709d54e5117b537aaba73b"
+        }
+    }
+}
