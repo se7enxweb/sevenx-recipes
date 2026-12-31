@@ -52,11 +52,14 @@ P
  echo "== the search of the text"; blocks; n=$(blocks | wc -l); echo "blocks: $((n/2))"; [ $n -ge 2 ] || fail "no block found"; [ -z "$old" ] || [ $n = 4 ] || fail "not both blocks"
  for p in exponential-platform-dxp synergy; do sed -i "\\,^###> se7enxweb/$p ###,,\\,^###< se7enxweb/$p ###,d" .env; done; [ -z "$(blocks)" ] || fail "block still there"
  eff own; echo "left of Flex in .env: $(git diff -- .env | grep -cE '^[+-]($|[^+-])') lines"; git diff -- .env | grep -E '^[+-]' | sed -E 's/=.*/=/'
- if [ -n "$old" ]; then echo "== two of the three things of step 4 of the guide"; curl -sSf -o $PASS https://raw.githubusercontent.com/se7enxweb/exponential-platform-nexus/v1.2.0.9/$PASS; sed -i '/ExponentialInstallerTagPass/a\        $container->addCompilerPass(new CompilerPass\\ExponentialMediaInstallerArgumentsPass());' src/Kernel.php; git diff src/Kernel.php | grep '^[+-]'; php -l src/Kernel.php; mv var/cache/prod var/cache/prod.before-update; fi
- con; [ -s $W/list ] && grep -m3 -iE 'error|exception|cannot' $W/list
- echo "== the other changes: config/bundles.php and the new files"; git diff config/bundles.php | grep '^[+-]'; git show HEAD:config/bundles.php | grep -q IbexaDoctrineMigrationsBundle || sed -i '/IbexaDoctrineMigrationsBundle/d' config/bundles.php
- new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; [ -z "$old" ] || new="$new :!$PASS"; to=../added-by-the-update/$(date +%Y%m%d-%H%M%S)
- git ls-files -z --others --exclude-standard -- $new | while IFS= read -r -d '' f; do mkdir -p "$to/$(dirname "$f")" && mv "$f" "$to/$f"; done; con; st
+ N=$(git rev-parse HEAD); if [ -n "$old" ]; then git add -A; git commit -q -m "The update, committed as it was"; fi
+ echo "== the other changes: git diff <number> -- .gitignore config src"; git diff $N --stat -- .gitignore config src | tail -30; git diff $N -- config/bundles.php | grep -c '^-  '; git checkout $N -- .gitignore config src || fail checkout; cmp config/bundles.php <(git show $N:config/bundles.php) || fail "bundles.php is not back"
+ echo "== step 4"; new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; to=../added-by-the-update/$(date +%Y%m%d-%H%M%S)
+ l(){ if [ -n "$old" ]; then git diff -z --name-only --diff-filter=A $N -- $new; else git ls-files -z --others --exclude-standard -- $new; fi; }; l | tr '\0' '\n'
+ l | while IFS= read -r -d '' f; do mkdir -p "$to/$(dirname "$f")" && mv "$f" "$to/$f"; done
+ if [ -n "$old" ]; then curl -sSf -o $PASS --create-dirs https://raw.githubusercontent.com/se7enxweb/exponential-platform-nexus/v1.2.0.9/$PASS; sed -i '/ExponentialInstallerTagPass/a\        $container->addCompilerPass(new CompilerPass\\ExponentialMediaInstallerArgumentsPass());' src/Kernel.php; git diff $N -- src/Kernel.php | grep '^[+-]'; php -l src/Kernel.php; fi
+ echo "== step 5 without the front end"; mv var/cache/prod var/cache/prod.before-update; con; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; [ $r = 0 ] || fail install; grep -q Configuring $W/i2.log && fail "Flex repeats"; con
+ echo "against the commit from before the update:"; git add -A; git diff --cached --stat $N | tail -30
  grep -q '^ibexa:doctrine:migrations' $W/list && fail "the migrations commands are still there"
  echo "== a later update"; c update se7enxweb/doctrine-schema se7enxweb/admin-ui > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; blocks && fail "the blocks came back"; eff own;;
 noplugins) c update $C $U --no-plugins > $W/u.log 2>&1; r=$?; rec $W/u.log $r; eff own; st; for x in vendor/autoload_runtime.php; do [ -e $x ] && echo "there: $x" || echo "MISSING: $x"; done; con maybe
