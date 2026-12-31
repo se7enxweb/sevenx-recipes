@@ -28,14 +28,10 @@
                     "templates\/": "templates\/",
                     "translations\/": "translations\/"
                 },
-                "env": {
-                    "APP_ENV": "dev",
-                    "APP_SECRET": "%generate(secret)%",
-                    "MAILER_DSN": "null:\/\/null",
-                    "#messenger-1": "Choose one of the transports below",
-                    "#messenger-2": "MESSENGER_TRANSPORT_DSN=amqp:\/\/guest:guest@localhost:5672\/%2f\/messages",
-                    "#messenger-3": "MESSENGER_TRANSPORT_DSN=redis:\/\/localhost:6379\/messages",
-                    "MESSENGER_TRANSPORT_DSN": "doctrine:\/\/default?auto_setup=0"
+                "dotenv": {
+                    "dev": {
+                        "APP_SECRET": "%generate(secret)%"
+                    }
                 },
                 "gitignore": [
                     "\/.env.local",
@@ -69,7 +65,7 @@
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
-                    "contents": "ZnJhbWV3b3JrOgogICAgbWFpbGVyOgogICAgICAgIGRzbjogJyVlbnYoTUFJTEVSX0RTTiklJwo=",
+                    "contents": "ZnJhbWV3b3JrOgogICAgbWFpbGVyOgogICAgICAgIGRzbjogJyVlbnYoTUFJTEVSX0RTTiklJwoKIyBObyBtYWlsIGlzIHNlbnQgaW4gZGV2ZWxvcG1lbnQgYW5kIGluIHRlc3RzIHVubGVzcyBNQUlMRVJfRFNOIGlzIHNldC4gSW4gcHJvZHVjdGlvbiBNQUlMRVJfRFNOIGhhcyB0byBiZQojIHNldCwgZS5nLiBpbiAuZW52LmxvY2FsOiBhIG1pc3NpbmcgdmFsdWUgaXMgcmVwb3J0ZWQgd2hlbiBhIG1haWwgaXMgc2VudCwgbm8gbWFpbCBpcyBsb3N0IHNpbGVudGx5Lgp3aGVuQGRldjoKICAgIHBhcmFtZXRlcnM6CiAgICAgICAgZW52KE1BSUxFUl9EU04pOiAnbnVsbDovL251bGwnCgp3aGVuQHRlc3Q6CiAgICBwYXJhbWV0ZXJzOgogICAgICAgIGVudihNQUlMRVJfRFNOKTogJ251bGw6Ly9udWxsJwo=",
                     "executable": false
                 },
                 "config\/packages\/messenger.yaml": {
@@ -125,11 +121,11 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImVudiI6IHsKICAgICAgICAiQVBQX0VOViI6ICJkZXYiLAogICAgICAgICJBUFBfU0VDUkVUIjogIiVnZW5lcmF0ZShzZWNyZXQpJSIsCiAgICAgICAgIk1BSUxFUl9EU04iOiAibnVsbDovL251bGwiLAogICAgICAgICIjbWVzc2VuZ2VyLTEiOiAiQ2hvb3NlIG9uZSBvZiB0aGUgdHJhbnNwb3J0cyBiZWxvdyIsCiAgICAgICAgIiNtZXNzZW5nZXItMiI6ICJNRVNTRU5HRVJfVFJBTlNQT1JUX0RTTj1hbXFwOi8vZ3Vlc3Q6Z3Vlc3RAbG9jYWxob3N0OjU2NzIvJTJmL21lc3NhZ2VzIiwKICAgICAgICAiI21lc3Nlbmdlci0zIjogIk1FU1NFTkdFUl9UUkFOU1BPUlRfRFNOPXJlZGlzOi8vbG9jYWxob3N0OjYzNzkvbWVzc2FnZXMiLAogICAgICAgICJNRVNTRU5HRVJfVFJBTlNQT1JUX0RTTiI6ICJkb2N0cmluZTovL2RlZmF1bHQ\/YXV0b19zZXR1cD0wIgogICAgfSwKICAgICJnaXRpZ25vcmUiOiBbCiAgICAgICAgIi8uZW52LmxvY2FsIiwKICAgICAgICAiLy5lbnYubG9jYWwucGhwIiwKICAgICAgICAiLy5lbnYuKi5sb2NhbCIsCiAgICAgICAgIi8lQ09ORklHX0RJUiUvc2VjcmV0cy9wcm9kL3Byb2QuZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIi8lUFVCTElDX0RJUiUvYnVuZGxlcy8iLAogICAgICAgICIvJVZBUl9ESVIlLyIsCiAgICAgICAgIi92ZW5kb3IvIgogICAgXSwKICAgICJjb21wb3Nlci1zY3JpcHRzIjogewogICAgICAgICJiaW4vY29uc29sZSBjYWNoZTpjbGVhciI6ICJwaHAtc2NyaXB0IiwKICAgICAgICAiYmluL2NvbnNvbGUgYXNzZXRzOmluc3RhbGwgJVBVQkxJQ19ESVIlIjogInBocC1zY3JpcHQiCiAgICB9Cn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImRvdGVudiI6IHsKICAgICAgICAiZGV2IjogewogICAgICAgICAgICAiQVBQX1NFQ1JFVCI6ICIlZ2VuZXJhdGUoc2VjcmV0KSUiCiAgICAgICAgfQogICAgfSwKICAgICJnaXRpZ25vcmUiOiBbCiAgICAgICAgIi8uZW52LmxvY2FsIiwKICAgICAgICAiLy5lbnYubG9jYWwucGhwIiwKICAgICAgICAiLy5lbnYuKi5sb2NhbCIsCiAgICAgICAgIi8lQ09ORklHX0RJUiUvc2VjcmV0cy9wcm9kL3Byb2QuZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIi8lUFVCTElDX0RJUiUvYnVuZGxlcy8iLAogICAgICAgICIvJVZBUl9ESVIlLyIsCiAgICAgICAgIi92ZW5kb3IvIgogICAgXSwKICAgICJjb21wb3Nlci1zY3JpcHRzIjogewogICAgICAgICJiaW4vY29uc29sZSBjYWNoZTpjbGVhciI6ICJwaHAtc2NyaXB0IiwKICAgICAgICAiYmluL2NvbnNvbGUgYXNzZXRzOmluc3RhbGwgJVBVQkxJQ19ESVIlIjogInBocC1zY3JpcHQiCiAgICB9Cn0K",
                     "executable": false
                 },
                 "post-install.txt": {
-                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
+                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+U2V0PC8+IHRoZXNlIHZhbHVlcyBpbiA8Y29tbWVudD4uZW52LmxvY2FsPC9jb21tZW50PiBiZWZvcmUgdGhlIHByb2plY3QgcnVucyBpbiBwcm9kdWN0aW9uICg8Y29tbWVudD5BUFBfRU5WPXByb2Q8L2NvbW1lbnQ+KToKICAgIDxjb21tZW50PmVjaG8gIkFQUF9TRUNSRVQ9JChvcGVuc3NsIHJhbmQgLWhleCAzMikiID4+IC5lbnYubG9jYWw8L2NvbW1lbnQ+CiAgICA8Y29tbWVudD5lY2hvICJNQUlMRVJfRFNOPXNtdHA6Ly91c2VyOnBhc3N3b3JkQGhvc3Q6cG9ydCIgPj4gLmVudi5sb2NhbDwvY29tbWVudD4gKHlvdXIgbWFpbCBzZXJ2ZXIpCiAgICBXaXRob3V0IEFQUF9TRUNSRVQgdGhlIHByb2plY3QgZG9lcyBub3Qgc3RhcnQgaW4gcHJvZHVjdGlvbiwgd2l0aG91dCBNQUlMRVJfRFNOIGl0IHNlbmRzIG5vIG1haWwuCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
                     "executable": false
                 },
                 "public\/index.php": {
@@ -153,7 +149,7 @@
                     "executable": false
                 }
             },
-            "ref": "1811d379df9524c94d9e1d22cfcb339f7024a752"
+            "ref": "e9cced994d7e9d057eab7b13201c5fde60702dfe"
         }
     }
 }

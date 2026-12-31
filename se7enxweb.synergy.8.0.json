@@ -31,19 +31,6 @@
                     "translations\/": "translations\/",
                     "AGENTS.md": "AGENTS.md"
                 },
-                "env": {
-                    "APP_ENV": "dev",
-                    "APP_SECRET": "",
-                    "APP_SHARE_DIR": "%VAR_DIR%\/share",
-                    "#routing-1": "Configure how to generate URLs in non-HTTP contexts, such as CLI commands.",
-                    "#routing-2": "See https:\/\/symfony.com\/doc\/current\/routing.html#generating-urls-in-commands",
-                    "DEFAULT_URI": "http:\/\/localhost",
-                    "MAILER_DSN": "null:\/\/null",
-                    "#messenger-1": "Choose one of the transports below",
-                    "#messenger-2": "MESSENGER_TRANSPORT_DSN=amqp:\/\/guest:guest@localhost:5672\/%2f\/messages",
-                    "#messenger-3": "MESSENGER_TRANSPORT_DSN=redis:\/\/localhost:6379\/messages",
-                    "MESSENGER_TRANSPORT_DSN": "doctrine:\/\/default?auto_setup=0"
-                },
                 "gitignore": [
                     "\/.env.local",
                     "\/.env.local.php",
@@ -95,7 +82,7 @@
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
-                    "contents": "IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT0uLi9zY2hlbWEuanNvbgptYWlsZXI6CiAgICBkc246ICclZW52KE1BSUxFUl9EU04pJScK",
+                    "contents": "IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT0uLi9zY2hlbWEuanNvbgptYWlsZXI6CiAgICBkc246ICclZW52KE1BSUxFUl9EU04pJScKCiMgTm8gbWFpbCBpcyBzZW50IGluIGRldmVsb3BtZW50IGFuZCBpbiB0ZXN0cyB1bmxlc3MgTUFJTEVSX0RTTiBpcyBzZXQuIEluIHByb2R1Y3Rpb24gTUFJTEVSX0RTTiBoYXMgdG8gYmUKIyBzZXQsIGUuZy4gaW4gLmVudi5sb2NhbDogYSBtaXNzaW5nIHZhbHVlIGlzIHJlcG9ydGVkIHdoZW4gYSBtYWlsIGlzIHNlbnQsIG5vIG1haWwgaXMgbG9zdCBzaWxlbnRseS4Kd2hlbkBkZXY6CiAgICBwYXJhbWV0ZXJzOgogICAgICAgIGVudihNQUlMRVJfRFNOKTogJ251bGw6Ly9udWxsJwoKd2hlbkB0ZXN0OgogICAgcGFyYW1ldGVyczoKICAgICAgICBlbnYoTUFJTEVSX0RTTik6ICdudWxsOi8vbnVsbCcK",
                     "executable": false
                 },
                 "config\/packages\/messenger.yaml": {
@@ -103,7 +90,7 @@
                     "executable": false
                 },
                 "config\/packages\/routing.yaml": {
-                    "contents": "IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT0uLi9zY2hlbWEuanNvbgpyb3V0ZXI6CiAgICAjIENvbmZpZ3VyZSBob3cgdG8gZ2VuZXJhdGUgVVJMcyBpbiBub24tSFRUUCBjb250ZXh0cywgc3VjaCBhcyBDTEkgY29tbWFuZHMuCiAgICAjIFNlZSBodHRwczovL3N5bWZvbnkuY29tL2RvYy9jdXJyZW50L3JvdXRpbmcuaHRtbCNnZW5lcmF0aW5nLXVybHMtaW4tY29tbWFuZHMKICAgIGRlZmF1bHRfdXJpOiAnJWVudihERUZBVUxUX1VSSSklJwo=",
+                    "contents": "IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT0uLi9zY2hlbWEuanNvbgpwYXJhbWV0ZXJzOgogICAgIyBVc2VkIG9ubHkgd2hlbiBERUZBVUxUX1VSSSBpcyBub3Qgc2V0LCBlLmcuIGluIC5lbnYubG9jYWwKICAgIGVudihERUZBVUxUX1VSSSk6ICdodHRwOi8vbG9jYWxob3N0JwoKcm91dGVyOgogICAgIyBDb25maWd1cmUgaG93IHRvIGdlbmVyYXRlIFVSTHMgaW4gbm9uLUhUVFAgY29udGV4dHMsIHN1Y2ggYXMgQ0xJIGNvbW1hbmRzLgogICAgIyBTZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yb3V0aW5nLmh0bWwjZ2VuZXJhdGluZy11cmxzLWluLWNvbW1hbmRzCiAgICBkZWZhdWx0X3VyaTogJyVlbnYoREVGQVVMVF9VUkkpJScK",
                     "executable": false
                 },
                 "config\/packages\/security.yaml": {
@@ -151,11 +138,11 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICIuZWRpdG9yY29uZmlnIjogIi5lZGl0b3Jjb25maWciLAogICAgICAgICIuc3ltZm9ueS5sb2NhbC55YW1sIjogIi5zeW1mb255LmxvY2FsLnlhbWwiLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iLAogICAgICAgICJBR0VOVFMubWQiOiAiQUdFTlRTLm1kIgogICAgfSwKICAgICJlbnYiOiB7CiAgICAgICAgIkFQUF9FTlYiOiAiZGV2IiwKICAgICAgICAiQVBQX1NFQ1JFVCI6ICIiLAogICAgICAgICJBUFBfU0hBUkVfRElSIjogIiVWQVJfRElSJS9zaGFyZSIsCiAgICAgICAgIiNyb3V0aW5nLTEiOiAiQ29uZmlndXJlIGhvdyB0byBnZW5lcmF0ZSBVUkxzIGluIG5vbi1IVFRQIGNvbnRleHRzLCBzdWNoIGFzIENMSSBjb21tYW5kcy4iLAogICAgICAgICIjcm91dGluZy0yIjogIlNlZSBodHRwczovL3N5bWZvbnkuY29tL2RvYy9jdXJyZW50L3JvdXRpbmcuaHRtbCNnZW5lcmF0aW5nLXVybHMtaW4tY29tbWFuZHMiLAogICAgICAgICJERUZBVUxUX1VSSSI6ICJodHRwOi8vbG9jYWxob3N0IiwKICAgICAgICAiTUFJTEVSX0RTTiI6ICJudWxsOi8vbnVsbCIsCiAgICAgICAgIiNtZXNzZW5nZXItMSI6ICJDaG9vc2Ugb25lIG9mIHRoZSB0cmFuc3BvcnRzIGJlbG93IiwKICAgICAgICAiI21lc3Nlbmdlci0yIjogIk1FU1NFTkdFUl9UUkFOU1BPUlRfRFNOPWFtcXA6Ly9ndWVzdDpndWVzdEBsb2NhbGhvc3Q6NTY3Mi8lMmYvbWVzc2FnZXMiLAogICAgICAgICIjbWVzc2VuZ2VyLTMiOiAiTUVTU0VOR0VSX1RSQU5TUE9SVF9EU049cmVkaXM6Ly9sb2NhbGhvc3Q6NjM3OS9tZXNzYWdlcyIsCiAgICAgICAgIk1FU1NFTkdFUl9UUkFOU1BPUlRfRFNOIjogImRvY3RyaW5lOi8vZGVmYXVsdD9hdXRvX3NldHVwPTAiCiAgICB9LAogICAgImdpdGlnbm9yZSI6IFsKICAgICAgICAiLy5lbnYubG9jYWwiLAogICAgICAgICIvLmVudi5sb2NhbC5waHAiLAogICAgICAgICIvLmVudi4qLmxvY2FsIiwKICAgICAgICAiLyVDT05GSUdfRElSJS9zZWNyZXRzLyovKi5kZWNyeXB0LnByaXZhdGUucGhwIiwKICAgICAgICAiIS8lQ09ORklHX0RJUiUvc2VjcmV0cy9kZXYvZGV2LmRlY3J5cHQucHJpdmF0ZS5waHAiLAogICAgICAgICIhLyVDT05GSUdfRElSJS9zZWNyZXRzL3Rlc3QvdGVzdC5kZWNyeXB0LnByaXZhdGUucGhwIiwKICAgICAgICAiLyVQVUJMSUNfRElSJS9idW5kbGVzLyIsCiAgICAgICAgIi8lVkFSX0RJUiUvIiwKICAgICAgICAiL3ZlbmRvci8iCiAgICBdLAogICAgImNvbXBvc2VyLXNjcmlwdHMiOiB7CiAgICAgICAgImJpbi9jb25zb2xlIGNhY2hlOmNsZWFyIjogInBocC1zY3JpcHQiLAogICAgICAgICJiaW4vY29uc29sZSBhc3NldHM6aW5zdGFsbCAlUFVCTElDX0RJUiUiOiAicGhwLXNjcmlwdCIKICAgIH0sCiAgICAiZG90ZW52IjogewogICAgICAgICJkZXYiOiB7CiAgICAgICAgICAgICJBUFBfU0VDUkVUIjogIiVnZW5lcmF0ZShzZWNyZXQpJSIKICAgICAgICB9CiAgICB9Cn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICIuZWRpdG9yY29uZmlnIjogIi5lZGl0b3Jjb25maWciLAogICAgICAgICIuc3ltZm9ueS5sb2NhbC55YW1sIjogIi5zeW1mb255LmxvY2FsLnlhbWwiLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iLAogICAgICAgICJBR0VOVFMubWQiOiAiQUdFTlRTLm1kIgogICAgfSwKICAgICJnaXRpZ25vcmUiOiBbCiAgICAgICAgIi8uZW52LmxvY2FsIiwKICAgICAgICAiLy5lbnYubG9jYWwucGhwIiwKICAgICAgICAiLy5lbnYuKi5sb2NhbCIsCiAgICAgICAgIi8lQ09ORklHX0RJUiUvc2VjcmV0cy8qLyouZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIiEvJUNPTkZJR19ESVIlL3NlY3JldHMvZGV2L2Rldi5kZWNyeXB0LnByaXZhdGUucGhwIiwKICAgICAgICAiIS8lQ09ORklHX0RJUiUvc2VjcmV0cy90ZXN0L3Rlc3QuZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIi8lUFVCTElDX0RJUiUvYnVuZGxlcy8iLAogICAgICAgICIvJVZBUl9ESVIlLyIsCiAgICAgICAgIi92ZW5kb3IvIgogICAgXSwKICAgICJjb21wb3Nlci1zY3JpcHRzIjogewogICAgICAgICJiaW4vY29uc29sZSBjYWNoZTpjbGVhciI6ICJwaHAtc2NyaXB0IiwKICAgICAgICAiYmluL2NvbnNvbGUgYXNzZXRzOmluc3RhbGwgJVBVQkxJQ19ESVIlIjogInBocC1zY3JpcHQiCiAgICB9LAogICAgImRvdGVudiI6IHsKICAgICAgICAiZGV2IjogewogICAgICAgICAgICAiQVBQX1NFQ1JFVCI6ICIlZ2VuZXJhdGUoc2VjcmV0KSUiCiAgICAgICAgfQogICAgfQp9Cg==",
                     "executable": false
                 },
                 "post-install.txt": {
-                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
+                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+U2V0PC8+IHRoZXNlIHZhbHVlcyBpbiA8Y29tbWVudD4uZW52LmxvY2FsPC9jb21tZW50PiBiZWZvcmUgdGhlIHByb2plY3QgcnVucyBpbiBwcm9kdWN0aW9uICg8Y29tbWVudD5BUFBfRU5WPXByb2Q8L2NvbW1lbnQ+KToKICAgIDxjb21tZW50PmVjaG8gIkFQUF9TRUNSRVQ9JChvcGVuc3NsIHJhbmQgLWhleCAzMikiID4+IC5lbnYubG9jYWw8L2NvbW1lbnQ+CiAgICA8Y29tbWVudD5lY2hvICJNQUlMRVJfRFNOPXNtdHA6Ly91c2VyOnBhc3N3b3JkQGhvc3Q6cG9ydCIgPj4gLmVudi5sb2NhbDwvY29tbWVudD4gKHlvdXIgbWFpbCBzZXJ2ZXIpCiAgICBXaXRob3V0IEFQUF9TRUNSRVQgdGhlIHByb2plY3QgZG9lcyBub3Qgc3RhcnQgaW4gcHJvZHVjdGlvbiwgd2l0aG91dCBNQUlMRVJfRFNOIGl0IHNlbmRzIG5vIG1haWwuCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
                     "executable": false
                 },
                 "public\/index.php": {
@@ -179,7 +166,7 @@
                     "executable": false
                 }
             },
-            "ref": "31ecf9273793b5800d71da72bb02e8bd4039ea45"
+            "ref": "e9cced994d7e9d057eab7b13201c5fde60702dfe"
         }
     }
 }
