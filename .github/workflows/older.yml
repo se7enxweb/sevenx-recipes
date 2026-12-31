@@ -12,11 +12,12 @@ jobs:
   project:
     name: ${{ matrix.tag }} ${{ matrix.kind }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
+          - {tag: v1.2.0.17, kind: site}
           - {tag: v1.2.0.17, kind: note}
           - {tag: v1.2.0.17, kind: repair}
           - {tag: v1.2.0.8, kind: repair}
@@ -26,6 +27,12 @@ jobs:
         with: {path: trial, sparse-checkout: trial}
       - uses: actions/checkout@v4
         with: {repository: se7enxweb/exponential-platform-nexus, ref: '${{ matrix.tag }}', path: release, persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: matrix.kind == 'site'
+        with: {repository: se7enxweb/gh-workflows, ref: main, path: gh-workflows, sparse-checkout: actions/exponential-browser-tests, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: matrix.kind == 'site'
+        with: {node-version-file: release/.nvmrc}
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'

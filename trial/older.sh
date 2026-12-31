@@ -5,11 +5,13 @@ c(){ composer "$@" -n --no-progress --no-ansi; }
 fail(){ echo "::error::$1"; bad=1; }
 git -C $T archive HEAD | tar xf - -C $d; cd $d; git config --global user.name test; git config --global user.email test@example.invalid; git config --global init.defaultBranch main
 SE=$(sed -n 's/^SEARCH_ENGINE=//p' .env | tail -1 | tr -d "\"'"); find . \( -type f -o -type l \) | sort > $W/tracked
-python3 -I - <<'P'
-import json,re
-j=json.load(open('composer.json'));j['scripts']['auto-scripts']={}
-for e in('post-install-cmd','post-update-cmd'): j['scripts'][e]=[]
-open('composer.json','w').write(json.dumps(j,indent=4,ensure_ascii=False)+'\n')
+python3 -I - $K <<'P'
+import json,re,sys
+j=json.load(open('composer.json'))
+if sys.argv[1]!='site':
+    j['scripts']['auto-scripts']={}
+    for e in('post-install-cmd','post-update-cmd'): j['scripts'][e]=[]
+    open('composer.json','w').write(json.dumps(j,indent=4,ensure_ascii=False)+'\n')
 t=open('.env').read()
 for k,x in(('APP_ENV','prod'),('MAILER_DSN','smtp://own.example.invalid'),('HTTPCACHE_DEFAULT_TTL','4321'),('CACHE_NAMESPACE','testspace')):
     t,n=re.subn(r'(?m)^%s=.*$'%k,'%s=%s'%(k,x),t)
@@ -25,8 +27,8 @@ con(){ APP_ENV=prod SEARCH_ENGINE=$SE php bin/console cache:clear --no-warmup --
 st(){ echo "git status:"; git status --short | sed 's/^/  /' | head -${1:-40}; echo "  ($(git status --short | wc -l) lines)"; }
 rec(){ echo "exit $2; recipes configured: $(grep -c Configuring $1)"; grep -E '^ +- (Upgrading|Installing|Removing)' $1 | grep -v Extracting | sort -u | head -12 | cut -c1-140; }
 blocks(){ grep -nE '###[<>] se7enxweb/(exponential-platform-dxp|synergy) ###' .env; }
-c install > $W/i.log 2>&1; r=$?; echo "install exit $r"; [ $r = 0 ] || { tail -15 $W/i.log | cut -c1-250; exit 5; }
-git init -q .; git add --force --pathspec-from-file=$W/tracked; git commit -q -m before; echo "files in the commit: $(git ls-files | wc -l)"; st 12; eff own; con maybe
+c install $([ $K = site ] && echo --no-scripts) > $W/i.log 2>&1; r=$?; echo "install exit $r"; [ $r = 0 ] || { tail -15 $W/i.log | cut -c1-250; exit 5; }
+git init -q .; git add --force --pathspec-from-file=$W/tracked; git commit -q -m before; echo "files in the commit: $(git ls-files | wc -l)"; st 12; eff own; [ $K = site ] || con maybe
 case $K in
 note) echo "== step 1"; c update $C $U --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || fail update; blocks; eff
  echo "== step 2"; git checkout HEAD -- .env config/bundles.php || fail checkout; eff own; [ -z "$(blocks)" ] || fail "block still there"
@@ -44,5 +46,24 @@ repair) echo "== updated without the steps"; c update $C $U --no-scripts > $W/u.
 noplugins) c update $C $U --no-plugins > $W/u.log 2>&1; r=$?; rec $W/u.log $r; eff own; st; for x in vendor/autoload_runtime.php; do [ -e $x ] && echo "there: $x" || echo "MISSING: $x"; done; con maybe
  echo "== then a normal composer install"; c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; eff; st; con maybe
  echo "== then a normal update of another package"; c update se7enxweb/doctrine-schema > $W/u2.log 2>&1; r=$?; rec $W/u2.log $r; blocks; eff; st;;
+site) # a real site in production: demo content, built front end, built production container, pages; the scripts of the project run
+ x(){ "$@" > $W/x.log 2>&1; r=$?; echo "$*: exit $r"; [ $r = 0 ] || { tail -12 $W/x.log | cut -c1-300; [ -n "${soft:-}" ] || { echo "STOP before the update"; exit 7; }; }; }
+ { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'; echo MESSENGER_TRANSPORT_DSN=sync://; echo SEARCH_ENGINE=legacy; } > .env.local
+ for k in "assets:install --symlink --relative public" "ezpublish:legacy:assets_install --symlink --relative --force public" "ezpublish:legacybundles:install_extensions --relative" "ngsite:symlink:project" "ngsite:symlink:legacy" "ezpublish:legacy:script bin/php/ezpgenerateautoloads.php" "exponential:install exponential-media --no-interaction" "lexik:jwt:generate-keypair --skip-if-exists" "ibexa:graphql:generate-schema"; do x php bin/console $k; done
+ corepack enable || true; x yarn install --non-interactive --network-timeout 600000; x yarn build:prod; x composer run-script ibexa-assets
+ x php bin/console cache:clear --env=prod
+ pages(){ (exec php -S 127.0.0.1:8000 -t public $GITHUB_WORKSPACE/gh-workflows/actions/exponential-browser-tests/router.php > $W/web.log 2>&1) & w=$!; sleep 4
+  for u in / /adminui/login /legacy_admin/user/login; do h=$(curl -s -L -m 120 -o $W/page -w '%{http_code}' http://127.0.0.1:8000$u); echo "  production $u: HTTP $h"; [ "$h" = 200 ] || { head -c 400 $W/page; fail "$1: $u answers $h"; }; done; kill $w; wait $w 2>/dev/null; }
+ about(){ php bin/console about 2>&1 | grep -E 'Environment|Debug' | tr '\n' ' '; echo; }
+ pages before; about; ls -d var/cache/*; ls var/cache/prod | grep -i container; git add -A; git commit -q -m "The site before the update"
+ echo "== step 1"; c update $C $U --no-scripts > $W/u.log 2>&1; r=$?; rec $W/u.log $r; [ $r = 0 ] || fail update; blocks
+ echo "== step 2"; git checkout HEAD -- .env config/bundles.php || fail checkout; eff own
+ echo "== step 3 (step 4 of the guide)"; new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; to=../added-by-the-update/$(date +%Y%m%d-%H%M%S)
+ git ls-files -z --others --exclude-standard -- $new | while IFS= read -r -d '' f; do mkdir -p "$to/$(dirname "$f")" && mv "$f" "$to/$f"; done
+ echo "== step 4 with the production container from before the update"; ls var/cache/prod | grep -i container
+ c install > $W/i2.log 2>&1; r=$?; rec $W/i2.log $r; grep -E 'Executing script|\[(OK|KO)\]' $W/i2.log; grep -m5 -iE 'error|exception|fatal' $W/i2.log | cut -c1-300
+ if [ $r != 0 ]; then echo "::warning::step 4 fails with the old container"; echo "== the same with the old cache set aside"; mv var/cache/prod var/cache/prod.old; c install > $W/i3.log 2>&1; r=$?; rec $W/i3.log $r; grep -E '\[(OK|KO)\]' $W/i3.log; [ $r = 0 ] || { tail -15 $W/i3.log | cut -c1-300; fail "step 4 fails also without the old cache"; }; fi
+ php bin/console cache:clear > $W/cc 2>&1; r=$?; echo "cache:clear exit $r"; [ $r = 0 ] || fail "cache:clear"
+ about; pages after; st; eff own;;
 esac
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
