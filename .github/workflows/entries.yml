@@ -20,7 +20,6 @@ jobs:
           - {key: n13, repo: exponential-platform-nexus, ref: d9cb61eb9f02641d7c07e73dd1fd4a175d0af4f9, name: '1.3.0.x', php: '8.4', old: 2ea0d291c0, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}
           - {key: n6, repo: exponential-platform-nexus, ref: 433e161cb6518e3cb81e746c6f9a8aec749d44a7, name: '6.x', php: '8.4', old: 86592fe121, packages: se7enxweb/doctrine-schema}
           - {key: l5, repo: exponential-platform-legacy, ref: 868373fee9b681db6c9d040fa96f70647e3821e5, name: '5.x', php: '8.4', old: 82d4ad49ca, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}
-          - {key: ls, repo: exponential-platform-legacy-starter, ref: 4cc5d94c7ffd8d6b13130eed5bbc0ffdc97117c8, name: 'main', php: '8.4', old: 8f031e7927, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}
           - {key: nsm, repo: exponential-platform-nexus-starter, ref: d5cac2d0b7d4196cd16888dcfd3b32dab7cf2493, name: 'main', php: '8.4', old: cd34e0a380, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}
           - {key: ns1, repo: exponential-platform-nexus-starter, ref: 61c83e9bcfcdbb1d096d211bfda32a26a2133d83, name: '1.x', php: '8.4', old: cd34e0a380, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}
           - {key: ns2, repo: exponential-platform-nexus-starter, ref: fcbc3ca82aba44bd956f09e4abf5ef2981d9f106, name: '2.x', php: '8.4', old: c2cd66453b, packages: se7enxweb/doctrine-schema se7enxweb/exponential-platform-dxp-core}

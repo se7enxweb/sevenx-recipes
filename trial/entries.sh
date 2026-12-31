@@ -17,7 +17,8 @@ done
 snap(){ (cd $1; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./ezpublish_legacy -o -path ./public/bundles \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum) > $O/$2; }
 d(){ diff $O/$1 $O/$2 | grep '^[<>]' | awk '{print "  "$1,$3}' > $O/d; head -60 $O/d; echo "  ($(wc -l < $O/d) lines)"; }
 own(){ sed -i 's/^HTTPCACHE_DEFAULT_TTL=.*/HTTPCACHE_DEFAULT_TTL=4321/' .env; echo 'OWN_SETTING=1' >> .env; sha256sum .env > $1; }
-upd(){ for p in "${PK[@]}"; do c update $p > $O/$1.u.log 2>&1; rc=$?; n=$(grep -c Configuring $O/$1.u.log); echo "update $p exit $rc; recipes configured: $n"; grep -E '^ +- (Upgrading|Installing|Removing|Downgrading)' $O/$1.u.log | grep -v Extracting | cut -c1-150; snap . $1.after; d $1.before $1.after
+cj(){ diff -u $O/cj.before composer.json | cut -c1-200 | head -40; }
+upd(){ for p in "${PK[@]}"; do cat composer.json > $O/cj.before; c update $p > $O/$1.u.log 2>&1; rc=$?; n=$(grep -c Configuring $O/$1.u.log); echo "update $p exit $rc; recipes configured: $n"; grep -E '^ +- (Upgrading|Installing|Removing|Downgrading)' $O/$1.u.log | grep -v Extracting | cut -c1-150; snap . $1.after; d $1.before $1.after; cj
  if [ $1 = b ]; then [ $rc = 0 ] || fail "update $p"; [ $n = 0 ] || fail "Flex set up $n recipes"; grep -vE ' \./(composer|symfony)\.lock$' $O/d | grep '\./' && fail "a file of the project changed"; sha256sum -c $O/b.env || fail ".env changed"; fi
  cat $O/$1.after > $O/$1.before; done; }
 echo "PART A today"; cd $O/a; cat $OLD > composer.lock; c install > $O/a.i.log 2>&1; echo "install exit $?; recipes configured: $(grep -c Configuring $O/a.i.log)"; tail -3 $O/a.i.log | cut -c1-200; own $O/a.env; snap . a.before; upd a
@@ -26,7 +27,7 @@ diff -u $O/src/symfony.lock $O/out/symfony.lock > $O/out/symfony.lock.diff; cat 
 tar czf $O/src.tgz -C $O src
 c create-project --repository='{"type":"package","package":{"name":"t/n","version":"1.0.0","type":"project","dist":{"type":"tar","url":"file://'$O'/src.tgz"}}}' t/n $O/p 1.0.0 > $O/cp.log 2>&1; rc=$?; n=$(grep -c Configuring $O/cp.log); echo "create-project exit $rc; recipes configured: $n"; tail -2 $O/cp.log | cut -c1-200; [ $rc = 0 ] && [ $n = 0 ] || fail "create-project"
 cd $O/p || exit 6; own $O/b.env; snap . b.before
-APP_ENV=prod php bin/console cache:clear --no-warmup --no-debug > $O/cc.log 2>&1 || fail "the container does not build"; tail -2 $O/cc.log | cut -c1-250
-APP_ENV=prod php bin/console list --raw --no-debug > $O/list 2>&1; echo "console list exit $?, $(wc -l < $O/list) lines"; snap . b.x; echo "after the console:"; d b.before b.x
+APP_ENV=prod php bin/console cache:clear --no-warmup --no-debug > $O/cc.log 2>&1 || { fail "the container does not build"; grep -v '^ *$' $O/cc.log | head -25 | cut -c1-400; }; tail -2 $O/cc.log | cut -c1-250
+APP_ENV=prod php bin/console list --raw --no-debug > $O/list 2>&1; rc=$?; echo "console list exit $rc, $(wc -l < $O/list) lines"; [ $rc = 0 ] || { fail "console list"; cut -c1-400 $O/list | head -20; }; snap . b.x; echo "after the console:"; d b.before b.x
 cat $OLD > composer.lock; c install > $O/b.i.log 2>&1; echo "install of the older lock file exit $?; recipes configured: $(grep -c Configuring $O/b.i.log)"; snap . b.before; upd b
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
