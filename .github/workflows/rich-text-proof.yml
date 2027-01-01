@@ -1,0 +1,96 @@
+name: Rich text from both kernels
+on:
+  push:
+    branches: [rich-text-proof]
+permissions:
+  contents: read
+env:
+  COMPOSER_NO_INTERACTION: 1
+  COMPOSER_MEMORY_LIMIT: -1
+jobs:
+  proof:
+    name: ${{ matrix.line }}, ${{ matrix.database }}, ${{ matrix.packages }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { line: 5.x, php: '8.3', database: mysql, packages: old }
+          - { line: 5.x, php: '8.3', database: mysql, packages: locked }
+          - { line: 5.x, php: '8.3', database: postgresql, packages: old }
+          - { line: 5.x, php: '8.3', database: postgresql, packages: locked }
+          - { line: 5.x, php: '8.3', database: sqlite, packages: locked }
+          - { line: 6.x, php: '8.5', database: mysql, packages: old }
+          - { line: 6.x, php: '8.5', database: mysql, packages: locked }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: trial }
+      - uses: actions/checkout@v4
+        with: { repository: se7enxweb/exponential-platform-legacy, ref: '${{ matrix.line }}', path: package }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1, date.timezone=UTC
+          tools: composer:v2
+      - run: |
+          echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+          composer config -g github-oauth.github.com "${{ github.token }}"
+      - name: Start MySQL
+        if: matrix.database == 'mysql'
+        run: |
+          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+          for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done
+      - name: Start PostgreSQL
+        if: matrix.database == 'postgresql'
+        run: |
+          docker run -d --name db -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:17
+          for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Uexponential -c 'SELECT 1' exponential >/dev/null 2>&1 && break; sleep 2; done
+      - name: Create the project
+        run: |
+          name=$(jq -r .name package/composer.json); version=${{ matrix.line }}-dev
+          repo=$(jq -nc --arg url "$GITHUB_WORKSPACE/package" --arg n "$name" --arg v "$version" '{type: "path", url: $url, options: {symlink: false, versions: {($n): $v}}}')
+          composer create-project "$name" project "$version" --repository="$repo" --no-progress
+          cd project
+          test -d tests/DualKernel || cp -r "$GITHUB_WORKSPACE/package/tests" .
+          cp ../trial/t/*.php tests/DualKernel/
+      - name: The packages before the correction
+        if: matrix.packages == 'old'
+        working-directory: project
+        run: |
+          case ${{ matrix.line }} in 5.x) v='5.0.11.1 5.0.1' ;; *) v='6.0.0.2 6.0.0' ;; esac
+          set -- $v
+          composer require --no-progress --no-scripts "se7enxweb/fieldtype-richtext:$1" "se7enxweb/richtext-datatype-bundle:$2"
+      - name: Install
+        working-directory: project
+        run: |
+          composer show 'se7enxweb/*richtext*'
+          case ${{ matrix.database }} in
+            mysql) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) url='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=17&charset=utf8' ;;
+            *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+          esac
+          printf '%s\n' APP_ENV=dev SERVER_ENVIRONMENT=dev "APP_SECRET=$(openssl rand -hex 16)" "DATABASE_URL=\"$url\"" MESSENGER_TRANSPORT_DSN=sync:// SEARCH_ENGINE=legacy > .env.local
+          php bin/console exponential:install --no-interaction exponential-oss
+          php bin/console assets:install --symlink --relative public
+          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+          php bin/console ezpublish:legacybundles:install_extensions --relative
+          php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+          php bin/console cache:clear
+      - name: The test of today
+        if: ${{ !cancelled() }}
+        working-directory: project
+        run: php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/DualKernel/legacy_content.php --dk-mode=write --dk-remote-id="dk-legacy-1" --dk-name="Written by the Exponential 6 kernel" | cut -c1-300
+      - name: Rich text written by one kernel is read by the other
+        working-directory: project
+        run: |
+          php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/DualKernel/legacy_rich_text.php --dk-mode=write --dk-remote-id=dk-text-1 --dk-text="Written by the Exponential 6 kernel"
+          php bin/console cache:pool:clear --all >/dev/null
+          php tests/DualKernel/symfony_rich_text.php dk-text-1 "Written by the Exponential 6 kernel" "Written by the Platform kernel"
+          php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/DualKernel/legacy_rich_text.php --dk-mode=read --dk-remote-id=dk-text-1 --dk-text="Written by the Platform kernel"
+      - name: Logs
+        if: failure()
+        working-directory: project
+        run: tail -n 30 ezpublish_legacy/var/log/error.log ezpublish_legacy/var/site/log/error.log 2>/dev/null | cut -c1-600 || true
