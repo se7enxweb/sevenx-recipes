@@ -50,7 +50,7 @@ final class Comparison
             $cursor->setTypeMap(['root' => 'bson']);
             $stored[$name] = [];
             foreach ($cursor as $document) {
-                $fields = json_decode($document->toCanonicalExtendedJSON(), true, 512, JSON_THROW_ON_ERROR);
+                $fields = self::joinIntegers(json_decode($document->toCanonicalExtendedJSON(), true, 512, JSON_THROW_ON_ERROR));
                 $stored[$name][self::keyOf($fields, $key, $stored[$name])] = $fields;
             }
             ksort($stored[$name]);
@@ -206,6 +206,21 @@ final class Comparison
         }
 
         return $map;
+    }
+
+    /**
+     * Integers of 32 and 64 bits are one type: every query and both systems treat them alike.
+     */
+    public static function joinIntegers(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if (isset($value['$numberInt']) || isset($value['$numberLong'])) {
+            return ['$integer' => current($value)];
+        }
+
+        return array_map(self::joinIntegers(...), $value);
     }
 
     private static function ownerOf(string $collection, array $fields, array $map): ?int

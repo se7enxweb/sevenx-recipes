@@ -4,6 +4,9 @@ on:
     push:
         branches:
             - mongodb-supported-trial
+        paths:
+            - 'mongodb-trial/**'
+            - '.github/workflows/mongodb-supported-trial.yml'
 
 permissions:
     contents: read
@@ -49,6 +52,9 @@ jobs:
                     repository: se7enxweb/exponential
                     ref: ${{ matrix.exponential }}
                     path: exponential
+
+            -   name: Older versions keep their keywords when the platform saves
+                run: git apply --include='src/*' trial/core-patches/keywords-of-older-versions.diff
 
             -   name: Clear the mark of a stored row on MongoDB
                 if: ${{ matrix.clear_mark }}

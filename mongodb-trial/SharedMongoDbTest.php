@@ -47,6 +47,10 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
     public function testTheComparisonFindsWhatItLooksFor(): void
     {
         $one = ['$numberInt' => '1'];
+        self::assertSame(
+            ['a' => ['$integer' => '1'], 'b' => [['$integer' => '1'], '1', ['$numberDouble' => '1.0']]],
+            Comparison::joinIntegers(['a' => $one, 'b' => [['$numberLong' => '1'], '1', ['$numberDouble' => '1.0']]])
+        );
         $before = [
             'ezcontentobject' => ['id=1' => ['id' => $one, 'name' => 'a', 'x' => null], 'id=2' => ['id' => ['$numberInt' => '2'], 'name' => 'b']],
             'ezsequence' => ['_id=a' => ['_id' => 'a', 'seq' => ['$numberInt' => '9']]],
