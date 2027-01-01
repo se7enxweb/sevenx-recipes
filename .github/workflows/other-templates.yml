@@ -1,37 +1,33 @@
-name: The recipes of master that no template takes today
+name: The sign-in page of the administration
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
 jobs:
-  slot:
-    name: dxp ${{ matrix.s }}
+  sign-in:
+    name: ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {s: '1.4', v: '1.4.0.1', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
-          - {s: '5.0', v: '5.0.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
-          - {s: '1.5', v: '1.5.0.1', repo: exponential-platform-dxp-skeleton, ref: 6.x, php: '8.4'}
+          - {n: 'Legacy v6.0.0.4', k: legacy4, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: all}
+          - {n: 'Legacy v6.0.0.3', k: legacy, r: exponential-platform-legacy, v: v6.0.0.3, w: exponential-oss, a: /admin, m: all}
+          - {n: 'Legacy v6.0.0.2', k: legacy, r: exponential-platform-legacy, v: v6.0.0.2, w: exponential-oss, a: /admin, m: all}
+          - {n: 'Nexus v6.0.0.5', k: nexus, r: exponential-platform-nexus, v: v6.0.0.5, w: exponential-media, a: /adminui, m: all}
+          - {n: 'dxp starter v3.0.0.2', k: starter, r: '', v: 3.0.0.2, w: exponential-oss, a: /admin, m: all}
+          - {n: 'Legacy v6.0.0.4, one package at a time', k: legacy, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: swap}
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', SERVER_ENVIRONMENT: dev}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.ref }}', path: t, persist-credentials: false}
-      - uses: actions/checkout@v4
-        if: matrix.dxp
-        with: {repository: se7enxweb/exponential-platform-dxp, ref: '${{ matrix.dxp }}', path: dxp, persist-credentials: false}
+        if: matrix.r
+        with: {repository: 'se7enxweb/${{ matrix.r }}', ref: '${{ matrix.v }}', path: p, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: none
-          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
-          ini-values: memory_limit=-1, date.timezone=UTC
-          tools: composer
+        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
       - name: A browser
@@ -40,9 +36,16 @@ jobs:
           mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
           { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
           npx playwright --version
-      - name: A new project, then dev and prod
+      - name: The project as it is released
         env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/trial/slot.sh ${{ matrix.s }} ${{ matrix.v }} "$GITHUB_WORKSPACE/t" ${{ matrix.dxp && '"$GITHUB_WORKSPACE/dxp"' || '""' }} ${{ matrix.s == '1.5' && '6.x' || '5.x' }}
+        run: |
+          l(){ { echo "APP_SECRET=$(openssl rand -hex 16)"; echo "DATABASE_URL=\"sqlite:///%kernel.project_dir%/var/data_dev.db\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; echo "MAILER_DSN=null://null"; } > p/.env.local; }
+          if [ -d p ]; then l; cd p; composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
+          else composer create-project se7enxweb/exponential-platform-dxp-skeleton p ${{ matrix.v }} --no-progress --no-ansi > i.log 2>&1 || { tail -30 i.log; exit 1; }; l; fi
+      - name: Sign in and open the pages
+        env: {COMPOSER_NO_AUDIT: '0'}
+        working-directory: p
+        run: bash ../trial/trial/sign.sh ${{ matrix.k }} ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.m }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'icons-${{ matrix.s }}', path: '${{ runner.temp }}/o/pic.*'}
+        with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic.*'}
