@@ -11,7 +11,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   await p.screenshot({ path: out + '/sign-in.png' });
   let w = left(p); await p.click('.ibexa-login__btn--sign-in').catch(() => {}); const click = await w; console.log('  click signs in:', click);
   let q = (await open())[0]; w = left(q); await q.press('[name=_password]', 'Enter'); const enter = await w; console.log('  Enter key signs in:', enter);
-  if (only) { await b.close(); process.exit(click && !e ? 0 : 1); }
+  if (only) { await b.close(); process.exit(click && !e ? 0 : e ? 3 : 1); }
   let s = click ? p : enter ? q : null; if (!s) { s = (await open())[0]; w = left(s); await s.evaluate(() => HTMLFormElement.prototype.submit.call(document.querySelector('[name=_password]').form)); if (!await w) { console.log('FAIL no way in'); process.exit(1); } console.log('  (the other pages: form sent by script)'); }
   await s.waitForLoadState('load'); const seen = new Set(), list = [adm + '/dashboard'], bad = [], other = {}; let n = 0;
   const key = u => u.replace(/\d+/g, 'N').replace(/[?#].*/, '');
@@ -20,5 +20,5 @@ const { chromium } = require('playwright'), fs = require('fs');
     const h = await r.text().catch(() => ''), e = early(h); if (e) bad.push([key(u), (e.match(/<[a-z]/g) || []).length, words(e)]); if (u.endsWith('/dashboard')) await s.screenshot({ path: out + '/dashboard.png' });
     for (const a of await s.$$eval('a[href]', l => l.map(x => x.getAttribute('href')))) { if (!a.startsWith(adm + '/') || /logout|delete|remove|download|\/_|legacy|cancel|publish/.test(a) || seen.has(key(a))) continue; seen.add(key(a)); list.push(a); } }
   console.log('  administration pages opened:', n + ', with pieces before the page:', bad.length); for (const x of bad) console.log('    ', x.join(' | ')); for (const k in other) console.log('   HTTP', k, other[k].join(' '));
-  await b.close(); process.exit(click && !e && !bad.length ? 0 : 1);
+  await b.close(); process.exit(click && !e && !bad.length ? 0 : e || bad.length ? 3 : 1);
 })().catch(e => { console.log('FAIL', e.message.slice(0, 400)); process.exit(1); });

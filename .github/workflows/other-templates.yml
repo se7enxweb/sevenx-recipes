@@ -13,12 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {n: 'Legacy v6.0.0.4', k: legacy4, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: all}
-          - {n: 'Legacy v6.0.0.3', k: legacy, r: exponential-platform-legacy, v: v6.0.0.3, w: exponential-oss, a: /admin, m: all}
-          - {n: 'Legacy v6.0.0.2', k: legacy, r: exponential-platform-legacy, v: v6.0.0.2, w: exponential-oss, a: /admin, m: all}
-          - {n: 'Nexus v6.0.0.5', k: nexus, r: exponential-platform-nexus, v: v6.0.0.5, w: exponential-media, a: /adminui, m: all}
-          - {n: 'dxp starter v3.0.0.2', k: starter, r: '', v: 3.0.0.2, w: exponential-oss, a: /admin, m: all}
-          - {n: 'Legacy v6.0.0.4, one package at a time', k: legacy, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: swap}
+          - {n: 'Legacy v6.0.0.4', k: legacy4, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: all, e: 'dev-fpm dev-php'}
+          - {n: 'Legacy v6.0.0.3', k: legacy, r: exponential-platform-legacy, v: v6.0.0.3, w: exponential-oss, a: /admin, m: all, e: 'dev-fpm'}
+          - {n: 'Legacy v6.0.0.2', k: legacy, r: exponential-platform-legacy, v: v6.0.0.2, w: exponential-oss, a: /admin, m: all, e: 'dev-fpm'}
+          - {n: 'Nexus v6.0.0.5', k: nexus, r: exponential-platform-nexus, v: v6.0.0.5, w: exponential-media, a: /adminui, m: all, e: ''}
+          - {n: 'dxp starter v3.0.0.2', k: starter, r: '', v: 3.0.0.2, w: exponential-oss, a: /admin, m: all, e: ''}
+          - {n: 'Legacy v6.0.0.4, one package at a time', k: legacy, r: exponential-platform-legacy, v: v6.0.0.4, w: exponential-oss, a: /admin, m: swap, e: 'as-locked swap-twig swap-ux-twig-component swap-design-system-twig'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', SERVER_ENVIRONMENT: dev}
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
       - name: Sign in and open the pages
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
-        run: bash ../trial/trial/sign.sh ${{ matrix.k }} ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.m }}
+        run: bash ../trial/trial/sign.sh ${{ matrix.k }} ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.m }} "${{ matrix.e }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic.*'}

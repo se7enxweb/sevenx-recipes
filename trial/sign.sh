@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sign.sh <template> <type> <admin path> <mode: all|swap>
-set -u; T=$1 W=$2 A=$3 M=$4; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O"; ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; }; V=$(php -r 'echo PHP_MAJOR_VERSION,".",PHP_MINOR_VERSION;')
+set -u; T=$1 W=$2 A=$3 M=$4; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O"; ok(){ echo "PASS $1"; }; bad=0; no(){ echo "::error::FAIL $1"; bad=1; }; EXPECT=" ${5-} "; V=$(php -r 'echo PHP_MAJOR_VERSION,".",PHP_MINOR_VERSION;')
 ver(){ for p in twig/twig symfony/ux-twig-component se7enxweb/design-system-twig se7enxweb/admin-ui se7enxweb/site-bundle; do echo "  $p $(composer show $p 2>/dev/null | sed -n 's/^versions *: \* *//p')"; done; }
 ver; grep -E '^APP_ENV=' .env; grep -rl '<twig:ibexa' vendor/se7enxweb/*/ --include='*.twig' > "$O/tpl" 2>/dev/null; python3 - "$O/tpl" <<'Y'
 import re,sys,collections
@@ -23,7 +23,7 @@ run(){ # <name> <env> <server: fpm|php> [login]
  echo "== $1 (APP_ENV=$2, $3)"; export APP_ENV=$2; php bin/console cache:clear > "$O/cc" 2>&1 || { no "cache"; tail -5 "$O/cc"; }; [ $2 = prod ] && export APP_DEBUG=0 || export APP_DEBUG=1; php "$H/debug.php" 2>&1 | tail -1 | cut -c1-200; mkdir -p "$O/pic.$1"; u=http://127.0.0.1:8200
  if [ $3 = fpm ]; then printf '[global]\nerror_log=%s/fpm.log\ndaemonize=no\n[w]\nlisten=127.0.0.1:9100\npm=static\npm.max_children=4\nclear_env=no\n' "$O" > "$O/fpm"; PHP_INI_SCAN_DIR=$SC "$F" -c "$INI" -y "$O/fpm" > "$O/fpm.out" 2>&1 & s=$!
  else u=http://127.0.0.1:8201; PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8201 -t "$PWD/public" "$H/router.php" > "$O/srv" 2>&1 & s=$!; fi; sleep 3
- curl -s -o /dev/null $u$A/login; NODE_PATH=$RUNNER_TEMP/pw/node_modules node "$H/pages.js" $u "$O/who" "$O/pic.$1" "$A" ${4-} && ok "$1: sign-in and pages in order" || { echo "FAULT $1: see above"; tail -3 "$O/fpm.out" "$O/ngx.log" 2>/dev/null | cut -c1-200; }
+ curl -s -o /dev/null $u$A/login; NODE_PATH=$RUNNER_TEMP/pw/node_modules node "$H/pages.js" $u "$O/who" "$O/pic.$1" "$A" ${4-}; c=$?; if [ $c = 0 ]; then case "$EXPECT" in *" $1 "*) no "$1: the expected fault did not appear";; *) ok "$1: sign-in and pages in order";; esac; elif [ $c = 3 ]; then case "$EXPECT" in *" $1 "*) echo "EXPECTED FAULT $1";; *) no "$1: pieces before the page";; esac; else no "$1: the check itself failed ($c)"; fi; { tail -3 "$O/fpm.out" "$O/ngx.log" 2>/dev/null | cut -c1-200; }
  python3 - "var/cache/$2" <<'Y'
 import os,re,sys
 n=0
@@ -39,4 +39,4 @@ else cat composer.lock > "$O/lock"; cat composer.json > "$O/json"; run as-locked
  swap(){ echo "=== only $1 is changed, to $2"; cat "$O/lock" > composer.lock; cat "$O/json" > composer.json; composer update "$1" --with "$1:$2" --no-progress --no-ansi > "$O/u" 2>&1 && grep -E '^  - (Down|Up)gr' "$O/u" | sort -u || { echo "NOT POSSIBLE"; grep -vE '^ *$' "$O/u" | tail -8 | cut -c1-260; return; }; run "swap-$(basename $1)" dev fpm login; }
  swap twig/twig '<3.32.1'; swap symfony/ux-twig-component '<2.36.5'; swap se7enxweb/design-system-twig 6.0.0.1
  cat "$O/lock" > composer.lock; cat "$O/json" > composer.json; composer install --no-progress --no-ansi > "$O/u" 2>&1; echo "=== only the class DebugTemplate of site-bundle is changed"; cat "$H/DebugTemplate.php" > vendor/se7enxweb/site-bundle/bundle/Templating/Twig/DebugTemplate.php; run swap-class dev fpm login; fi
-echo "RESULT finished"
+echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
