@@ -19,7 +19,11 @@ class MailProbeCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $this->t->send((new Email())->from('a@example.org')->to('b@example.org')->subject('t')->text('t'));
-        $output->writeln('ACCEPTED BY '.$this->t);
+        $n = (string) $this->t;
+        if ($this->t instanceof \Symfony\Component\Mailer\Transport\Transports) { // names only its group; the transports are inside
+            $q = new \ReflectionProperty($this->t, 'transports'); $n = implode(' + ', array_map('strval', iterator_to_array((function ($x) { yield from $x; })($q->getValue($this->t)))));
+        }
+        $output->writeln('ACCEPTED BY '.$n);
         return 0;
     }
 }
