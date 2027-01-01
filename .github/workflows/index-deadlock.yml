@@ -1,0 +1,71 @@
+name: Deadlock in the search index
+
+# Only this one test of a branch of the core, on every database: first on the old code, where it has to fail.
+
+on:
+  push:
+    branches: [index-deadlock-trial]
+
+jobs:
+  deadlock:
+    name: ${{ matrix.db }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [mysql-mariadb-postgresql, sqlserver, oracle]
+    env:
+      COMPOSER_ROOT_VERSION: 6.0.x-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: se7enxweb/core
+          ref: '344a7fc1de05bb08bf2be2f9818820a1eed555e9'
+      - run: composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
+      - uses: ./.github/actions/composer-install
+        with:
+          php-version: '8.5'
+          php-extensions: ${{ matrix.db == 'sqlserver' && 'sqlsrv' || (matrix.db == 'oracle' && 'oci8' || '') }}
+      - name: Start the servers
+        run: |
+          wait_for() {
+            for i in $(seq 90); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done
+            docker logs "$1"; exit 1
+          }
+          case '${{ matrix.db }}' in
+            mysql*)
+              docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test mysql:8.4 --innodb-print-all-deadlocks=ON
+              docker run -d --name mariadb -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test mariadb:11.4
+              docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test postgres:18 -c lock_timeout=60000
+              wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest
+              wait_for mariadb healthcheck.sh --connect --innodb_initialized
+              wait_for postgresql pg_isready -h 127.0.0.1 -U postgres
+              { echo 'TEST_DATABASES<<END'
+                echo 'MySQL-8.4 mysql://root:test@127.0.0.1:33306/?serverVersion=8.4.0'
+                echo 'MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB'
+                echo 'PostgreSQL-18 pgsql://postgres:test@127.0.0.1:35432/?serverVersion=18'
+                echo END; } >> "$GITHUB_ENV" ;;
+            sqlserver)
+              curl -sSfL -o "$RUNNER_TEMP/p.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+              sudo dpkg -i --force-confnew "$RUNNER_TEMP/p.deb"
+              sudo apt-get update
+              sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+              docker run -d --name sqlserver -p 31433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Testdb-2022 mcr.microsoft.com/mssql/server:2022-latest
+              wait_for sqlserver /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q 'SELECT 1'
+              echo 'TEST_DATABASES=SQL_Server-2022 sqlsrv://sa:Testdb-2022@127.0.0.1:31433/?driverOptions[TrustServerCertificate]=1' >> "$GITHUB_ENV" ;;
+            oracle)
+              docker run -d --name oracle -p 31521:1521 -e ORACLE_PASSWORD=test gvenzl/oracle-free:23-slim-faststart
+              wait_for oracle healthcheck.sh
+              echo 'TEST_DATABASES=Oracle-23 oci8://system:test@127.0.0.1:31521/FREEPDB1' >> "$GITHUB_ENV" ;;
+          esac
+      - name: The test
+        run: vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped
+      - name: Unit tests of the word indexer
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpunit -c phpunit.xml --filter 'WordIndexer.*DoctrineDatabaseTest' tests/lib/Search
+      - name: Deadlocks the servers saw
+        if: always()
+        run: |
+          docker logs mysql 2>&1 | grep -c 'Transactions deadlock detected' || true
+          docker logs postgresql 2>&1 | grep -A2 'deadlock detected' | head -n 12 || true
