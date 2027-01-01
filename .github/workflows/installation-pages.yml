@@ -1,4 +1,4 @@
-name: Nexus 1.2 with its GraphQL schema and the tables of the platform
+name: Roles and the migrations of the platform
 on:
   push:
     branches: [installation-pages-trial]
@@ -6,16 +6,15 @@ permissions:
   contents: read
 jobs:
   update:
-    name: ${{ matrix.x }}, ${{ matrix.n }}, ${{ matrix.db }}
+    name: ${{ matrix.x }}, Legacy ${{ matrix.v }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: sqlite}
-          - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: mysql}
-          - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: postgresql}
+          - {v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, x: '4.6.33.10', php: '8.3'}
+          - {v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, x: '5.1.7', php: '8.4'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
@@ -24,28 +23,6 @@ jobs:
         with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', path: core, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '${{ matrix.node }}'}
-      - name: A browser
-        run: |
-          corepack enable || npm install -g yarn
-          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
-          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
-          npx playwright --version
-      - name: The database server
-        if: matrix.db != 'sqlite'
-        run: |
-          if [ ${{ matrix.db }} = mysql ]; then
-            docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
-            for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
-          else
-            docker run -d --name database -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
-            for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
-          fi
-          exit 1
-      - name: Update and look
+      - name: Roles before and after
         env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/up.sh ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.l }} ${{ matrix.x }} ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.db }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'pictures ${{ matrix.n }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
+        run: bash trial/core/up.sh ${{ matrix.v }} ${{ matrix.x }} exponential-oss
