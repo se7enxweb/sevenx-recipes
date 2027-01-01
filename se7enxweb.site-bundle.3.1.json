@@ -12,7 +12,7 @@
                 },
                 "post-install-output": [
                     "  * <fg=blue>Set<\/> these names in <comment>.env<\/comment> or <comment>.env.local<\/comment>, if your project does not have them yet:",
-                    "    <comment>MAILER_LITE_API_KEY=<\/comment> the key of the MailerLite newsletter; empty switches the newsletter off",
+                    "    <comment>MAILER_LITE_API_KEY=<\/comment> the key of the MailerLite newsletter; without it the newsletter is off",
                     "    <comment>SERVER_ENVIRONMENT=dev<\/comment> the folder of config\/app\/server that a project kernel with server settings loads"
                 ]
             },
@@ -22,11 +22,15 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcQnVuZGxlXFxTaXRlQnVuZGxlXFxOZXRnZW5TaXRlQnVuZGxlIjogWyJhbGwiXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iCiAgICB9LAogICAgInBvc3QtaW5zdGFsbC1vdXRwdXQiOiBbCiAgICAgICAgIiAgKiA8Zmc9Ymx1ZT5TZXQ8Lz4gdGhlc2UgbmFtZXMgaW4gPGNvbW1lbnQ+LmVudjwvY29tbWVudD4gb3IgPGNvbW1lbnQ+LmVudi5sb2NhbDwvY29tbWVudD4sIGlmIHlvdXIgcHJvamVjdCBkb2VzIG5vdCBoYXZlIHRoZW0geWV0OiIsCiAgICAgICAgIiAgICA8Y29tbWVudD5NQUlMRVJfTElURV9BUElfS0VZPTwvY29tbWVudD4gdGhlIGtleSBvZiB0aGUgTWFpbGVyTGl0ZSBuZXdzbGV0dGVyOyBlbXB0eSBzd2l0Y2hlcyB0aGUgbmV3c2xldHRlciBvZmYiLAogICAgICAgICIgICAgPGNvbW1lbnQ+U0VSVkVSX0VOVklST05NRU5UPWRldjwvY29tbWVudD4gdGhlIGZvbGRlciBvZiBjb25maWcvYXBwL3NlcnZlciB0aGF0IGEgcHJvamVjdCBrZXJuZWwgd2l0aCBzZXJ2ZXIgc2V0dGluZ3MgbG9hZHMiCiAgICBdCn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcQnVuZGxlXFxTaXRlQnVuZGxlXFxOZXRnZW5TaXRlQnVuZGxlIjogWyJhbGwiXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iCiAgICB9LAogICAgInBvc3QtaW5zdGFsbC1vdXRwdXQiOiBbCiAgICAgICAgIiAgKiA8Zmc9Ymx1ZT5TZXQ8Lz4gdGhlc2UgbmFtZXMgaW4gPGNvbW1lbnQ+LmVudjwvY29tbWVudD4gb3IgPGNvbW1lbnQ+LmVudi5sb2NhbDwvY29tbWVudD4sIGlmIHlvdXIgcHJvamVjdCBkb2VzIG5vdCBoYXZlIHRoZW0geWV0OiIsCiAgICAgICAgIiAgICA8Y29tbWVudD5NQUlMRVJfTElURV9BUElfS0VZPTwvY29tbWVudD4gdGhlIGtleSBvZiB0aGUgTWFpbGVyTGl0ZSBuZXdzbGV0dGVyOyB3aXRob3V0IGl0IHRoZSBuZXdzbGV0dGVyIGlzIG9mZiIsCiAgICAgICAgIiAgICA8Y29tbWVudD5TRVJWRVJfRU5WSVJPTk1FTlQ9ZGV2PC9jb21tZW50PiB0aGUgZm9sZGVyIG9mIGNvbmZpZy9hcHAvc2VydmVyIHRoYXQgYSBwcm9qZWN0IGtlcm5lbCB3aXRoIHNlcnZlciBzZXR0aW5ncyBsb2FkcyIKICAgIF0KfQo=",
+                    "executable": false
+                },
+                "config\/packages\/newsletter.yaml": {
+                    "contents": "cGFyYW1ldGVyczoKICAgICMgVXNlZCBvbmx5IHdoZW4gTUFJTEVSX0xJVEVfQVBJX0tFWSBpcyBub3Qgc2V0LCBlLmcuIGluIC5lbnYubG9jYWwuIEFuIGVtcHR5IGtleSBzd2l0Y2hlcyB0aGUgbmV3c2xldHRlciBvZmYKICAgIGVudihNQUlMRVJfTElURV9BUElfS0VZKTogJycK",
                     "executable": false
                 }
             },
-            "ref": "0c2fb76979d6b2ceb39077089d96241f13642140"
+            "ref": "30e91c99421cb2d2171c5b2fbcd276ee96b6755a"
         }
     }
 }
