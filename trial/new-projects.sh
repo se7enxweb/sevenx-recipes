@@ -97,13 +97,14 @@ same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/contain
 for f in .env .env.dev; do [ ! -f $O/env.before/$f ] || cmp -s $O/env.before/$f $f || fail "$f of the existing project was changed"; done; [ $same = 1 ] || fail "The existing project changed"
 grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
 cd $O; missing(){ grep -ohE 'nvironment variable not found: \\*"[A-Z_]+' "$@" | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '; }
+copy(){ mkdir $O/$2; (cd $O/$1; find . -mindepth 1 -maxdepth 1 ! -name vendor -exec cp -r {} $O/$2/ \;); cp -al $O/$1/vendor $O/$2/vendor; } # vendor as links: it is only read there, an update gets a new one
 image(){ # $1 project, $2 mark: an image is built without a secret: composer install --no-dev with its scripts, then cache:clear, both in prod
- cp -r $O/$1 $O/img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
+ copy $1 img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
  APP_ENV=prod APP_DEBUG=0 composer install --no-dev -n --no-progress --no-ansi > $O/img.$2.i 2>&1; i=$?; APP_ENV=prod APP_DEBUG=0 php bin/console cache:clear > $O/img.$2.c 2>&1; k=$?
  APP_ENV=prod APP_DEBUG=0 php bin/console list --raw > $O/img.$2.l 2>&1; l=$?; echo "  $2: install --no-dev exit $i, cache:clear exit $k, list exit $l; missing: $(missing $O/img.$2.[icl]); APP_SECRET in .env: $(grep -E '^APP_SECRET=' .env | sed -E 's/=.+/=<value>/')"; eval "res_$2=$i$k$l"
  [ $i = 0 ] || grep -iE 'not found|returned with error|\[KO\]|Error' $O/img.$2.i | grep -v '^{' | head -4 | cut -c1-250; [ $k = 0 ] || grep -vE '^ *$|^\{' $O/img.$2.c | head -6 | cut -c1-250; }
 old(){ # $1 name: a project from today's recipes whose symfony.lock lacks the two entries
- cp -r $O/a $O/$1; cd $O/$1; cat $O/a.env.full > .env; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
+ copy a $1; cd $O/$1; cat $O/a.env.full > .env; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
  python3 -I - <<'X'
 import json
 j=json.load(open('symfony.lock')); [j.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; open('symfony.lock','w').write(json.dumps(j,indent=4)+'\n')
@@ -118,12 +119,26 @@ old f; sed -i '/^APP_SECRET=/d' .env .env.dev; image f existing_without_secret_b
 [ "${res_new_today%?}" = "${res_new_changed%?}" ] || fail "a new project: the image build without a secret differs"
 [ "$res_new_today" = "$res_new_changed" ] || echo "::warning::A new project built as an image without a secret: today $res_new_today, changed $res_new_changed"
 echo "== (e) the own secret of an existing project, before and after"
-own=0123456789abcdef0123456789abcdef; sec(){ for e in dev prod; do printf "$e "; APP_ENV=$e php -r 'require "vendor/autoload.php"; (new Symfony\Component\Dotenv\Dotenv())->bootEnv(".env"); echo ($_SERVER["APP_SECRET"]??"")===getenv("OWN")?"own":"OTHER";'; APP_ENV=$e php bin/console cache:clear > $O/sec 2>&1; printf " cache:clear exit $?; "; done; }
-export OWN=$own
+own=0123456789abcdef0123456789abcdef; export OWN=$own
+cat > $O/eff.php <<'X'
+<?php // prints which secret counts, never the value
+error_reporting(0); ini_set('display_errors','0'); require 'vendor/autoload.php';
+try { (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env'); $v=$_SERVER['APP_SECRET']??null; $n=null===$v?'not set':($v===getenv('OWN')?'own':(''===$v?'empty':'another'));
+ $k=new App\Kernel($_SERVER['APP_ENV'],false); $k->boot(); $c=$k->getContainer(); $x=$c->getParameter('kernel.secret'); $g=$_SERVER['APP_SECRET_GENERATED']??null;
+ $u=$x===getenv('OWN')?'own':(null===$x||''===$x?'empty':($x===$g?'generated':'another'));
+} catch (\Throwable $e) { preg_match('/not found: "(\w+)"/',$e->getMessage(),$m); $u='stops'.($m?', names '.$m[1]:' '.get_class($e)); }
+fwrite(STDOUT,"APP_SECRET $n, used: $u");
+X
+sec(){ for e in dev prod; do APP_ENV=$e APP_DEBUG=0 php bin/console cache:clear > $O/sec 2>&1; q=$?; printf "$e: $(APP_ENV=$e APP_DEBUG=0 php $O/eff.php 2>/dev/null), cache:clear exit $q; "; done; }
 for w in env env_local server; do old g_$w; sed -i '/^APP_SECRET=/d' .env; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
  x1=$(sec); upd g_$w; x2=$(sec); unset APP_SECRET; echo "  $w before: $x1"; echo "  $w after:  $x2"; [ "$x1" = "$x2" ] || fail "the secret in $w"; done
-echo "== (f) an older project: no marks of the recipes in .env, no .env.dev, own secret"
-for w in env env_local server; do for v in today changed; do n=o_${w}_$v; old $n; sed -i -E '/^APP_SECRET=/d;/^###[<>] /d' .env; mv .env.dev $O/envdev.$n 2>/dev/null; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
+echo "== (f) an older project: no marks of the recipes in .env and .env.dev, own secret"
+for w in env env_local server; do for v in today changed; do n=o_${w}_$v; old $n; for q in .env .env.dev; do [ -f $q ] && sed -i -E '/^APP_SECRET=/d;/^###[<>] /d' $q; done; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
  x1=$(sec); if [ $v = today ]; then mv vendor $O/v.$n; c update > $O/$n.u 2>&1; echo "  $n: update exit $?, recipes configured $(grep -c Configuring $O/$n.u)"; else upd $n; fi; x2=$(sec); unset APP_SECRET; echo "  $w, $v recipes: before $x1 after $x2"; eval "y_${w}_$v='$x2'"
- [ $v = today ] || [ "$x1" = "$x2" ] || { t=y_${w}_today; [ "${!t}" = "$x2" ] && echo "::warning::older project, secret in $w: outranked after the update, with today's recipes in the same way" || fail "older project: the own secret in $w is outranked, other than with today's recipes"; }; done; done
+ [ "$x1" = "$x2" ] || { [ $v = today ] && echo "  (that is today's behavior)" || fail "older project: the own secret in $w is replaced or outranked"; }; done; done
+echo "== (g) a new project: which secret counts, and the test environment"
+for p in a b; do for w in none env_local server; do copy $p n_${p}_$w; cd $O/n_${p}_$w; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
+ x=$(sec); echo "  $p, own secret: $w: $x"; [ $p = a ] || [ $w = none ] || [ "$(grep -o 'used: own' <<< "$x" | wc -l)" = 2 ] || fail "new project: the own secret in $w does not count"
+ if [ $w = none ]; then for k in cache:clear "list --raw"; do APP_ENV=test php bin/console $k > $O/test.$p 2>&1; q=$?; echo "  $p, test: console $k exit $q; missing: $(missing $O/test.$p)"; eval "t_$p=\${t_$p-}$q"; done; APP_ENV=prod php bin/console debug:container lexik_jwt_authentication.key_loader.raw --show-arguments 2>/dev/null | grep -oE '%env\([^)]*\)%' | sort -u | sed 's/^/  the key of the web tokens reads /'; fi; unset APP_SECRET; done; done
+[ "$t_a" = "$t_b" ] || fail "the test environment behaves differently: today $t_a, changed $t_b"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
