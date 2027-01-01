@@ -1,39 +1,52 @@
 #!/usr/bin/env bash
-# res.sh: does Composer find packages for a Platform 3.3 project? Resolution only, security check on.
-export COMPOSER_NO_AUDIT=0 COMPOSER_NO_INTERACTION=1 COMPOSER_MEMORY_LIMIT=-1; H=$PWD; php -v | head -1; composer --version
-t(){ name=$1; dir=$2; shift 2; cd "$dir"; c=0; "$@" > out.txt 2>&1 || c=$?; echo "#### $name: exit $c"
- if [ $c = 0 ]; then python3 -I -c "
-import json
-for p in (lambda d:d['packages']+d['packages-dev'])(json.load(open('composer.lock'))):
-    if 'http-cache' in p['name'] or 'client-common' in p['name'] or 'twig' in p['name'] or 'jwt' in p['name'] or p['name'] in('symfony/http-kernel','se7enxweb/symfony','symfony/symfony','se7enxweb/ezplatform-kernel'): print('  ',p['name'],p['version'])"; composer audit --locked --no-ansi 2>&1 | grep -E 'advisor' | head -3
- else sed -n '/Problem/,$p' out.txt | cut -c1-420 | head -24; fi; cd "$H"; }
-mk(){ mkdir "$1"; python3 -I - "$1" "$2" <<'P'
-import json,sys
-b=json.load(open('legacy33.json')); o={'name':'example/project','type':'project','license':'proprietary','require':json.loads(sys.argv[2]),'config':b['config'],'minimum-stability':b.get('minimum-stability','stable'),'prefer-stable':True}
-o['config'].pop('platform',None); open(sys.argv[1]+'/composer.json','w').write(json.dumps(o,indent=1))
-P
-}
+# res.sh: an existing project on kernel 1.3 with FOSHttpCache 2.16.2 in its lock: the added line and the command of the note. Composer's check stays on.
+export COMPOSER_NO_AUDIT=0 COMPOSER_NO_INTERACTION=1 COMPOSER_MEMORY_LIMIT=-1; H=$PWD; bad=0; php -v | head -1; composer --version | head -1
+ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }; run(){ echo "== $*"; c=0; "$@" > "$H/x" 2>&1 || c=$?; echo "   exit $c"; }
 composer config -g --no-plugins allow-plugins true
-git clone -q https://github.com/se7enxweb/FOSHttpCache "$H/fos" && git -C "$H/fos" checkout -q fd83b32e9961a153d054c0f94c80ebff8bdbd3e7 && git -C "$H/fos" log --oneline -1
-own(){ python3 -I - "$1" "$H/fos" <<'P'
+git clone -q https://github.com/se7enxweb/FOSHttpCache "$H/fos"; git -C "$H/fos" checkout -q 5dd7d5360af7e5cdb49952f02065c497afa3f81d; git -C "$H/fos" log --oneline -1
+mkdir p; python3 -I - "$H/fos" <<'P'
 import json,sys
-p=sys.argv[1]+'/composer.json'; d=json.load(open(p)); d['repositories']=[{'type':'path','url':sys.argv[2],'options':{'symlink':False,'versions':{'se7enxweb/friendsofsymfony-http-cache':'2.17.1.1'}}}]
-if sys.argv[1].endswith('named'): d['require']['se7enxweb/friendsofsymfony-http-cache']='~2.17.1.1'
-open(p,'w').write(json.dumps(d,indent=1))
+c=json.load(open('legacy33.json'))['config']; c.pop('platform',None)
+json.dump({'name':'example/project','type':'project','license':'proprietary','require':{'symfony/flex':'^1.17 || ^2','se7enxweb/ezplatform-kernel':'~1.3.47','se7enxweb/ezplatform-http-cache':'~2.3.19','se7enxweb/friendsofsymfony-http-cache':'~2.17.1.1'},'autoload':{'psr-4':{'App\\':'src/'}},'config':c,'minimum-stability':'stable','prefer-stable':True,'extra':{'symfony':{'allow-contrib':True}},'repositories':[{'type':'path','url':sys.argv[1],'options':{'symlink':False,'versions':{'se7enxweb/friendsofsymfony-http-cache':'2.17.1.1'}}}]},open('p/composer.json','w'),indent=4)
 P
-}
-U="composer update --no-install --no-plugins --no-scripts --no-ansi"
-curl -sf https://raw.githubusercontent.com/se7enxweb/exponential-platform-dxp/3.3/composer.json > dxp33.json
-dxp(){ mkdir $1; python3 -I - "$1" "$H/fos" "$2" "$3" <<'P'
+cd p; mkdir -p src config; run composer update --no-install --no-plugins --no-scripts --no-ansi; [ $c = 0 ] && ok "packages found" || { no "packages"; tail -20 "$H/x"; exit 1; }
+# The lock as it was before the advisory: the original package 2.16.2 in place of ours
+curl -s https://repo.packagist.org/p2/friendsofsymfony/http-cache.json > "$H/fos.json"; python3 -I - "$H/fos.json" <<'P'
 import json,sys
-b=json.load(open('legacy33.json')); x=json.load(open('dxp33.json')); r=x['require']; c=b['config']; c.pop('platform',None)
-r['se7enxweb/twig']='~3.11.7 || ~3.19.4'
-if sys.argv[3]!='-': r['se7enxweb/jwt']=sys.argv[3]
-if sys.argv[4]=='fos': r['se7enxweb/friendsofsymfony-http-cache']='~2.17.1.1'
-json.dump({'name':'example/project','type':'project','license':'proprietary','require':r,'conflict':x['conflict'],'config':c,'minimum-stability':'stable','prefer-stable':True,'repositories':[{'type':'path','url':sys.argv[2],'options':{'symlink':False,'versions':{'se7enxweb/friendsofsymfony-http-cache':'2.17.1.1'}}}]},open(sys.argv[1]+'/composer.json','w'),indent=1)
+c={}
+for v in json.load(open(sys.argv[1]))['packages']['friendsofsymfony/http-cache']:
+    c.update(v); c={k:x for k,x in c.items() if x!='__unset'}
+    if c['version']=='2.16.2': break
+c.pop('version_normalized',None); l=json.load(open('composer.lock')); l['packages']=[p for p in l['packages'] if p['name']!='se7enxweb/friendsofsymfony-http-cache']+[c]; l['packages'].sort(key=lambda p:p['name'])
+l['stability-flags']=l.get('stability-flags') or {}; l['platform']=l.get('platform') or {}; l['platform-dev']=l.get('platform-dev') or {}
+json.dump(l,open('composer.lock','w'),indent=4); d=json.load(open('composer.json')); d['require'].pop('se7enxweb/friendsofsymfony-http-cache'); json.dump(d,open('composer.json','w'),indent=4)
 P
-}
-dxp a - -; t "DXP 3.3 with Twig ~3.11.7 || ~3.19.4" a $U
-dxp b - fos; t "the same, our FOSHttpCache named" b $U
-dxp c '~3.4.6 || ~4.3.1' fos; t "the same, and JWT ~3.4.6 || ~4.3.1" c $U
-dxp d '*' fos; t "the same, any JWT" d $U
+ver(){ composer show --no-ansi 2>/dev/null | grep -E 'http-cache|client-common' | sed 's/^/   /' | cut -c1-90; }
+run composer install --no-scripts --no-ansi; [ $c = 0 ] && ok "existing project installed" || { no "install of the existing project"; tail -25 "$H/x"; }; ver; grep -iE 'advisor' "$H/x" | head -3
+git init -q .; git config user.email t@example.com; git config user.name t; printf 'vendor/\n' > .gitignore; git add -A; git commit -qm start; echo "-- files:"; git ls-files | head -40
+echo "#### what the project gets today"; run composer update friendsofsymfony/http-cache --with-dependencies --no-scripts --no-ansi; sed -n '/Problem/,$p' "$H/x" | head -8 | cut -c1-220; ver; git checkout -q -- .; composer install -q --no-scripts
+echo "#### the note: the line, then the command"; python3 -I - <<'P'
+import json
+d=json.load(open('composer.json')); d['require']['se7enxweb/friendsofsymfony-http-cache']='~2.17.1.1'; json.dump(d,open('composer.json','w'),indent=4)
+P
+run composer update se7enxweb/friendsofsymfony-http-cache friendsofsymfony/http-cache --with-dependencies --no-scripts --no-ansi; [ $c = 0 ] && ok "the command of the note" || { no "the command of the note"; tail -25 "$H/x"; }
+grep -E '^  - |advisor|ecipe' "$H/x" | sort -u | cut -c1-170; ver
+[ -d vendor/se7enxweb/friendsofsymfony-http-cache ] && [ ! -d vendor/friendsofsymfony/http-cache ] && ok "ours in, the original out" || no "packages on disk"
+echo "-- changed files of the project:"; git status --short; git diff --stat -- . ':!composer.lock' | tail -5
+cat > check.php <<'P'
+<?php
+require 'vendor/autoload.php';
+use FOS\HttpCache\SymfonyCache\{CacheEvent,CacheInvalidation,PurgeListener,PurgeTagsListener,UserContextListener};
+foreach ([FOS\HttpCache\CacheInvalidator::class,FOS\HttpCache\ResponseTagger::class,PurgeTagsListener::class,UserContextListener::class] as $c) { $f=(new ReflectionClass($c))->getFileName(); echo strpos($f,'/se7enxweb/friendsofsymfony-http-cache/')?'PASS ':'FAIL ',$c,"\n"; }
+new UserContextListener(); new PurgeTagsListener(); new FOS\HttpCacheBundle\FOSHttpCacheBundle();
+class K implements CacheInvalidation { public $s; function __construct($s){$this->s=$s;} function fetch(Symfony\Component\HttpFoundation\Request $r,bool $c=false): Symfony\Component\HttpFoundation\Response {} function getStore(){return $this->s;} function handle(Symfony\Component\HttpFoundation\Request $r,int $t=1,bool $c=true){} }
+use Symfony\Component\HttpFoundation\{Request,Response};
+$s=new Toflar\Psr6HttpCacheStore\Psr6Store(['cache_directory'=>sys_get_temp_dir().'/fos'.getmypid()]);
+$r=Request::create('http://example.com/a'); $p=(new Response('page'))->setPublic()->setMaxAge(600); $p->headers->set('Cache-Tags','l2'); $p->headers->set('X-Content-Digest',''); $p->headers->remove('X-Content-Digest'); $s->write($r,$p);
+echo $s->lookup($r)?'PASS':'FAIL'," page is in the cache\n";
+$q=Request::create('http://example.com/','PURGETAGS'); $q->headers->set('X-Cache-Tags','l2'); $e=new CacheEvent(new K($s),$q); (new PurgeTagsListener())->handlePurgeTags($e);
+echo $e->getResponse()->getStatusCode()===200&&!$s->lookup($r)?'PASS':'FAIL'," page is gone after the purge by tag\n";
+P
+php -d error_reporting=8191 check.php > "$H/x" 2>&1; cat "$H/x" | head -30; [ "$(grep -c '^PASS' "$H/x")" = 6 ] && ! grep -qE 'FAIL|atal' "$H/x" && ok "classes and purge" || no "classes and purge"
+echo "#### a normal composer update afterwards"; run composer update --no-scripts --no-ansi; [ $c = 0 ] && ok "composer update" || { no "composer update"; tail -20 "$H/x"; }; ver; git status --short; composer audit --locked --no-ansi 2>&1 | grep advisor | head -2
+echo "RESULT $bad"; exit $bad
