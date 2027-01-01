@@ -81,7 +81,7 @@ final class EmbedTemplatesTest extends TestCase
     public function testTheControllerIsAllowedInFragments(): void
     {
         $container = new Container();
-        $container->set('ng_content', new ViewController());
+        $container->set('ng_content', new ViewController($container));
 
         $controller = (new ContainerControllerResolver($container))->getController(
             new Request(attributes: [
