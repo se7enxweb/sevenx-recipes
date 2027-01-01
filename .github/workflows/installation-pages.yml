@@ -13,9 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {c: 693951bcbcc1ef44827a9f4885047c2ecf36469e, b: aa8a28293a077327fe09263ffbb3484f34d864c6, php: '8.3'}
-          - {c: deef9a62d2363cad8dc50f72ecd3822caba6908e, b: 8b91b5b25e253866df7acfa2292b886ece53b23e, php: '8.4'}
-          - {c: 18c9b22d2ae97404f6d877e014283309a1dbc85b, b: 070f9b1406fea332d7957c7b72dae6a091521c08, php: '8.5'}
+          - {c: 83fef042bc52e29dea194b1afcb4900a48a5f4c6, b: 070f9b1406fea332d7957c7b72dae6a091521c08, php: '8.5'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
@@ -29,3 +27,4 @@ jobs:
           git fetch -q --depth 10 origin ${{ matrix.b }}
           git diff --name-only --diff-filter=AM ${{ matrix.b }} HEAD -- '*.php' > files; cat files; test -s files
           vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --path-mode=intersection -- $(cat files)
+      - run: vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage
