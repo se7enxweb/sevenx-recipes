@@ -6,52 +6,35 @@ on:
 permissions:
   contents: read
 jobs:
-  search:
-    name: search languages ${{ matrix.line }}
+  files:
+    name: files after the update from ${{ matrix.v }} (${{ matrix.lock }} symfony.lock)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-        - {line: main, php: '8.4', root: 5.1.x-dev, ref: 6ee8aa413480068c2cbd8a0df1296dfa37a2e32d}
-        - {line: 6.x, php: '8.5', root: 6.0.x-dev, ref: 070f9b1406fea332d7957c7b72dae6a091521c08}
-    env:
-      COMPOSER_ROOT_VERSION: ${{ matrix.root }}
+        - {v: 1.3.0.15, lock: own}
+        - {v: 1.3.0.20, lock: own}
+        - {v: 1.3.0.21, lock: own}
+        - {v: 1.3.0.15, lock: complete}
+        - {v: 1.3.0.20, lock: complete}
     steps:
     - uses: actions/checkout@v4
       with:
-        repository: se7enxweb/core
-        ref: ${{ matrix.ref }}
-    - uses: actions/checkout@v4
-      with:
         path: trial
-    - name: MongoDB with one member
-      if: matrix.line == '6.x'
-      run: |
-        docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
-        for try in $(seq 1 60); do docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
-        docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
-        for try in $(seq 1 60); do [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
-        echo MONGODB_URL=mongodb://127.0.0.1:27017/testdb >> "$GITHUB_ENV"
     - uses: shivammathur/setup-php@v2
       with:
-        php-version: ${{ matrix.php }}
-        extensions: mongodb, pdo_sqlite, gd, intl, xsl
+        php-version: '8.5'
+        extensions: gd, curl, intl, xsl, mbstring, zip, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1
         coverage: none
-    - run: |
-        export COMPOSER_NO_AUDIT=0
-        if [ "${{ matrix.line }}" = 6.x ]; then composer require --no-update --no-interaction se7enxweb/doctrine-schema:6.x-dev se7enxweb/doctrine-migrations:6.x-dev; fi
-        composer update --no-interaction --no-progress --prefer-dist
-    - name: Tests without and with the change
-      run: |
-        T=trial; L=${{ matrix.line }}; F='DatabaseDoesNotHaveIsLeftOut|DatabaseHasNoneOfTheLanguages'
-        cp -r $T/tests-$L/tests/. tests/
-        if vendor/bin/phpunit -c phpunit.xml --colors=never --filter "$F" > before.txt; then echo "RESULT without: passed"; else echo "RESULT without: failed"; fi
-        grep -E '^(Tests:|OK|[0-9]+\) )|not found' before.txt
-        cp -r $T/src-$L/src/. src/
-        vendor/bin/phpunit -c phpunit.xml --colors=never --testdox --filter "$F" && echo "RESULT with: passed" || { echo "RESULT with: failed"; r=1; }
-        for d in tests/lib/Search tests/lib/Persistence/Legacy/MongoDb/Search; do
-          [ -d $d ] && { vendor/bin/phpunit -c phpunit.xml --colors=never $d | tail -n 40; [ ${PIPESTATUS[0]} = 0 ] && echo "RESULT $d: passed" || { echo "RESULT $d: failed"; r=1; }; }
-        done
-        exit ${r:-0}
+        tools: composer
+    - run: bash trial/update/files.sh ${{ matrix.v }} ${{ matrix.lock }}
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: files-${{ matrix.v }}-${{ matrix.lock }}
+        path: |
+          *.txt
+          full.diff
