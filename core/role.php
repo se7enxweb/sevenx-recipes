@@ -3,7 +3,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query;
 require getcwd() . '/vendor/autoload.php'; (new Symfony\Component\Dotenv\Dotenv())->bootEnv(getcwd() . '/.env');
 $k = new App\Kernel($_SERVER['APP_ENV'] ?? 'prod', false); $k->boot(); $c = $k->getContainer(); $r = $c->get('ibexa.api.repository'); $db = $c->get('doctrine')->getConnection();
 $us = $r->getUserService(); $cs = $r->getContentService(); $ls = $r->getLocationService(); $os = $r->getObjectStateService(); $rs = $r->getRoleService(); $pr = $r->getPermissionResolver(); $f = $argv[2];
-$t5 = in_array('ibexa_policy', $db->createSchemaManager()->listTableNames(), true); $lim = $t5 ? 'ibexa_policy_limitation' : 'ezpolicy_limitation'; $val = $lim . '_value';
+$t5 = in_array('ibexa_policy', (method_exists($db, 'createSchemaManager') ? $db->createSchemaManager() : $db->getSchemaManager())->listTableNames(), true); $lim = $t5 ? 'ibexa_policy_limitation' : 'ezpolicy_limitation'; $val = $lim . '_value';
 function tap($us, $i) { $x = $us->newUserGroupCreateStruct("eng-GB"); $x->setField("name", "Trial " . $i); return $x; }
 if ($argv[1] === 'setup') {
     $pr->setCurrentUserReference($us->loadUserByLogin('admin')); $s = [];

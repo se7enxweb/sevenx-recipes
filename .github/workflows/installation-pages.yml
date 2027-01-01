@@ -6,15 +6,16 @@ permissions:
   contents: read
 jobs:
   update:
-    name: ${{ matrix.x }}, Legacy ${{ matrix.v }}
+    name: ${{ matrix.x }}, Legacy ${{ matrix.v }}, ${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, x: '4.6.33.10', php: '8.3'}
-          - {v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, x: '5.1.7', php: '8.4'}
+          - {n: 'as released next', v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, x: '4.6.33.10', php: '8.3'}
+          - {n: 'with the change', v: 'v4.6.23.18', c: 5583c9c870b06d3a3d6eb12af1e12eeee69f7471, x: '4.6.33.10', php: '8.3'}
+          - {n: 'as released next', v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, x: '5.1.7', php: '8.4'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +27,37 @@ jobs:
       - name: Roles before and after
         env: {COMPOSER_NO_AUDIT: '0'}
         run: bash trial/core/up.sh ${{ matrix.v }} ${{ matrix.x }} exponential-oss
+  tests:
+    name: Unit tests, ${{ matrix.c }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {c: 5583c9c870b06d3a3d6eb12af1e12eeee69f7471, b: aa8a28293a077327fe09263ffbb3484f34d864c6, php: '7.4'}
+          - {c: 5583c9c870b06d3a3d6eb12af1e12eeee69f7471, b: aa8a28293a077327fe09263ffbb3484f34d864c6, php: '8.3'}
+          - {c: a3d734258eda0ce970b5b87402ca1cc963378e9e, b: 8b91b5b25e253866df7acfa2292b886ece53b23e, php: '8.4'}
+          - {c: c35c34abe4ad8fea33ccae00481577390beb935f, b: 070f9b1406fea332d7957c7b72dae6a091521c08, php: '8.4'}
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', fetch-depth: 2, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl', ini-values: 'memory_limit=-1', tools: composer}
+      - name: Packages
+        env: {COMPOSER_NO_AUDIT: '0'}
+        run: composer update --no-progress --no-ansi 2>&1 | tail -12; test -x vendor/bin/phpunit
+      - name: Tests of the installer, with the change
+        run: vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage
+      - name: PHPStan of the changed files
+        run: |
+          [ -x vendor/bin/phpstan ] || exit 0
+          vendor/bin/phpstan analyse --no-progress --memory-limit=-1 2>&1 | tail -30; exit ${PIPESTATUS[0]}
+        if: matrix.php != '7.4'
+      - name: The new tests fail without the change
+        if: always()
+        run: |
+          git checkout ${{ matrix.b }}~0 -- src 2>/dev/null || { git fetch --depth 1 origin ${{ matrix.b }} && git checkout FETCH_HEAD -- src; }
+          if vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage --filter 'RemoveStateAssign|RolesWithALimitation' > o; then cat o; echo '::error::they pass without the change'; exit 1; fi
+          tail -40 o
