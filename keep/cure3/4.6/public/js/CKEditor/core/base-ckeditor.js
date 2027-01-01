@@ -119,8 +119,8 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
         }
 
         /**
-         * Counts the tags, embeds and other blocks of a text, separately for those in list items, and collects its words.
-         * The settings of tags and custom styles do not count: what is no longer configured is removed from them.
+         * Counts the tags with their values, the embeds, captions and other blocks of a text, separately for those in
+         * list items, and collects its words. Custom styles do not count as tags.
          */
         describeContent(root) {
             const BLOCKS = 'table, pre, blockquote, h1, h2, h3, h4, h5, h6, li > p';
