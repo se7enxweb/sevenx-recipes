@@ -10,7 +10,8 @@ d['minimum-stability']='dev'; d['prefer-stable']=True
 if v.startswith('1.'):  # these versions bring Exponential 6: the settings of the Legacy template of the same line
     g=json.load(open(sys.argv[4])); d['extra'].update({k:x for k,x in g['extra'].items() if 'legacy' in k}); d['config']['allow-plugins']=g['config']['allow-plugins']; print('from the Legacy template:',[k for k in g['extra'] if 'legacy' in k])
 if v.startswith('5.0'): d['extra']['symfony']['endpoint']=[x.replace('/sevenx-recipes/master/index.json','/sevenx-recipes/other-templates-trial/index-trial.json') for x in d['extra']['symfony']['endpoint']]
-if v.startswith('1.4'): d['require']['se7enxweb/site-bundle']='5.0.x-dev'
+if v.startswith('1.5'): d['require']['se7enxweb/site-bundle']='6.x-dev'
+if v.startswith('1.4'): d['require']['se7enxweb/site-bundle']='5.0.x-dev'; d['require']['se7enxweb/site-legacy-bundle']='^5.0'
 json.dump(d,open(f,'w'),indent=4); print('requires',{k:x for k,x in d['require'].items() if 'dxp' in k or 'synergy' in k}, d['extra']['symfony']['endpoint'])
 Y
 N=$(python3 -c "import json;print(json.load(open('$T/composer.json'))['name'])"); rm -rf $T/.git; cd "$RUNNER_TEMP"; c=0
