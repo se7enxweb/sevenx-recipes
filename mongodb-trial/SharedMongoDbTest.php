@@ -241,6 +241,10 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
         $this->agree('the user still does not edit elsewhere', false, $first, $second, 'canEdit', $user, $kept);
         $this->step("$b unlocks", $second, [$kept], '/^$/', static fn () => $second->lock($kept, 'not_locked'));
         $this->agree('unlocked content', false, $first, $second, 'isLocked', $kept);
+        $number = $this->step("$b changes only the title", $second, [$kept], $keyword, static fn () => $second->edit($kept, $main, ['title' => 'Kept on']));
+        $this->agree('the content with a new title', ['version' => $number, 'section' => 1, 'owner' => 14, 'parent' => 1, 'languages' => [
+            $main => $expected('Kept on', ['apple', 'pear'], [], 'Picture of Kept', $sums[0], 'kept-on'),
+        ]], $first, $second, 'read', $kept);
         $this->step("$b locks", $second, [$inside], '/^$/', static fn () => $second->lock($inside, 'locked'));
         $this->agree("content $b has locked", true, $first, $second, 'isLocked', $inside);
         $this->step("$b deletes the file of $a", $second, [], Comparison::FILES, static fn () => $second->deleteFile('original/text/first.txt'));
@@ -337,9 +341,21 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
             sort($expected);
             sort($actual);
         }
-        if ($expected !== $actual) {
+        if (self::sortKeys($expected) !== self::sortKeys($actual)) {
             $this->fault("$name: expected " . json_encode($expected, JSON_UNESCAPED_SLASHES) . ', is ' . json_encode($actual, JSON_UNESCAPED_SLASHES));
         }
+    }
+
+    private static function sortKeys(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map(self::sortKeys(...), $value);
     }
 
     private function read(ExponentialCalls|PlatformCalls $side, int $id): ?array

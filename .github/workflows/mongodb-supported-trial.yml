@@ -24,6 +24,10 @@ jobs:
                         exponential: 48da79707f6251265144ca419e504036a8ea2d2b
                     -   name: Exponential with both names of the lock group
                         exponential: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156
+                    # A stored row stays marked as changed on MongoDB, and is stored again with what was read before
+                    -   name: Exponential main that clears the mark of a stored row
+                        exponential: 48da79707f6251265144ca419e504036a8ea2d2b
+                        clear_mark: true
                     # It knows no keywords of single versions: after the platform has edited, it reads too many
                     -   name: Counter check with an older Exponential
                         exponential: f40865e7cea32afe2aa0c0d9d4d3e0ce47675313
@@ -45,6 +49,10 @@ jobs:
                     repository: se7enxweb/exponential
                     ref: ${{ matrix.exponential }}
                     path: exponential
+
+            -   name: Clear the mark of a stored row on MongoDB
+                if: ${{ matrix.clear_mark }}
+                run: python3 trial/mongodb-trial/clear_mark.py exponential/kernel/classes/ezpersistentobject.php
 
             -   name: Start a replica set with one member
                 run: |
