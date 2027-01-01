@@ -1,7 +1,7 @@
-name: New and existing projects with the changed recipes
+name: A site keeps its own settings files
 on:
   push:
-    branches: [settings-stay-out-of-env-trial]
+    branches: [kept-settings-files-trial]
 permissions:
   contents: read
 env:
@@ -12,7 +12,7 @@ jobs:
   project:
     name: ${{ matrix.repo }} ${{ matrix.branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -41,28 +41,7 @@ jobs:
           composer --version
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
-      - name: The mail line at the first setup, the hint in the git diff
+      - name: The site keeps its own settings files
         run: |
           set -o pipefail
-          mkdir -p "$RUNNER_TEMP/three"
-          RUNNER_TEMP="$RUNNER_TEMP/three" bash trial/trial/notes.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b9627e9a87488718568e61713756facaa55d8775 2>&1 | tee "$GITHUB_WORKSPACE/notes.log"
-      - name: New project, PostgreSQL, existing project
-        if: always()
-        run: |
-          set -o pipefail
-          rm -rf "$RUNNER_TEMP/three"
-          bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b9627e9a87488718568e61713756facaa55d8775 2>&1 | tee "$GITHUB_WORKSPACE/new-projects.log"
-      - name: Keep the output of the first part
-        if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: 'new-projects-${{ strategy.job-index }}', path: new-projects.log, retention-days: 14}
-      - name: A project accepts the changed recipe
-        if: always()
-        run: |
-          set -o pipefail
-          rm -rf "$RUNNER_TEMP/t"; mkdir -p "$RUNNER_TEMP/two"
-          RUNNER_TEMP="$RUNNER_TEMP/two" bash trial/trial/accept.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b9627e9a87488718568e61713756facaa55d8775 2>&1 | tee "$GITHUB_WORKSPACE/accept.log"
-      - name: Keep the output of the second part
-        if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: 'accept-${{ strategy.job-index }}', path: accept.log, retention-days: 14}
+          bash trial/trial/kept.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b9627e9a87488718568e61713756facaa55d8775 2>&1
