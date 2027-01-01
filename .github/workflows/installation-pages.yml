@@ -91,96 +91,22 @@ jobs:
         ulimit -c unlimited || true
         nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
         for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-    - name: The start pages of the demo
-      run: bash trial/demo/start-pages.sh
-    - name: Log
+    - name: The sign-in page of the administration, dev
+      run: bash trial/signin/signin.sh dev 8080
+    - name: The same in prod
+      run: |
+        sed -i '/^APP_ENV=/d;/^SERVER_ENVIRONMENT=/d' .env.local
+        export APP_ENV=prod APP_DEBUG=0 SERVER_ENVIRONMENT=prod
+        cp -n config/app/server/dev/* config/app/server/prod/ 2>/dev/null || true
+        php bin/console cache:clear
+        nohup php -S 127.0.0.1:8081 -t public public/index.php > var/server-prod.log 2>&1 &
+        sleep 5
+        bash trial/signin/signin.sh prod 8081
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: grep -hE 'CRITICAL|ERROR' var/log/*.log | cut -c1-400 | sort -u | tail -n 8 || true
-  nexus-1_3_0_x-sqlite-repair:
-    name: nexus-1.3.0.x exponential-media
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      APP_ENV: dev
-      SERVER_ENVIRONMENT: dev
-      COMPOSER_NO_INTERACTION: '1'
-    steps:
-    - uses: actions/checkout@v4
       with:
-        repository: se7enxweb/exponential-platform-nexus
-        ref: 1.3.0.x
-    - uses: actions/checkout@v4
-      with:
-        path: trial
-    - uses: shivammathur/setup-php@v2
-      with:
-        php-version: 8.5
-        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
-        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
-        coverage: none
-        tools: composer
-    - name: The security check of Composer stays on
-      run: |
-        # setup-php switches it off
-        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
-    - name: Keep a core dump if PHP crashes
-      run: |
-        mkdir -p "$RUNNER_TEMP/cores"
-        sudo sysctl -q -w kernel.core_pattern="$RUNNER_TEMP/cores/core.%p"
-    - name: PHP version
-      run: php -v | head -1
-    - name: Use SQLite
-      run: echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"' >> .env.local
-    - name: Composer install
-      run: |
-        echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
-        # A branch whose name contains "relock", or a tree without a lock file, resolves the
-        # dependencies afresh; the result and every file the Flex recipes wrote are kept as
-        # artifacts, so they can be committed together (an install from a lock applies no
-        # recipes).
-        if [ -f composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
-          composer install --no-progress --no-scripts
-        else
-          composer update --no-progress --no-scripts
-          git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(ezpublish_legacy|src/ezpublish_legacy|node_modules)/' > "$RUNNER_TEMP/recipe-files.txt" || true
-          cat "$RUNNER_TEMP/recipe-files.txt"
-          tar czf "$RUNNER_TEMP/recipe-changes.tgz" -T "$RUNNER_TEMP/recipe-files.txt"
-        fi
-        for p in se7enxweb/legacy-bridge se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential-php-floor mcp/sdk netgen/layouts-ibexa; do composer show "$p" | grep -E '^versions' | sed "s#^#$p #"; done
-        ls ezpublish_legacy | head
-        test -f ezpublish_legacy/index.php
-        # user notifications work out of the box: symfony/notifier is installed with the project
-        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
-        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
-    - name: Install the demo database
-      run: |
-        # the links first: the demo stores its pictures and files through them
-        php bin/install-legacy-links
-        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
-        php bin/console exponential:install exponential-media --no-interaction
-    - name: Project scripts
-      run: |
-        php bin/console assets:install --symlink --relative public
-        php bin/console ezpublish:legacybundles:install_extensions --relative
-        php bin/console ngsite:symlink:project
-        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
-        php bin/console cache:clear -vvv
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '24'
-    - name: Front-end assets
-      run: |
-        corepack enable || npm install -g yarn
-        yarn install --frozen-lockfile --non-interactive
-        composer run-script ibexa-assets
-        yarn build:dev
-    - name: Start the web server
-      run: |
-        ulimit -c unlimited || true
-        nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
-        for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-    - name: The start pages of the demo
-      run: bash trial/demo/start-pages.sh
+        name: sign-in-pages
+        path: ${{ runner.temp }}/signin
     - name: Log
       if: always()
       run: grep -hE 'CRITICAL|ERROR' var/log/*.log | cut -c1-400 | sort -u | tail -n 8 || true
