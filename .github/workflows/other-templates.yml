@@ -17,8 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {repo: exponential-platform-legacy, branch: 3.x, php: '8.3'}
-          - {repo: exponential-platform-legacy, branch: v3.3.44.23, php: '8.3'}
+          - {repo: exponential-platform-legacy, branch: 3.x, php: '8.3', line33: 'yes', newruns: 'yes'}
+          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3', line33: 'no', newruns: 'yes'}
+          - {repo: exponential-platform-nexus, branch: 6.x, php: '8.4', line33: 'no', newruns: 'no'}
     steps:
       - name: Room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
@@ -40,6 +41,7 @@ jobs:
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
       - name: New project, recipes of today and changed recipes
+        env: {LINE33: '${{ matrix.line33 }}', NEWRUNS: '${{ matrix.newruns }}'}
         run: |
           set -o pipefail
-          bash trial/trial/others.sh "$GITHUB_WORKSPACE/template" a=efc38c5af830bd17de880c103eb132ae43046e9c b=5173fcb7984406243f0332d34ccdb79d0ea6eb26 c=f4c8dd793753ae2d89b1ef24b82506ca8e1c4928 d=76118d6a870175e696e91ece0c0c5735ab228d87 e=c3909b548c66970f58ec5fd75d97836eca3dc9b0 2>&1 | tee "$GITHUB_WORKSPACE/others.log"
+          bash trial/trial/others.sh "$GITHUB_WORKSPACE/template" a=efc38c5af830bd17de880c103eb132ae43046e9c b=9c2e7cc7b55ba5ad1af717bba9da1b5b9f9a909b 2>&1 | tee "$GITHUB_WORKSPACE/others.log"
