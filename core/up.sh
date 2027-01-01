@@ -11,7 +11,7 @@ composer config repositories.core "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPAC
 run composer update $C se7enxweb/tagsbundle --with-dependencies --no-progress --no-ansi; must "composer update"; composer show $C | sed -n 's/^versions/   core/p'
 run php bin/console cache:clear; must cache:clear
 look(){ echo "-- $1"; php "$H/role.php" look "$O/s" legacy 2>&1 | grep -v '^{"message"' | cut -c1-250 | tee "$O/look"; grep -q 'content outside' "$O/look" || no "the look failed"; }
-run php "$H/role.php" setup "$O/s"; must "roles and users"; look "before the migrations"
+run php "$H/role.php" setup "$O/s"; must "roles and users"; php bin/console cache:pool:clear ibexa.cache_pool > /dev/null 2>&1; look "before the migrations"
 \cp var/data.db "$O/before.db"
 run php bin/console exponential:database:adopt --no-ansi; q "$O/x"
 run php bin/console ibexa:doctrine:migrations:list --no-ansi; grep -iE 'assign|policies' "$O/x" | cut -c1-230
