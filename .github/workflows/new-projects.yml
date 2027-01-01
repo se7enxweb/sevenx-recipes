@@ -12,7 +12,7 @@ jobs:
   project:
     name: ${{ matrix.repo }} ${{ matrix.branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -39,5 +39,5 @@ jobs:
           composer --version
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
-      - name: New project, PostgreSQL, existing project
-        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 0213fa443ca81dc36fa068a4eaaec3e5610f7316
+      - name: A project accepts the changed recipe
+        run: bash trial/trial/accept.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 0213fa443ca81dc36fa068a4eaaec3e5610f7316
