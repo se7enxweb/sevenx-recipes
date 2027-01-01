@@ -7,7 +7,7 @@
     },
     "post-install-output": [
         "  * <fg=blue>Set</> these names in <comment>.env</comment> or <comment>.env.local</comment>, if your project does not have them yet:",
-        "    <comment>MAILER_LITE_API_KEY=</comment> the key of the MailerLite newsletter; empty switches the newsletter off",
+        "    <comment>MAILER_LITE_API_KEY=</comment> the key of the MailerLite newsletter; without it the newsletter is off",
         "    <comment>SERVER_ENVIRONMENT=dev</comment> the folder of config/app/server that a project kernel with server settings loads"
     ]
 }
