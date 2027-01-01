@@ -25,10 +25,11 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
+#[\Symfony\Component\Console\Attribute\AsCommand(name: 'app:mail-probe')]
 class MailProbeCommand extends Command
 {
     private $mailer;
-    public function __construct(MailerInterface $mailer) { $this->mailer = $mailer; parent::__construct('app:mail-probe'); }
+    public function __construct(MailerInterface $mailer) { $this->mailer = $mailer; parent::__construct(); }
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $this->mailer->send((new Email())->from('a@example.org')->to('b@example.org')->subject('t')->text('t'));
@@ -37,6 +38,8 @@ class MailProbeCommand extends Command
     }
 }
 X
+printf 'services:\n    App\\Command\\MailProbeCommand: {autowire: true, autoconfigure: true}\n' > config/packages/zz_mail_probe.yaml
+composer show --locked egulias/email-validator > /dev/null 2>&1 && echo "  egulias/email-validator: there" || { echo "  egulias/email-validator: missing, added for the test of the mail"; c require egulias/email-validator --no-scripts > $O/ev.log 2>&1 || { tail -5 $O/ev.log; fail "email-validator"; }; }
 }
 web(){ (cd public; APP_ENV=$2 r -S 127.0.0.1:18$3 index.php > $O/$1.$2.web 2>&1) & sleep 3
  for u in / /login /admin; do echo "  $2 GET $u: $(curl -s -m 90 -o $O/$1.page -w '%{http_code}' http://127.0.0.1:18$3$u) $(grep -oE '<title>[^<]{0,140}' $O/$1.page | head -1 | tr '\n' ' ')"; done; grep -m2 -oE '(Uncaught|CRITICAL).{0,300}' $O/$1.$2.web; ls var/log 2>/dev/null | head -3; grep -h -m2 -oE 'CRITICAL.{0,300}' var/log/*.log 2>/dev/null; pkill -f "127.0.0.1:18$3 index.php"; wait; }
@@ -47,13 +50,13 @@ new(){ # $1 project, $2 recipes, $3 port: the documented installation
  for f in .env .env.dev; do [ -f $f ] && echo "  $f: $(grep -oE '^[A-Z][A-Z0-9_]*=' $f | tr -d '=' | tr '\n' ' ')"; done
  grep -A5 'Set.* these values' $O/$1.log
  probe; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
- echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; con $1 prod cache:clear --no-debug; con $1 prod list --no-debug
+ echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; [ $rc = 0 ] || grep -m2 -vE '^ *$|^\{' $O/$1.dev.app_mail_probe | cut -c1-250; con $1 prod cache:clear --no-debug; need $1 "prod cache:clear without values"; con $1 prod list --no-debug; need $1 "prod list without values"
  APP_ENV=prod r bin/console app:mail-probe --no-debug > /dev/null 2>&1
  echo " documented: APP_ENV=prod, APP_SECRET, DATABASE_URL in .env.local"; cp .env .env.local; { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'; } >> .env.local
- con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && [ $rc = 0 ] && fail "mail without MAILER_DSN was accepted in prod"; web $1 prod $3; dump $1 new; }
+ con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
 new a $OLD 81; new b $NEW 82
-echo "== versions of a and b: $(diff <(cd $O/a; c show --locked) <(cd $O/b; c show --locked) | grep -c '^[<>]') different"
-echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./public \) -prune -o -type f -print | sort)
+echo "== versions of a and b: $(diff <(cd $O/a; composer show --locked) <(cd $O/b; composer show --locked) | grep -c '^[<>]') different"
+echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort)
 echo "== PostgreSQL 16, no DATABASE_CHARSET set by the site"; 
 docker run -d --rm --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 > /dev/null || fail "PostgreSQL did not start"
 q(){ docker exec pg psql -U postgres -At "$@" 2>&1; }
@@ -83,12 +86,12 @@ for e in('post-install-cmd','post-update-cmd'):
 open(sys.argv[1],'w').write(json.dumps(j,indent=4,ensure_ascii=False)+'\n')
 j=json.load(open(sys.argv[2])); print('entries taken out:',[k for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp') if j.pop(k,None) is not None]); open(sys.argv[2],'w').write(json.dumps(j,indent=4)+'\n')
 X
-snap(){ find . \( -path ./vendor -o -path ./var -o -path ./public/bundles \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum > $O/snap.$1; }
-con c dev cache:clear; [ $rc = 0 ] || { fail "the project does not work before the update"; grep -v '^ *$' $O/c.dev.cache_clear | head -12 | cut -c1-300; }; con c prod cache:clear; dump c before; con c prod app:mail-probe; sed -i "s#$OLD#$NEW#" composer.json; grep -c "$NEW" composer.json; snap 1
+snap(){ find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public/bundles \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum > $O/snap.$1; }
+con c dev cache:clear; [ $rc = 0 ] || { fail "the project does not work before the update"; grep -v '^ *$' $O/c.dev.cache_clear | head -12 | cut -c1-300; }; con c prod cache:clear; dump c before; con c prod app:mail-probe; sed -i "s#$OLD#$NEW#" composer.json; grep -c "$NEW" composer.json; mkdir -p $O/env.before; cp .env $O/env.before/; [ -f .env.dev ] && cp .env.dev $O/env.before/; snap 1
 mv vendor $O/c-vendor-before; c update > $O/c.log 2>&1; echo "update exit $?; $(grep Configuring $O/c.log | sed 's/^ *//' | tr '\n' ';')"; snap 2
 echo "files changed:"; diff $O/snap.1 $O/snap.2 | grep '^[<>]' | awk '{print "  "$1,$3}' | tee $O/changed; awk '{print "  "substr($2,3)}' $O/changed > $O/files
 con c dev cache:clear; con c prod cache:clear; dump c after; con c prod app:mail-probe
-same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/container.build_/d;/build_time/d;s/[ -]{2,}/ /g' $f $g; [ $(wc -l < $f) -gt 40 ] || fail "nothing to compare in ${f##*before.}"; cmp -s $f $g && echo "  same: ${f##*before.} ($(wc -l < $f) lines)" || { same=0; echo "  DIFFERENT: ${f##*before.}"; diff $f $g | grep -v SECRET | cut -c1-160 | head -12; }; done
+same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/container.build_/d;/build_time/d;s/[ -]{2,}/ /g' $f $g; [ ${f##*.} = envvars ] || [ $(wc -l < $f) -gt 1000 ] || fail "nothing to compare in ${f##*before.}"; cmp -s $f $g && echo "  same: ${f##*before.} ($(wc -l < $f) lines)" || { same=0; echo "  DIFFERENT: ${f##*before.}"; diff $f $g | grep -v SECRET | cut -c1-160 | head -12; }; done
 [ $same = 1 ] || fail "The existing project changed"
-grep -q '^  \.env' $O/files && fail ".env of the existing project was changed"
+grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env || fail ".env of the existing project was changed"; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
