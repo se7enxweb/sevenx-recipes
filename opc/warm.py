@@ -5,6 +5,7 @@ B='http://127.0.0.1:8080'; admin,limit,store=sys.argv[1],int(sys.argv[2]),sys.ar
 SKIP=re.compile(r'logout|login|delete|remove|trash|download|/action|restart|clear|\.(css|js|png|jpe?g|gif|svg|pdf|webp|ico|xml|txt|woff2?)(\?|$)',re.I)
 def browser():
     o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    o.addheaders=[('User-Agent','Mozilla/5.0'),('Origin',B),('Referer',B+'/'),('Accept','text/html')]
     def get(u,data=None):
         try:
             r=o.open(u,urllib.parse.urlencode(data).encode() if data else None,timeout=120); return r.status,r.geturl(),r.read().decode('utf-8','replace')
@@ -31,8 +32,10 @@ print('start',json.dumps(state()))
 for name,start,prefix,login in areas:
     get=browser(); t=time.time(); ok=''
     if login:
-        c,u,h=signin(get,*login); ok='signed in: %s, '%('yes' if 'name="%s"'%login[1] not in h and c==200 else 'no (%s)'%c)
-    todo=list(known[name]) if known else [start]; seen=set(todo); done=[]; codes={}
+        c,u,h=signin(get,*login); e=re.search(r'class="[^"]*(?:alert|error)[^"]*".*?</',h,re.S|re.I)
+        if 'name="%s"'%login[1] in h: print('   sign-in page:',u,' '.join(re.sub(r'<[^>]*>?',' ',e[0]).split())[:200] if e else 'no message')
+        ok='signed in: %s, '%('yes' if 'name="%s"'%login[1] not in h and c==200 else 'no (%s)'%c)
+    t=time.time(); todo=list(known[name]) if known else [start]; seen=set(todo); done=[]; codes={}
     while todo and len(done)<limit and time.time()-t<420:
         p=todo.pop(0); c,u,h=get(B+p); done.append(p); codes[c]=codes.get(c,0)+1
         if known: continue
@@ -44,5 +47,5 @@ for name,start,prefix,login in areas:
             if prefix=='/' and re.match(r'/(legacy_|%s|api|_)'%admin.strip('/'),q): continue
             if prefix!='/' and not q.startswith(prefix): continue
             seen.add(q); todo.append(q)
-    lists[name]=done; print(name,'|',ok+'pages:',len(done),'answers:',json.dumps(codes),'|',json.dumps(state()),flush=True)
+    ok+='%d ms per page, '%(1000*(time.time()-t)/max(1,len(done))); lists[name]=done; print(name,'|',ok+'pages:',len(done),'answers:',json.dumps(codes),'|',json.dumps(state()),flush=True)
 if not known: json.dump(lists,open(store,'w'))

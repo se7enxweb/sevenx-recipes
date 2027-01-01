@@ -32,11 +32,10 @@ one() { # <name> <memory> <strings> <files> <passes>
   echo; echo "##### $1: memory $2, strings $3, files $4"
   PHP_INI_SCAN_DIR=/etc/php/$v/cli/conf.d "php-fpm$v" -c "/etc/php/$v/cli/php.ini" -y "$w/fpm.conf" -d opcache.jit=disable -d opcache.memory_consumption="$2" -d opcache.interned_strings_buffer="$3" -d opcache.max_accelerated_files="$4" > "$w/out-$1.log" 2>&1 & p=$!
   for i in $(seq 30); do curl -s -o /dev/null -f http://127.0.0.1:8080/opcache-state.php && break; sleep 1; done
-  for n in $(seq "$5"); do echo "-- pass $n"; python3 -I "$here/warm.py" "$admin" 40 "$w/pages.json"; done
+  for n in $(seq "$5"); do echo "-- pass $n"; python3 -I "$here/warm.py" "$admin" 80 "$w/pages.json"; done
   kill "$p"; wait "$p" 2>/dev/null; sleep 1; grep -viE 'notice' "$w/fpm.log" | tail -n 3
 }
 one first 512 64 100000 1
 one default 128 8 10000 2
-one large 512 64 100000 2
-one proposed 256 32 20000 2
+one proposed 512 64 20000 2
 tail -n 5 "$w/nginx.log"; grep -hE 'CRITICAL' var/log/prod.log 2>/dev/null | cut -c1-300 | sort | uniq -c | sort -rn | head -5; true
