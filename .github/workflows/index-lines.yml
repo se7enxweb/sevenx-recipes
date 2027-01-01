@@ -1,0 +1,80 @@
+name: Search index, lines 5 and 4.6
+
+# The media site demo on MySQL: the search index filled by several processes, with the old and the corrected word indexer.
+
+on:
+  push:
+    branches: [index-lines-trial]
+
+concurrency:
+  group: index-lines
+  cancel-in-progress: true
+
+jobs:
+  index:
+    name: Line ${{ matrix.line }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { line: '5', nexus: 1.3.0.x, php: '8.5', core: ddf30ce42ea5e39f2581c0e94b45d75dc0c7699a }
+          - { line: '4.6', nexus: 1.2.0.x, php: '8.2', core: 0f60e5eb132adf1a95cf7126f4937665e54434f1 }
+    env:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+      COMPOSER_NO_INTERACTION: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trial
+      - uses: actions/checkout@v4
+        with:
+          repository: se7enxweb/exponential-platform-nexus
+          ref: ${{ matrix.nexus }}
+          path: site
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+          coverage: none
+          tools: composer
+      - name: The security check of Composer stays on
+        # setup-php switches it off
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+      - name: Start MySQL
+        run: |
+          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=nexus mysql:8.4 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci --innodb-print-all-deadlocks=ON
+          for i in $(seq 60); do docker exec db mysqladmin ping -h 127.0.0.1 -uroot -ptest > /dev/null 2>&1 && break; sleep 2; done
+      - name: Packages of the lock file
+        working-directory: site
+        run: |
+          {
+            echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')"
+            echo APP_ENV=prod
+            echo APP_DEBUG=0
+            echo 'DATABASE_URL="mysql://root:test@127.0.0.1:3306/nexus?serverVersion=8.4.0&charset=utf8mb4"'
+            echo MESSENGER_TRANSPORT_DSN=sync://
+            echo SEARCH_ENGINE=legacy
+          } >> .env.local
+          composer install --no-progress --no-scripts
+          composer show | grep -E '^(doctrine/dbal|se7enxweb/exponential-platform-dxp-core) '
+          curl -sSfL -o "$RUNNER_TEMP/corrected.php" "https://raw.githubusercontent.com/se7enxweb/core/${{ matrix.core }}/src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php"
+          if [ -f bin/install-legacy-links ]; then php bin/install-legacy-links; fi
+          php bin/console assets:install --symlink --relative public
+          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+      - name: The installation as a user starts it
+        working-directory: site
+        run: php bin/console exponential:install exponential-media --no-interaction
+      - name: Ten rounds with each code
+        working-directory: site
+        run: |
+          echo "$(nproc) processors"
+          bash ../trial/trial/deadlocks.sh 10
+      - name: Log of production
+        if: ${{ failure() }}
+        working-directory: site
+        run: tail -n 40 var/log/*.log 2>/dev/null | cut -c1-900 || true
