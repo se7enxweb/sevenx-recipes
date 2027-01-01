@@ -13,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {b: 5.x, base: 4b60701898e28e2c23ccd17892ef4ba881d30621, head: 3292c315bb4ddd4c2b1af11089f8c3bf05993600, sb: 3510e2ecfe323679320f0838073c41a20ecac607, v: 5.0.11, php: '8.3'}
           - {b: 6.x, base: 14797c1be13f9d9670c84138037b0f94e307f6db, head: ece806665b5c175f22d08081533d3b9fbcddffab, sb: 273d188a1f277f23e872d7d1442cc8d662f4b018, v: 6.0.4, php: '8.4'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', APP_ENV: dev, SERVER_ENVIRONMENT: dev}
     steps:
