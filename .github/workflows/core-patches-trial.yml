@@ -73,13 +73,13 @@ jobs:
 
             -   name: Packages of the platform
                 run: |
-                    composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+                    composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev" "se7enxweb/expcomponents-base:^1.9"
                     composer require --dev --no-update --no-interaction "se7enxweb/solr:6.x-dev"
 
             -   uses: ./.github/actions/composer-install
                 with:
                     php-version: '8.5'
-                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, gd
+                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, gd, sqlite3, mysqli, pgsql
 
             -   uses: ./.github/actions/start-solr
 
@@ -115,7 +115,15 @@ jobs:
                 env:
                     EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
                     EXPECTED_DATABASE: ${{ matrix.version }}
-                run: vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped
+                run: |
+                    # A database of its own: the one of the other steps has tables already
+                    case '${{ matrix.name }}' in
+                        MySQL) docker exec mysql mysql -uroot -ptest -e 'CREATE DATABASE shared' ;;
+                        PostgreSQL) docker exec postgresql createdb -U postgres shared ;;
+                    esac
+                    export DATABASE_URL="${DATABASE_URL/testdb/shared}"
+                    export DATABASE_URL="${DATABASE_URL/test-bootstrapper.db/shared.db}"
+                    vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped
 
             -   name: More tests on MongoDB
                 if: ${{ !cancelled() }}
