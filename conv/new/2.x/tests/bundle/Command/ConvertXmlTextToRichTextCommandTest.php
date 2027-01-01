@@ -132,6 +132,19 @@ final class ConvertXmlTextToRichTextCommandTest extends TestCase
         self::assertStringNotContainsString('- word', $this->output);
     }
 
+    public function testValuesThatAreNotKeptAreNamed(): void
+    {
+        $this->addField(1, 1, '<custom name="sub" custom:class="k">a</custom>');
+        $this->addField(2, 1, '<custom name="sub" custom:class="k">b</custom> <custom name="sub" custom:unit="m">c</custom>');
+
+        foreach ([['--dry-run' => true], []] as $options) {
+            self::assertSame(0, $this->runCommand($options));
+            self::assertStringContainsString('- sub, value "class", in 2 field(s)', $this->output);
+            self::assertStringNotContainsString('"unit"', $this->output);
+        }
+        self::assertSame([], $this->getFields('ezxmltext'));
+    }
+
     public function testDryRunNamesAFieldThatWouldLoseText(): void
     {
         $this->addField(2, 1, 'text 2');

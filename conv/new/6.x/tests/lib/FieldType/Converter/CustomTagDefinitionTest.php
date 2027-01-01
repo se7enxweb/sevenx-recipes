@@ -99,6 +99,33 @@ class CustomTagDefinitionTest extends TestCase
         }
     }
 
+    /**
+     * Quotes and text formats are no templates: their own values become attributes, a class and an alignment do not.
+     */
+    public function testValuesOfQuotesAndFormatsThatAreNotKeptAreNamed()
+    {
+        $texts = [
+            '<paragraph>a <custom name="sub" custom:unit="m">b</custom></paragraph>' => [],
+            '<paragraph>a <custom name="underline" custom:unit="m">b</custom></paragraph>' => [],
+            '<paragraph>a <custom name="underline" custom:class="k">b</custom></paragraph>' => ['underline, value "class"'],
+            '<paragraph' . self::MARKER . '><custom name="quote" custom:author="A"><paragraph>b</paragraph></custom></paragraph>' => [],
+            '<paragraph' . self::MARKER . '><custom name="quote" custom:author="A" custom:class="k" custom:align="right"><paragraph>b</paragraph></custom></paragraph>' => ['quote, value "class"', 'quote, value "align"'],
+            '<paragraph>a <custom name="word" custom:title="T">b</custom></paragraph>' => [],
+        ];
+        foreach ($texts as $stored => $expected) {
+            $converted = $this->convert($this->load($stored));
+            self::assertSame($expected, (new MissingContent())->findValuesNotKept($this->load($stored), $converted), $stored);
+            self::assertSame([], (new MissingContent())->find($this->load($stored), $converted), $stored);
+        }
+        self::assertSame(
+            ['quote, value "author"'],
+            (new MissingContent())->findValuesNotKept(
+                $this->load('<paragraph><custom name="quote" custom:author="A">b</custom></paragraph>'),
+                $this->loadRichText('<blockquote><para>b</para></blockquote>')
+            )
+        );
+    }
+
     public function testMissingContentIsNamedWithoutTheText()
     {
         $stored = $this->load('<paragraph>One <strong>two</strong> one</paragraph><paragraph>' . self::TAG . '</paragraph>');

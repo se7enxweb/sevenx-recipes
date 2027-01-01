@@ -377,11 +377,36 @@ EOT
         return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'inline_custom_tags_with_blocks.log';
     }
 
+    private function getValuesNotKeptLogFileName()
+    {
+        return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'custom_tag_values_not_kept.log';
+    }
+
     private function removeInlineTagsLog()
     {
-        if (file_exists($this->getInlineTagsLogFileName())) {
-            unlink($this->getInlineTagsLogFileName());
+        foreach ([$this->getInlineTagsLogFileName(), $this->getValuesNotKeptLogFileName()] as $filename) {
+            if (file_exists($filename)) {
+                unlink($filename);
+            }
         }
+    }
+
+    /**
+     * Names the values of quotes and text formats that have no place in the rich text, also those of the sub processes.
+     */
+    private function reportValuesNotKept(OutputInterface $output)
+    {
+        $filename = $this->getValuesNotKeptLogFileName();
+        $values = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
+        if ($values === []) {
+            return;
+        }
+
+        $output->writeln(['', 'These values of custom tags are not in the rich text:']);
+        foreach (array_count_values($values) as $value => $count) {
+            $output->writeln(sprintf('- %s, in %d field(s)', $value, $count), OutputInterface::OUTPUT_RAW);
+        }
+        $output->writeln('The text itself is converted. Use --dry-run to check this before anything is stored.');
     }
 
     /**
@@ -389,6 +414,7 @@ EOT
      */
     private function reportInlineTags(OutputInterface $output)
     {
+        $this->reportValuesNotKept($output);
         $filename = $this->getInlineTagsLogFileName();
         $tags = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
         $this->removeInlineTagsLog();
@@ -784,7 +810,7 @@ EOT
 
     protected function convertFields($dryRun, $contentId, $checkDuplicateIds, $checkIdValues, $offset, $limit)
     {
-        // All rows are read first: with SQLite, a process that still reads cannot write next to another one
+        // With SQLite, two processes ended with errors while rows were still being read
         $rows = $this->gateway->getFieldRows(['ezxmltext', 'ezrichtext'], $contentId, $offset, $limit)->fetchAll(FetchMode::ASSOCIATIVE);
         foreach ($rows as $row) {
             if ($row['data_type_string'] === 'ezrichtext') {
@@ -821,6 +847,10 @@ EOT
                 continue;
             }
 
+            $values = (new MissingContent())->findValuesNotKept($stored, $this->createDocument($converted));
+            if ($values !== []) {
+                file_put_contents($this->getValuesNotKeptLogFileName(), implode("\n", $values) . "\n", FILE_APPEND | LOCK_EX);
+            }
             $tags = (new MissingContent())->findInlineTagsWithBlocks($this->createDocument($converted));
             if ($tags !== []) {
                 file_put_contents($this->getInlineTagsLogFileName(), implode("\n", $tags) . "\n", FILE_APPEND | LOCK_EX);

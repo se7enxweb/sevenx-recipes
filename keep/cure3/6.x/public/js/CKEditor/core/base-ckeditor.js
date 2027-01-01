@@ -162,6 +162,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                 (name) => `[data-ezelement="${name}"]:not([data-eztype="style"])`,
             );
             const counts = {};
+            const places = {};
             const copy = root.cloneNode(true);
 
             copy.querySelectorAll([BLOCKS, ...TAGS].join()).forEach((element) => {
@@ -169,6 +170,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                 const key = [ezelement, ezname, element.closest('li') ? 'in a list item' : ''].join(' ');
 
                 counts[key] = (counts[key] ?? 0) + 1;
+                places[key] ??= this.describePlace(element);
             });
             copy.querySelectorAll('[data-ezelement^="eztemplate"] > [data-ezelement="ezconfig"] > [data-ezelement="ezvalue"]').forEach((element) => {
                 const { ezname = '' } = element.parentNode.parentNode.dataset;
@@ -176,6 +178,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
 
                 if (element.textContent !== '') {
                     counts[key] = (counts[key] ?? 0) + 1;
+                    places[key] ??= this.describePlace(element.parentNode.parentNode);
                 }
             });
             // The editor writes the caption behind the table
@@ -193,7 +196,37 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                     .forEach((node) => node.remove());
             });
 
-            return { counts, text: copy.textContent.replace(/[\s\u200b\u2060\ufeff]+/g, '') };
+            return { counts, places, text: copy.textContent.replace(/[\s\u200b\u2060\ufeff]+/g, '') };
+        }
+
+        describePlace(element) {
+            const { ezelement = element.localName, ezname = ezelement } = element.dataset;
+            const copy = (element.closest('li') ?? element.parentNode).cloneNode(true);
+
+            copy.querySelectorAll('[data-ezelement="ezconfig"], [data-ezelement="ezlink"]').forEach((config) => config.remove());
+
+            return { name: ezname, words: copy.textContent.trim().split(/\s+/).slice(0, 8).join(' ') };
+        }
+
+        findPlaceNotKept(section, data) {
+            // Rich text does not allow a block in an inline tag, so the server refuses such a text
+            const invalidTag = [...section.querySelectorAll('[data-ezelement="eztemplateinline"]')].find((element) =>
+                element.querySelector('p, h1, h2, h3, h4, h5, h6, ul, ol, table, pre, blockquote, [data-ezelement="eztemplate"]'),
+            );
+
+            if (invalidTag) {
+                return { ...this.describePlace(invalidTag), isInvalid: true };
+            }
+
+            const result = doc.implementation.createHTMLDocument('').createElement('section');
+
+            result.innerHTML = data;
+
+            const before = this.describeContent(section);
+            const after = this.describeContent(result);
+            const missingKey = Object.keys(before.counts).find((key) => (after.counts[key] ?? 0) < before.counts[key]);
+
+            return before.places[missingKey] ?? null;
         }
 
         isContentKept(section, data) {
@@ -208,9 +241,9 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
             return areBlocksKept && before.text === after.text;
         }
 
-        showContentNotSupported(container) {
+        showContentNotSupported(container, place) {
             const message = Translator.trans(
-                /* @Desc("This text has content that the editor cannot show in its place, for example a block in a list item. The text is not changed and stays as it is when you publish.") */ 'ckeditor.content_not_supported',
+                /* @Desc("This text has content that the editor cannot show in its place, for example a block in a list item. The editor does not change it.") */ 'ckeditor.content_not_supported',
                 {},
                 'ck_editor',
             );
@@ -218,6 +251,35 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
             container.removeAttribute('contenteditable');
             container.classList.add('ibexa-data-source__richtext--not-supported');
             container.textContent = message;
+
+            if (place) {
+                const placeNode = doc.createElement('p');
+
+                placeNode.textContent = place.words
+                    ? Translator.trans(
+                          /* @Desc("Look at \"%name%\" near the words: %words%.") */ 'ckeditor.content_not_supported.place',
+                          { name: place.name, words: place.words },
+                          'ck_editor',
+                      )
+                    : Translator.trans(
+                          /* @Desc("Look at \"%name%\".") */ 'ckeditor.content_not_supported.place_without_words',
+                          { name: place.name },
+                          'ck_editor',
+                      );
+                container.append(placeNode);
+            }
+
+            if (place?.isInvalid) {
+                const invalidNode = doc.createElement('p');
+
+                invalidNode.textContent = Translator.trans(
+                    /* @Desc("The page cannot be published until this place is corrected outside of the editor.") */ 'ckeditor.content_not_supported.not_publishable',
+                    {},
+                    'ck_editor',
+                );
+                container.append(invalidNode);
+            }
+
             ibexa.helpers.notification.showErrorNotification(message);
         }
 
@@ -394,7 +456,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                     if (!this.isContentKept(section, initialData)) {
                         this.editor = null;
                         this.notSupportedData = section.innerHTML;
-                        editor.destroy().then(() => this.showContentNotSupported(container));
+                        editor.destroy().then(() => this.showContentNotSupported(container, this.findPlaceNotKept(section, initialData)));
 
                         return;
                     }

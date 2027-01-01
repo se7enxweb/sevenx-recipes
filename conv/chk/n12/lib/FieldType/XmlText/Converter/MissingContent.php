@@ -20,6 +20,8 @@ class MissingContent
      * Custom tags that become elements of rich text, or a class and an alignment of the tag.
      */
     const NOT_TEMPLATES = ['quote', 'underline', 'strike', 'sub', 'sup'];
+    const ELEMENTS = ['blockquote' => 'quote', 'subscript' => 'sub', 'superscript' => 'sup'];
+    const ROLES = ['underlined' => 'underline', 'strikedthrough' => 'strike'];
     const NOT_VALUES = ['class', 'align'];
 
     const BLOCKS = [
@@ -68,6 +70,48 @@ class MissingContent
         foreach ((new DOMXPath($converted))->query($expression) as $tag) {
             /** @var \DOMElement $tag */
             $names[] = $tag->getAttribute('name');
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * A quote or a text format keeps its own values as attributes, but not every value has a place there.
+     *
+     * @return string[] the tag and the name of each value that the rich text does not have
+     */
+    public function findValuesNotKept(DOMDocument $stored, DOMDocument $converted): array
+    {
+        $before = [];
+        foreach ($stored->getElementsByTagName('custom') as $tag) {
+            /** @var \DOMElement $tag */
+            if (!\in_array($tag->getAttribute('name'), self::NOT_TEMPLATES, true)) {
+                continue;
+            }
+            foreach ($tag->attributes as $attribute) {
+                if ($attribute->namespaceURI === self::NAMESPACE_CUSTOM && trim($attribute->value) !== '') {
+                    $before[] = $this->getKey($tag->getAttribute('name'), $attribute->localName, $attribute->value);
+                }
+            }
+        }
+
+        $after = [];
+        foreach ((new DOMXPath($converted))->query('//*[local-name() = "ezattribute"]/*[local-name() = "ezvalue"]') as $value) {
+            /** @var \DOMElement $value */
+            $element = $value->parentNode->parentNode;
+            if ($element instanceof DOMElement) {
+                $name = self::ELEMENTS[$element->localName] ?? self::ROLES[$element->getAttribute('role')] ?? '';
+                $after[] = $this->getKey($name, $value->getAttribute('key'), $value->textContent);
+            }
+        }
+
+        $names = [];
+        $after = array_count_values($after);
+        foreach (array_count_values($before) as $key => $count) {
+            if ($count > ($after[$key] ?? 0)) {
+                list($tag, $name) = explode("\n", $key);
+                $names[] = sprintf('%s, value "%s"', $tag, $name);
+            }
         }
 
         return array_values(array_unique($names));

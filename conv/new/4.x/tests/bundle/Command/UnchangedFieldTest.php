@@ -162,6 +162,20 @@ class UnchangedFieldTest extends TestCase
         self::assertStringNotContainsString('unchanged', $this->output);
     }
 
+    public function testValuesThatAreNotKeptAreNamed()
+    {
+        $this->connection->executeStatement('DELETE FROM ezcontentobject_attribute WHERE id = 2');
+        foreach ([4, 5] as $id) {
+            $this->addField($id, '<section xmlns:custom="http://ez.no/namespaces/ezpublish3/custom/"><paragraph><custom name="quote" custom:class="k">text ' . $id . '</custom></paragraph></section>');
+        }
+
+        foreach ([['--dry-run' => true], []] as $options) {
+            self::assertSame(0, $this->runCommand($options));
+            self::assertStringContainsString('- quote, value "class", in 2 field(s)', $this->output);
+        }
+        self::assertSame('ezrichtext', $this->getFields()[5]['data_type_string']);
+    }
+
     private function assertFieldIsNamed($id, $reason)
     {
         self::assertStringContainsString('1 field(s) were not converted and are unchanged:', $this->output);

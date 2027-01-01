@@ -332,11 +332,36 @@ EOT
         return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'inline_custom_tags_with_blocks.log';
     }
 
+    private function getValuesNotKeptLogFileName(): string
+    {
+        return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'custom_tag_values_not_kept.log';
+    }
+
     private function removeInlineTagsLog(): void
     {
-        if (file_exists($this->getInlineTagsLogFileName())) {
-            unlink($this->getInlineTagsLogFileName());
+        foreach ([$this->getInlineTagsLogFileName(), $this->getValuesNotKeptLogFileName()] as $filename) {
+            if (file_exists($filename)) {
+                unlink($filename);
+            }
         }
+    }
+
+    /**
+     * Names the values of quotes and text formats that have no place in the rich text, also those of the sub processes.
+     */
+    private function reportValuesNotKept(OutputInterface $output): void
+    {
+        $filename = $this->getValuesNotKeptLogFileName();
+        $values = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
+        if ($values === []) {
+            return;
+        }
+
+        $output->writeln(['', 'These values of custom tags are not in the rich text:']);
+        foreach (array_count_values($values) as $value => $count) {
+            $output->writeln(sprintf('- %s, in %d field(s)', $value, $count), OutputInterface::OUTPUT_RAW);
+        }
+        $output->writeln('The text itself is converted. Use --dry-run to check this before anything is stored.');
     }
 
     /**
@@ -344,6 +369,7 @@ EOT
      */
     private function reportInlineTags(OutputInterface $output): void
     {
+        $this->reportValuesNotKept($output);
         $filename = $this->getInlineTagsLogFileName();
         $tags = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
         $this->removeInlineTagsLog();
@@ -827,6 +853,10 @@ EOT
         $missing = (new MissingContent())->find($stored, $this->createDocument($converted));
         if ($missing !== []) {
             throw new RuntimeException('The converted text would lack ' . implode(', ', $missing) . '.');
+        }
+        $values = (new MissingContent())->findValuesNotKept($stored, $this->createDocument($converted));
+        if ($values !== []) {
+            file_put_contents($this->getValuesNotKeptLogFileName(), implode("\n", $values) . "\n", FILE_APPEND | LOCK_EX);
         }
         $tags = (new MissingContent())->findInlineTagsWithBlocks($this->createDocument($converted));
         if ($tags !== []) {
