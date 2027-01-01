@@ -4,7 +4,7 @@ set -euo pipefail
 file=vendor/se7enxweb/exponential-platform-dxp-core/src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
 # Asks MySQL itself: the console prints a result in another way on each line
 number() { docker exec db mysql -uroot -ptest -N -B nexus -e "$1" 2> /dev/null; }
-links=$(number "SELECT table_name FROM information_schema.tables WHERE table_schema = 'nexus' AND table_name IN ('ibexa_search_object_word_link', 'ezsearch_object_word_link')")
+links=$(number "SELECT table_name FROM information_schema.tables WHERE table_schema = 'nexus' AND table_name IN ('ibexa_search_object_word_link', 'ezsearch_object_word_link') ORDER BY table_name DESC LIMIT 1")
 echo "table: $links"
 items() { number "SELECT COUNT(DISTINCT contentobject_id) FROM $links"; }
 links() { number "SELECT COUNT(*) FROM $links"; }
