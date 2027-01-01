@@ -1,0 +1,977 @@
+<?php
+
+/**
+ * @copyright Copyright (C) eZ Systems AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+namespace EzSystems\EzPlatformXmlTextFieldTypeBundle\Command;
+
+use DOMDocument;
+use ErrorException;
+use Ibexa\Contracts\Core\Repository\Repository;
+use eZ\Publish\Core\FieldType\XmlText\Converter\MissingContent;
+use eZ\Publish\Core\FieldType\XmlText\Converter\RichText as RichTextConverter;
+use eZ\Publish\Core\FieldType\XmlText\Persistence\Legacy\ContentModelGateway as Gateway;
+use eZ\Publish\Core\FieldType\XmlText\Value;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Helper\ProgressBar;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Process\PhpExecutableFinder;
+use Symfony\Component\Process\Process;
+use Throwable;
+
+class ConvertXmlTextToRichTextCommand extends Command
+{
+    const MAX_OBJECTS_PER_CHILD = 1000;
+    const DEFAULT_REPOSITORY_USER = 'admin';
+
+    private int $batchSize = self::MAX_OBJECTS_PER_CHILD;
+
+    /**
+     * @var \eZ\Publish\API\Repository\Repository
+     */
+    private $repository;
+
+    /**
+     * @var \eZ\Publish\Core\FieldType\XmlText\Persistence\Legacy\ContentModelGateway
+     */
+    private $gateway;
+
+    /**
+     * @var \Psr\Log\LoggerInterface
+     */
+    private $logger;
+
+    /**
+     * @var RichTextConverter
+     */
+    private $converter;
+
+    /**
+     * @var string
+     */
+    private $exportDir;
+
+    /**
+     * @var array
+     */
+    private $exportDirFilter;
+
+    /**
+     * @var array.
+     */
+    protected $imageContentTypeIdentifiers;
+
+    /**
+     * @var array
+     */
+    protected $processes = [];
+
+    /**
+     * @var bool
+     */
+    protected $hasProgressBar;
+
+    /**
+     * @var \Symfony\Component\Console\Helper\ProgressBar
+     */
+    protected $progressBar;
+    /**
+     * @var int
+     */
+    protected $maxConcurrency;
+
+    /**
+     * @var string
+     */
+    private $phpPath;
+
+    /**
+     * @var string
+     */
+    protected $userLogin;
+
+    /**
+     * @var string
+     */
+    protected $kernelCacheDir;
+
+    public function __construct(Repository $repository, Gateway $gateway, RichTextConverter $converter, $kernelCacheDir, LoggerInterface $logger)
+    {
+        parent::__construct();
+
+        $this->repository = $repository;
+        $this->gateway = $gateway;
+        $this->converter = $converter;
+        $this->kernelCacheDir = $kernelCacheDir;
+        $this->logger = $logger;
+        $this->exportDir = '';
+    }
+
+    protected function configure(): void
+    {
+        $this
+            ->setDescription(<<< EOT
+Converts XmlText fields from eZ Publish Platform to RichText fields.
+
+== WARNING ==
+
+ALWAYS make sure you have a restorable backup of your database before using this!
+EOT
+            )
+            ->addOption(
+                'count',
+                null,
+                InputOption::VALUE_NONE,
+                'Only count the fields that are still ezxmltext, in all versions and drafts. Nothing is converted.'
+            )
+            ->addOption(
+                'concurrency',
+                null,
+                InputOption::VALUE_OPTIONAL,
+                'Number of child processes to use when converting fields.',
+                1
+            )
+            ->addOption(
+                'check',
+                null,
+                InputOption::VALUE_NONE,
+                'Only read the fields that are rich text, and list custom tags that may have lost their text in an earlier conversion. Nothing is changed.'
+            )
+            ->addOption(
+                'dry-run',
+                null,
+                InputOption::VALUE_NONE,
+                'Run the converter without writing anything to the database'
+            )
+            ->addOption(
+                'disable-duplicate-id-check',
+                null,
+                InputOption::VALUE_NONE,
+                'Disable the check for duplicate html ids in every attribute. This might decrease execution time on large databases'
+            )
+            ->addOption(
+                'disable-id-value-check',
+                null,
+                InputOption::VALUE_NONE,
+                'Disable the check for non-validating id/name values. This might decrease execution time on large databases'
+            )
+            ->addOption(
+                'export-dir',
+                null,
+                InputOption::VALUE_OPTIONAL,
+                'Path to store ezxmltext which the conversion tool is not able to convert. You may use the ezxmltext:import-xml tool to fix such problems'
+            )
+            ->addOption(
+                'export-dir-filter',
+                null,
+                InputOption::VALUE_OPTIONAL,
+                'To be used together with --export-dir option. Specify what kind of problems should be exported:' . PHP_EOL .
+                 'notice: ezxmltext contains problems which the conversion tool was able to fix automatically and likly do not need manual intervention' . PHP_EOL .
+                 'warning: the conversion tool was able to convert the ezxmltext to valid richtext, but data was maybe altered/removed/added in the process. Manual supervision recommended' . PHP_EOL .
+                 'error: the ezxmltext text cannot be converted and manual changes are required.',
+                sprintf('%s,%s', LogLevel::WARNING, LogLevel::ERROR)
+            )
+            ->addOption(
+                'test-content-object',
+                null,
+                InputOption::VALUE_OPTIONAL,
+                'Test if converting object with the given id succeeds'
+            )
+            ->addOption(
+                'image-content-types',
+                null,
+                InputOption::VALUE_OPTIONAL,
+                'Comma separated list of content type identifiers which are considered as images when converting embedded tags. Default value is image'
+            )
+            ->addOption(
+                'fix-embedded-images-only',
+                null,
+                InputOption::VALUE_NONE,
+                'Use this option to ensure that embedded images in a database are tagget correctly so that the editor will detect them as such.' . PHP_EOL .
+                 'This option is needed if you have an existing ezplatform database which was converted with an earlier version of' . PHP_EOL .
+                 '\'ezxmltext:convert-to-richtext\' which did not convert embedded images correctly.'
+            )
+            ->addOption(
+                'no-progress',
+                null,
+                InputOption::VALUE_NONE,
+                'Disable the progress bar.'
+            )
+            ->addOption(
+                'user',
+                'u',
+                InputOption::VALUE_OPTIONAL,
+                'eZ Platform username (with Role containing at least Content policies: read, versionread)',
+                self::DEFAULT_REPOSITORY_USER
+            );
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        if ($input->getOption('count')) {
+            $output->writeln(sprintf(
+                '%d field(s) are still ezxmltext, in all versions and drafts. Nothing was converted.',
+                $this->gateway->getRowCountOfContentObjectAttributes('ezxmltext', null)
+            ));
+
+            return 0;
+        }
+
+        if ($input->getOption('check')) {
+            return $this->listTagsToLookAt($output);
+        }
+
+        $this->baseExecute($input, $output, $dryRun);
+        $this->createCustomTagLog();
+        $this->removeInlineTagsLog();
+        $this->removeUnchangedFieldsLog();
+        if ($dryRun) {
+            $output->writeln('Running in dry-run mode. No changes will actually be written to database');
+            if ($this->exportDir !== '') {
+                $output->writeln("Note: --export-dir option provided, files will be written to $this->exportDir even in dry-run mode" . PHP_EOL);
+            }
+        }
+
+        $this->hasProgressBar = !$input->getOption('no-progress');
+
+        $testContentId = $input->getOption('test-content-object');
+        if ($testContentId !== null && $this->maxConcurrency !== 1) {
+            throw new RuntimeException('Multi concurrency is not supported together with the --test-content-object option');
+        }
+
+        if ($input->getOption('fix-embedded-images-only')) {
+            $output->writeln('Fixing embedded images only. No other changes are done to the database' . PHP_EOL);
+            $this->fixEmbeddedImages($dryRun, $testContentId, $output);
+
+            return 0;
+        }
+
+        if ($testContentId === null) {
+            $this->convertFieldDefinitions($dryRun, $output);
+        } else {
+            $dryRun = true;
+            $rows = $this->gateway->getFieldRows('ezxmltext', $testContentId, null, null)->fetchAllAssociative();
+            $this->convertFields($dryRun, $rows, !$input->getOption('disable-duplicate-id-check'), !$input->getOption('disable-id-value-check'));
+
+            $this->reportInlineTags($output);
+
+            return $this->reportUnchangedFields($output);
+        }
+
+        $this->processFields($dryRun, !$input->getOption('disable-duplicate-id-check'), !$input->getOption('disable-id-value-check'), $output);
+        $this->reportCustomTags($input, $output);
+        $this->removeCustomTagLog();
+
+        $this->reportInlineTags($output);
+
+        return $this->reportUnchangedFields($output);
+    }
+
+    /**
+     * Only reads. What it lists can be intended, so the exit code does not depend on it.
+     */
+    private function listTagsToLookAt(OutputInterface $output): int
+    {
+        $missingContent = new MissingContent();
+        $fields = 0;
+        $unreadable = 0;
+        $lines = [];
+        foreach ($this->getBatches('ibexa_richtext', $this->batchSize) as $rows) {
+            foreach ($rows as $row) {
+                ++$fields;
+                try {
+                    $document = $this->createDocument((string)$row['data_text'] === '' ? Value::EMPTY_VALUE : $row['data_text']);
+                } catch (RuntimeException $e) {
+                    ++$unreadable;
+                    continue;
+                }
+                list($inline, $empty) = $missingContent->findTagsToLookAt($document);
+                $found = array_filter([
+                    $inline === [] ? '' : 'inline tags with paragraphs: ' . implode(', ', $inline),
+                    $empty === [] ? '' : 'tags with values, but without content: ' . implode(', ', $empty),
+                ]);
+                if ($found !== []) {
+                    $lines[] = sprintf(
+                        'Content item #%d, version %d, language %s, field #%d: %s',
+                        $row['contentobject_id'],
+                        $row['version'],
+                        $row['language_code'],
+                        $row['id'],
+                        implode('; ', $found)
+                    );
+                }
+            }
+        }
+
+        $output->writeln(sprintf('%d field(s) with rich text were read. Nothing was changed.', $fields));
+        if ($unreadable > 0) {
+            $output->writeln(sprintf('%d of them could not be read as XML and were not checked.', $unreadable));
+        }
+        $output->writeln(['', sprintf('%d field(s) have custom tags to look at:', \count($lines))]);
+        foreach ($lines as $line) {
+            $output->writeln('- ' . $line, OutputInterface::OUTPUT_RAW);
+        }
+        $output->writeln([
+            '',
+            'This is a list to look at, not a list of faults. A tag without content can be intended, for example a divider.',
+            'The list cannot show what a lost text was. It does not name tags that lost only a part of their text, or tags',
+            'without values. Compare a text with a backup of the database from before the conversion.',
+        ]);
+
+        return 0;
+    }
+
+    protected function baseExecute(InputInterface $input, OutputInterface $output, &$dryRun)
+    {
+        if ($this->gateway->isDatabaseOfExponential()) {
+            throw new RuntimeException('This database belongs to an Exponential installation, which cannot read rich text. Nothing was converted.');
+        }
+
+        $this->userLogin = $input->getOption('user');
+        $this->login();
+
+        $dryRun = false;
+        if ($input->getOption('dry-run')) {
+            $dryRun = true;
+        }
+
+        $this->maxConcurrency = (int) $input->getOption('concurrency');
+        if ($this->maxConcurrency < 1) {
+            throw new RuntimeException('Invalid value for "--concurrency" given');
+        }
+        if ($input->getOption('fix-embedded-images-only') && $this->maxConcurrency !== 1) {
+            throw new RuntimeException('Multi concurrency is not supported together with the --fix-embedded-images-only option');
+        }
+
+        if ($input->getOption('export-dir')) {
+            $this->exportDir = $input->getOption('export-dir');
+            if (!is_dir($this->exportDir)) {
+                mkdir($this->exportDir);
+            }
+            if (!is_writable($this->exportDir)) {
+                new RuntimeException("$this->exportDir is not writable");
+            }
+        }
+
+        if ($input->getOption('export-dir-filter')) {
+            $this->exportDirFilter = explode(',', $input->getOption('export-dir-filter'));
+            foreach ($this->exportDirFilter as $filter) {
+                switch ($filter) {
+                    case LogLevel::NOTICE:
+                    case LogLevel::WARNING:
+                    case LogLevel::ERROR:
+                        break;
+                    default:
+                        new RuntimeException("Unsupported export dir filter: $this->exportDirFilter");
+                }
+            }
+        }
+
+        if ($input->getOption('image-content-types')) {
+            $this->imageContentTypeIdentifiers = explode(',', $input->getOption('image-content-types'));
+        } else {
+            $this->imageContentTypeIdentifiers = ['image'];
+        }
+        $imageContentTypeIds = $this->gateway->getContentTypeIds($this->imageContentTypeIdentifiers);
+        if (\count($imageContentTypeIds) !== \count($this->imageContentTypeIdentifiers)) {
+            throw new RuntimeException('Unable to lookup all content type identifiers, not found: ' . implode(',', array_diff($this->imageContentTypeIdentifiers, array_keys($imageContentTypeIds))));
+        }
+        $this->converter->setImageContentTypes($imageContentTypeIds);
+    }
+
+    protected function getCustomTagLogFileName()
+    {
+        return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'customtags.log';
+    }
+
+    private function getInlineTagsLogFileName(): string
+    {
+        return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'inline_custom_tags_with_blocks.log';
+    }
+
+    private function removeInlineTagsLog(): void
+    {
+        if (file_exists($this->getInlineTagsLogFileName())) {
+            unlink($this->getInlineTagsLogFileName());
+        }
+    }
+
+    /**
+     * Names the custom tags that became inline tags although they have paragraphs, also those of the sub processes.
+     */
+    private function reportInlineTags(OutputInterface $output): void
+    {
+        $filename = $this->getInlineTagsLogFileName();
+        $tags = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
+        $this->removeInlineTagsLog();
+        if ($tags === []) {
+            return;
+        }
+
+        $output->writeln(['', 'These custom tags contain paragraphs, but are inline tags in the rich text:']);
+        foreach (array_count_values($tags) as $tag => $count) {
+            $output->writeln(sprintf('- %s, in %d field(s)', $tag, $count), OutputInterface::OUTPUT_RAW);
+        }
+        $output->writeln([
+            'The editor loses the values of such tags. Define each of them in the settings of rich text with',
+            '"is_inline: false", restore the database and run this command again. If a tag is defined already, take it out',
+            'of the link, the heading or the inline tag it is in. Use --dry-run to check this before anything is stored.',
+        ]);
+    }
+
+    private function getUnchangedFieldsLogFileName(): string
+    {
+        return $this->kernelCacheDir . \DIRECTORY_SEPARATOR . 'unchanged_xmltext_fields.log';
+    }
+
+    private function removeUnchangedFieldsLog(): void
+    {
+        $filename = $this->getUnchangedFieldsLogFileName();
+        if (file_exists($filename)) {
+            unlink($filename);
+        }
+    }
+
+    /**
+     * Lists the fields that were not converted, also those of the sub processes, and returns the exit code.
+     */
+    private function reportUnchangedFields(OutputInterface $output): int
+    {
+        $filename = $this->getUnchangedFieldsLogFileName();
+        $fields = file_exists($filename) ? file($filename, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
+        $this->removeUnchangedFieldsLog();
+        if ($fields === []) {
+            return 0;
+        }
+
+        $output->writeln(['', sprintf('%d field(s) could not be converted and are unchanged:', \count($fields))]);
+        foreach ($fields as $field) {
+            $output->writeln('- ' . $field, OutputInterface::OUTPUT_RAW);
+        }
+        $output->writeln([
+            'Correct their XML and run this command again. Until a run ends without unchanged fields, do not remove this',
+            'package, because these content items cannot be loaded without it, and do not edit these fields.',
+        ]);
+
+        return 1;
+    }
+
+    protected function createCustomTagLog()
+    {
+        $this->removeCustomTagLog();
+        touch($this->getCustomTagLogFileName());
+    }
+
+    protected function writeCustomTagLog()
+    {
+        $customTagLog = $this->converter->getCustomTagLog();
+        if (\count($customTagLog[RichTextConverter::INLINE_CUSTOM_TAG]) > 0) {
+            file_put_contents(
+                $this->getCustomTagLogFileName(),
+                RichTextConverter::INLINE_CUSTOM_TAG . ':' . implode(',', $customTagLog[RichTextConverter::INLINE_CUSTOM_TAG]) . PHP_EOL,
+                FILE_APPEND
+            );
+        }
+        if (\count($customTagLog[RichTextConverter::BLOCK_CUSTOM_TAG]) > 0) {
+            file_put_contents($this->getCustomTagLogFileName(),
+                RichTextConverter::BLOCK_CUSTOM_TAG . ':' . implode(',', $customTagLog[RichTextConverter::BLOCK_CUSTOM_TAG]) . PHP_EOL,
+                FILE_APPEND
+            );
+        }
+    }
+
+    protected function removeCustomTagLog()
+    {
+        $filename = $this->getCustomTagLogFileName();
+        if (file_exists($filename)) {
+            unlink($filename);
+        }
+    }
+
+    protected function reportCustomTags(InputInterface $input, OutputInterface $output)
+    {
+        $customTagsFile = file_get_contents($this->getCustomTagLogFileName());
+        $separator = PHP_EOL;
+        $line = strtok($customTagsFile, $separator);
+        $inlines = [];
+        $blocks = [];
+
+        while ($line !== false) {
+            // line will have format 'inline:customtag1,customtag2'
+            $lineSplit = explode(':', $line);
+            switch ($lineSplit[0]) {
+                case RichTextConverter::INLINE_CUSTOM_TAG:
+                    $inlines = array_merge($inlines, explode(',', $lineSplit[1]));
+                    break;
+                case RichTextConverter::BLOCK_CUSTOM_TAG:
+                    $blocks = array_merge($blocks, explode(',', $lineSplit[1]));
+                    break;
+            }
+
+            $line = strtok($separator);
+        }
+        $inlines = array_unique($inlines, SORT_LOCALE_STRING);
+        $blocks = array_unique($blocks, SORT_LOCALE_STRING);
+
+        $io = new SymfonyStyle($input, $output);
+        $io->title('Custom tags overview');
+        $io->text('Below are the list of custom tags found during conversion of ezxmltext fields');
+        $io->section('Inline custom tags');
+        $io->listing($inlines);
+        if (\count($inlines) === 0) {
+            $io->text('No inline custom tags converted');
+        }
+
+        $io->section('Block custom tags');
+        $io->listing($blocks);
+        if (\count($blocks) === 0) {
+            $io->text('No block custom tags converted');
+        }
+    }
+
+    protected function getContentTypeIds($contentTypeIdentifiers)
+    {
+        return $this->gateway->getContentTypeIds($contentTypeIdentifiers);
+    }
+
+    protected function login()
+    {
+        $userService = $this->repository->getUserService();
+        $permissionResolver = $this->repository->getPermissionResolver();
+        $permissionResolver->setCurrentUserReference($userService->loadUserByLogin($this->userLogin));
+    }
+
+    protected function fixEmbeddedImages($dryRun, $contentId, OutputInterface $output)
+    {
+        $count = $this->gateway->getRowCountOfContentObjectAttributes('ibexa_richtext', $contentId);
+
+        $output->writeln("Found $count field rows to convert.");
+        $this->progressBarStart($output, $count);
+
+        $totalCount = 0;
+        $batches = $contentId === null
+            ? $this->getBatches('ibexa_richtext', $this->batchSize)
+            : [$this->gateway->getFieldRows('ibexa_richtext', $contentId, null, null)->fetchAllAssociative()];
+        foreach ($batches as $rows) {
+            foreach ($rows as $row) {
+                if (empty($row['data_text'])) {
+                    $inputValue = Value::EMPTY_VALUE;
+                } else {
+                    $inputValue = $row['data_text'];
+                }
+
+                try {
+                    $xmlDoc = $this->createDocument($inputValue);
+                } catch (RuntimeException $e) {
+                    $this->logger->info(
+                        $e->getMessage(),
+                        [
+                            'original' => $inputValue,
+                        ]
+                    );
+                    continue;
+                }
+                $updatedCount = $this->converter->tagEmbeddedImages($xmlDoc, $row['id']);
+                if ($updatedCount > 0) {
+                    ++$totalCount;
+                }
+                $converted = $xmlDoc->saveXML();
+
+                if ($updatedCount === 0) {
+                    $this->logger->info(
+                        "No embedded image(s) in ezrichtext field #{$row['id']} needed to be updated",
+                        [
+                            'original' => $inputValue,
+                        ]
+                    );
+                } else {
+                    $this->updateFieldRow($dryRun, $row['id'], $row['version'], $converted);
+
+                    $this->logger->info(
+                        "Updated $updatedCount embded image(s) in ezrichtext field #{$row['id']}",
+                        [
+                            'original' => $inputValue,
+                            'converted' => $converted,
+                        ]
+                    );
+                }
+            }
+            $this->progressBarAdvance(\count($rows));
+        }
+        $this->progressBarFinish();
+
+        $output->writeln(PHP_EOL . "Updated ezembed tags in $totalCount field(s)");
+    }
+
+    protected function convertFieldDefinitions($dryRun, $output)
+    {
+        $count = $this->gateway->countContentTypeFieldsByFieldType('ezxmltext');
+        $output->writeln("Found $count field definiton to convert.");
+
+        $updateQuery = $this->gateway->getContentTypeFieldTypeUpdateQuery('ezxmltext', 'ibexa_richtext');
+        if (!$dryRun) {
+            $updateQuery->executeStatement();
+        }
+        $output->writeln("Converted $count ezxmltext field definitions to ezrichtext");
+    }
+
+    protected function updateFieldRow($dryRun, $id, $version, $datatext)
+    {
+        $updateQuery = $this->gateway->getUpdateFieldRowQuery($id, $version, $datatext);
+        if (!$dryRun) {
+            $updateQuery->executeStatement();
+        }
+    }
+
+    protected function waitForAvailableProcessSlot(OutputInterface $output)
+    {
+        if (!$this->processSlotAvailable()) {
+            $this->waitForChild($output);
+        }
+    }
+
+    protected function processSlotAvailable()
+    {
+        return \count($this->processes) < $this->maxConcurrency;
+    }
+
+    protected function waitForChild(OutputInterface $output)
+    {
+        $childEnded = false;
+        while (!$childEnded) {
+            foreach ($this->processes as $pid => $p) {
+                $process = $p['process'];
+
+                if (!$process->isRunning()) {
+                    $output->write($process->getIncrementalOutput());
+                    $output->write($process->getIncrementalErrorOutput());
+                    $childEnded = true;
+                    $exitStatus = $process->getExitCode();
+                    if ($exitStatus !== 0) {
+                        throw new RuntimeException(sprintf('Child process (fields after %s, up to %s) ended with status code %d. Terminating', implode('/', $p['after']), implode('/', $p['last']), $exitStatus));
+                    }
+                    unset($this->processes[$pid]);
+                    break;
+                }
+                $output->write($process->getIncrementalOutput());
+                $output->write($process->getIncrementalErrorOutput());
+            }
+            if (!$childEnded) {
+                sleep(1);
+            }
+        }
+
+        return;
+    }
+
+    private function createChildProcess($dryRun, $checkDuplicateIds, $checkIdValues, array $after, array $last, OutputInterface $output)
+    {
+        $arguments = [
+            file_exists('bin/console') ? 'bin/console' : 'app/console',
+            'ezxmltext:convert-to-richtext-sub-process',
+            "--after-id=$after[0]",
+            "--after-version=$after[1]",
+            "--last-id=$last[0]",
+            "--last-version=$last[1]",
+            '--image-content-types=' . implode(',', $this->imageContentTypeIdentifiers),
+            "--user=$this->userLogin",
+            '--export-dir-filter=' . implode(',', $this->exportDirFilter),
+        ];
+
+        $memoryLimit = ini_get('memory_limit');
+        if ($memoryLimit !== null) {
+            array_unshift($arguments, "memory_limit=$memoryLimit");
+            array_unshift($arguments, '-d');
+        }
+
+        array_unshift($arguments, $this->getPhpPath());
+
+        if ($dryRun) {
+            $arguments[] = '--dry-run';
+        }
+        if (!$checkDuplicateIds) {
+            $arguments[] = '--disable-duplicate-id-check';
+        }
+        if (!$checkIdValues) {
+            $arguments[] = '--disable-id-value-check';
+        }
+        if ($this->exportDir !== '') {
+            $arguments[] = "--export-dir=$this->exportDir";
+        }
+        if ($output->isVerbose()) {
+            $arguments[] = '-v';
+        } elseif ($output->isVeryVerbose()) {
+            $arguments[] = '-vv';
+        } elseif ($output->isDebug()) {
+            $arguments[] = '-vvv';
+        }
+
+        $process = new Process($arguments);
+        $process->setTimeout(null);
+        $process->start();
+
+        return $process;
+    }
+
+    private function getPhpPath()
+    {
+        if ($this->phpPath) {
+            return $this->phpPath;
+        }
+        $phpFinder = new PhpExecutableFinder();
+        $this->phpPath = $phpFinder->find();
+        if (!$this->phpPath) {
+            throw new \RuntimeException('The php executable could not be found, it\'s needed for executing parable sub processes, so add it to your PATH environment variable and try again');
+        }
+
+        return $this->phpPath;
+    }
+
+    private function getExportFileName($contentId, $fieldId, $version, $languageCode): string
+    {
+        return $this->exportDir . \DIRECTORY_SEPARATOR . "ezxmltext_{$contentId}_{$fieldId}_{$version}_{$languageCode}";
+    }
+
+    protected function dumpOnErrors($errors, $dataText, $contentobjectId, $contentobjectAttribute, $version, $languageCode)
+    {
+        if (($this->exportDir !== '') && (\count($errors) > 0)) {
+            $filterMatch = false;
+            $filename = $this->getExportFileName($contentobjectId, $contentobjectAttribute, $version, $languageCode);
+
+            // Write error log
+            foreach ($errors as $logLevel => $logErrors) {
+                if (!\in_array($logLevel, $this->exportDirFilter)) {
+                    continue;
+                }
+                $fileFlag = $filterMatch ? FILE_APPEND : 0;
+                $filterMatch = true;
+                foreach ($logErrors as $logError) {
+                    $message = $logError['message'];
+                    file_put_contents("$filename.log", "$logLevel: $message\n", $fileFlag);
+                    if (\array_key_exists('errors', $logError['context'])) {
+                        foreach ($logError['context']['errors'] as $contextError) {
+                            file_put_contents("$filename.log", "- context : $contextError\n", FILE_APPEND);
+                        }
+                    }
+                }
+            }
+
+            // write ezxmltext dump
+            if ($filterMatch) {
+                $xmlDoc = $this->createDocument($dataText);
+                $xmlDoc->formatOutput = true;
+                file_put_contents("$filename.xml", $xmlDoc->saveXML());
+            }
+        }
+    }
+
+    /**
+     * The converter knows the id of the field only. An editor needs the content item to find and correct it.
+     */
+    private function reportPlaceOfErrors(array $errors, array $row): void
+    {
+        if (empty($errors[LogLevel::ERROR])) {
+            return;
+        }
+
+        $this->logger->error(
+            $this->describePlace($row) . ' was converted with errors, see above.'
+            . ' Its content is kept. Open the content item, correct this field and publish it.'
+        );
+    }
+
+    private function describePlace(array $row): string
+    {
+        return sprintf(
+            'Field "%s" (#%d) of content item #%d, version %d, language %s',
+            $this->gateway->getFieldDefinitionIdentifier((int) $row['content_type_field_definition_id']),
+            $row['id'],
+            $row['contentobject_id'],
+            $row['version'],
+            $row['language_code']
+        );
+    }
+
+    /**
+     * @param int[] $after position of the field before the first one: id and version
+     * @param int[] $last position of the last field
+     */
+    protected function getFieldRowsBetween(array $after, array $last, string $datatype = 'ezxmltext'): array
+    {
+        return $this->gateway->getFieldRowsBetween($datatype, $after[0], $after[1], $last[0], $last[1]);
+    }
+
+    /**
+     * Reads on from the last field instead of counting rows, so that no field is skipped when others change meanwhile.
+     */
+    private function getBatches(string $datatype, int $size): iterable
+    {
+        $after = [0, -1];
+        while (($last = $this->gateway->getEndOfBatch($datatype, $after[0], $after[1], $size)) !== null) {
+            yield $this->getFieldRowsBetween($after, $last, $datatype);
+            $after = $last;
+        }
+    }
+
+    /**
+     * Each field is written with one query, so it is either old or new when the command is stopped. The next run
+     * converts the rest.
+     */
+    protected function convertFields($dryRun, array $rows, $checkDuplicateIds, $checkIdValues)
+    {
+        foreach ($rows as $row) {
+            try {
+                $converted = $this->convertField($row, $checkDuplicateIds, $checkIdValues);
+            } catch (Throwable $e) {
+                // A fault in the converter for one field must not stop the conversion of the others
+                $reason = $e instanceof RuntimeException ? $e->getMessage() : \get_class($e) . ': ' . $e->getMessage();
+                $this->leaveUnchanged($row, $reason);
+                continue;
+            }
+
+            $this->updateFieldRow($dryRun, $row['id'], $row['version'], $converted);
+
+            $this->logger->info(
+                "Converted ezxmltext field #{$row['id']} to richtext",
+                [
+                    'original' => $row['data_text'],
+                    'converted' => $converted,
+                ]
+            );
+        }
+        $this->writeCustomTagLog();
+    }
+
+    /**
+     * @throws \Throwable If there is no complete result. The field must not be changed then.
+     */
+    private function convertField(array $row, $checkDuplicateIds, $checkIdValues): string
+    {
+        $document = $this->createDocument((string)$row['data_text'] === '' ? Value::EMPTY_VALUE : $row['data_text']);
+        // The converter changes the document
+        $hasText = trim($document->textContent) !== '';
+        $stored = clone $document;
+
+        $converted = $this->converter->convert($document, $checkDuplicateIds, $checkIdValues, $row['id']);
+        $this->dumpOnErrors($this->converter->getErrors(), $row['data_text'], $row['contentobject_id'], $row['id'], $row['version'], $row['language_code']);
+
+        if (!\is_string($converted) || $converted === '') {
+            throw new RuntimeException('The converted text cannot be read.');
+        }
+        if ($hasText && trim($this->createDocument($converted)->textContent) === '') {
+            throw new RuntimeException('The converted text is empty, but the field has text.');
+        }
+        $missing = (new MissingContent())->find($stored, $this->createDocument($converted));
+        if ($missing !== []) {
+            throw new RuntimeException('The converted text would lack ' . implode(', ', $missing) . '.');
+        }
+        $tags = (new MissingContent())->findInlineTagsWithBlocks($this->createDocument($converted));
+        if ($tags !== []) {
+            file_put_contents($this->getInlineTagsLogFileName(), implode("\n", $tags) . "\n", FILE_APPEND | LOCK_EX);
+        }
+        $this->reportPlaceOfErrors($this->converter->getErrors(), $row);
+
+        return $converted;
+    }
+
+    private function leaveUnchanged(array $row, string $reason): void
+    {
+        $message = $this->describePlace($row) . ': ' . trim(preg_replace('/\s+/', ' ', $reason));
+        $this->logger->error('Not converted, the field is unchanged. ' . $message);
+        file_put_contents($this->getUnchangedFieldsLogFileName(), $message . "\n", FILE_APPEND | LOCK_EX);
+        if ($this->exportDir !== '') {
+            // As it is stored, to correct it and to import it with ezxmltext:import-xml
+            file_put_contents($this->getExportFileName($row['contentobject_id'], $row['id'], $row['version'], $row['language_code']) . '.xml', $row['data_text']);
+        }
+    }
+
+    protected function progressBarStart(OutputInterface $output, $count)
+    {
+        if ($this->hasProgressBar) {
+            $this->progressBar = new ProgressBar($output, $count);
+            $this->progressBar->setFormat('very_verbose');
+            $this->progressBar->start();
+        }
+    }
+
+    protected function progressBarAdvance($step)
+    {
+        if ($this->hasProgressBar) {
+            $this->progressBar->advance($step);
+        }
+    }
+
+    protected function progressBarFinish()
+    {
+        if ($this->hasProgressBar) {
+            $this->progressBar->finish();
+        }
+    }
+
+    protected function processFields($dryRun, $checkDuplicateIds, $checkIdValues, OutputInterface $output)
+    {
+        $output->write('Finding total number of ezxmltext attributes to convert...');
+        $ezxmltextCount = $this->gateway->getRowCountOfContentObjectAttributes('ezxmltext', null);
+        $output->writeln(" Found $ezxmltextCount");
+
+        if ($ezxmltextCount < $this->batchSize * $this->maxConcurrency && $this->maxConcurrency > 1) {
+            $objectsPerChild = max(1, (int) ceil($ezxmltextCount / $this->maxConcurrency));
+        } else {
+            $objectsPerChild = $this->batchSize;
+        }
+        $this->progressBarStart($output, $ezxmltextCount);
+
+        if ($this->maxConcurrency > 1) {
+            $after = [0, -1];
+            while (($last = $this->gateway->getEndOfBatch('ezxmltext', $after[0], $after[1], $objectsPerChild)) !== null) {
+                $processSlotAvailable = $this->processSlotAvailable();
+                $this->waitForAvailableProcessSlot($output);
+                if (!$processSlotAvailable) {
+                    $this->progressBarAdvance($objectsPerChild);
+                }
+                $process = $this->createChildProcess($dryRun, $checkDuplicateIds, $checkIdValues, $after, $last, $output);
+                $this->processes[$process->getPid()] = ['after' => $after, 'last' => $last, 'process' => $process];
+                $after = $last;
+            }
+        } else {
+            foreach ($this->getBatches('ezxmltext', $objectsPerChild) as $rows) {
+                $this->convertFields($dryRun, $rows, $checkDuplicateIds, $checkIdValues);
+                $this->progressBarAdvance(\count($rows));
+            }
+        }
+
+        while (\count($this->processes) > 0) {
+            $this->waitForChild($output);
+            $this->progressBarAdvance($objectsPerChild);
+        }
+        $this->progressBarFinish();
+        $output->writeln(PHP_EOL . "Processed $ezxmltextCount ezxmltext fields");
+    }
+
+    protected function createDocument($xmlString)
+    {
+        $document = new DOMDocument();
+
+        $document->preserveWhiteSpace = false;
+        $document->formatOutput = false;
+
+        // In dev mode, symfony may throw \ErrorException
+        try {
+            $result = $document->loadXml($xmlString);
+            if ($result === false) {
+                throw new RuntimeException('Unable to parse ezxmltext. Invalid XML format');
+            }
+        } catch (ErrorException $e) {
+            throw new RuntimeException($e->getMessage(), $e->getCode());
+        }
+
+        return $document;
+    }
+}

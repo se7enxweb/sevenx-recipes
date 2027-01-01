@@ -13,11 +13,12 @@ use eZ\Publish\Core\FieldType\XmlText\Persistence\Legacy\ContentModelGateway;
 use EzSystems\EzPlatformXmlTextFieldTypeBundle\Command\ConvertXmlTextToRichTextCommand;
 use EzSystems\EzPlatformXmlTextFieldTypeBundle\Command\ConvertXmlTextToRichTextCommandSubProcess;
 use eZ\Publish\API\Repository\Repository;
-use EzSystems\EzPlatformRichText\eZ\RichText\Validator\Validator;
+use Ibexa\FieldTypeRichText\RichText\Validator\Validator;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use ReflectionClass;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -215,6 +216,8 @@ class UnchangedFieldTest extends TestCase
             $tester = new CommandTester($command);
             $exitCode = $tester->execute($options + ['--no-progress' => true]);
             $this->output = $tester->getDisplay(true);
+        } catch (RuntimeException $e) {
+            self::fail($e->getMessage() . "\n" . $tester->getDisplay(true));
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($useErrors);

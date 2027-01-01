@@ -1,0 +1,106 @@
+name: Tests
+
+# The suites in tests/lib and tests/bundle are still those of the second major version and need its kernel. What runs
+# here: every class and service of the package fits the current platform, a text becomes HTML, and the queries.
+
+on:
+  push:
+    branches:
+      - '6.x'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: testdb
+        ports: ['33306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: root
+          POSTGRES_DB: testdb
+        ports: ['35432:5432']
+        options: --health-cmd=pg_isready --health-interval=5s --health-retries=20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(github.event.pull_request.draft && '["8.5"]' || '["8.4", "8.5"]') }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      # The packages of a project; the originals they replace need PHP 8.5
+      - run: composer require --dev --no-update "se7enxweb/exponential-platform-dxp:~6.0.0.1"
+
+      - run: composer update --prefer-dist --no-progress --no-scripts --no-plugins
+
+      - run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Resources
+
+      - name: Conversion to rich text
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CompleteTextTest.php
+
+      - name: Custom tags by their definition
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CustomTagDefinitionTest.php
+
+      - name: The list of tags to look at
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command/CheckOptionTest.php
+
+      - name: The conversion command on SQLite
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command
+
+      - name: The conversion command on MariaDB
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command
+
+      - name: The conversion command on PostgreSQL
+        env:
+          DATABASE_URL: pgsql://postgres:root@127.0.0.1:35432/testdb?serverVersion=17
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command
+
+      - name: Fields that cannot be read
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/UnreadableFieldTest.php
+
+      - name: Queries on SQLite
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Queries on MariaDB
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Queries on PostgreSQL
+        env:
+          DATABASE_URL: pgsql://postgres:root@127.0.0.1:35432/testdb?serverVersion=17
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: The stored content model on SQLite
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Persistence
+
+      - name: The stored content model on MariaDB
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:33306/testdb?serverVersion=11.4.0-MariaDB
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Persistence
+
+      - name: The stored content model on PostgreSQL
+        env:
+          DATABASE_URL: pgsql://postgres:root@127.0.0.1:35432/testdb?serverVersion=17
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Persistence

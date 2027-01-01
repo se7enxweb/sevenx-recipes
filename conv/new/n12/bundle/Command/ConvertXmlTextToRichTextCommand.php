@@ -717,8 +717,9 @@ EOT
 
     protected function convertFields($dryRun, $contentId, $checkDuplicateIds, $checkIdValues, $offset, $limit)
     {
-        $statement = $this->gateway->getFieldRows(['ezxmltext', 'ezrichtext'], $contentId, $offset, $limit);
-        while ($row = $statement->fetch(FetchMode::ASSOCIATIVE)) {
+        // All rows are read first: with SQLite, a process that still reads cannot write next to another one
+        $rows = $this->gateway->getFieldRows(['ezxmltext', 'ezrichtext'], $contentId, $offset, $limit)->fetchAll(FetchMode::ASSOCIATIVE);
+        foreach ($rows as $row) {
             if ($row['data_type_string'] === 'ezrichtext') {
                 continue;
             }

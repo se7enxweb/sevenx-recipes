@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - {b: 1.9.x, php: '7.4'}
-          - {b: 2.x, php: '7.4'}
+          - {b: 2.x, php: '8.0'}
           - {b: 4.x, php: '7.4'}
           - {b: 4.x, php: '8.5'}
           - {b: 5.x, php: '8.3'}

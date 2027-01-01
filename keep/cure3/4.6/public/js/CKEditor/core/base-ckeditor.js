@@ -152,6 +152,12 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                 element.remove();
             });
             copy.querySelectorAll('[data-ezelement="ezconfig"], [data-ezelement="ezlink"]').forEach((element) => element.remove());
+            // The stylesheet puts this word into an inline embed for the editor only
+            copy.querySelectorAll('[data-ezelement="ezembedinline"]').forEach((element) => {
+                [...element.childNodes]
+                    .filter((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() === 'oe-upcast-placeholder')
+                    .forEach((node) => node.remove());
+            });
 
             return { counts, text: copy.textContent.replace(/[\s\u200b\u2060\ufeff]+/g, '') };
         }

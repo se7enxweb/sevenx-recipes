@@ -1,0 +1,80 @@
+name: Install check
+
+# The bundle's unit tests are still the eZ Platform 2.x suite (eZ\Publish\Core test traits,
+# ezplatform-kernel bootstrap) and cannot run against the 4.6 core, so CI checks what can be
+# checked: the package resolves and installs with the 7x platform, every PHP file parses, and the
+# settings name stylesheets that exist.
+
+on:
+  push:
+    branches:
+      - 'master'
+      - '[0-9].[0-9]+'
+  pull_request: ~
+
+jobs:
+  install:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: testdb
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: root
+          POSTGRES_DB: testdb
+        ports: ['5432:5432']
+        options: --health-cmd=pg_isready --health-interval=5s --health-retries=20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3']
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - run: composer --version
+      - run: composer validate --strict
+
+      - run: composer update --prefer-dist --no-progress
+
+      - run: find bundle lib -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Resources
+
+      - name: Conversion to rich text
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CompleteTextTest.php
+
+      - name: Custom tags by their definition
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CustomTagDefinitionTest.php
+
+      - name: The list of tags to look at
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command/CheckOptionTest.php
+
+      - name: Fields that would lose text
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command/UnchangedFieldTest.php
+
+      - name: Links of a text, on SQLite
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Links of a text, on MariaDB
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/testdb?serverVersion=mariadb-11.4.0
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Links of a text, on PostgreSQL
+        env:
+          DATABASE_URL: pgsql://postgres:root@127.0.0.1:5432/testdb?serverVersion=17
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage

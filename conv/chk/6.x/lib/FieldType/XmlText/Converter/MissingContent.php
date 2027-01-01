@@ -1,0 +1,167 @@
+<?php
+
+/**
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+namespace eZ\Publish\Core\FieldType\XmlText\Converter;
+
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+
+/**
+ * Compares a stored text with its rich text, so that nothing is replaced by a result that lacks a part of it.
+ */
+class MissingContent
+{
+    const NAMESPACE_CUSTOM = 'http://ez.no/namespaces/ezpublish3/custom/';
+
+    /**
+     * Custom tags that become elements of rich text, or a class and an alignment of the tag.
+     */
+    const NOT_TEMPLATES = ['quote', 'underline', 'strike', 'sub', 'sup'];
+    const NOT_VALUES = ['class', 'align'];
+
+    const BLOCKS = [
+        'para', 'title', 'itemizedlist', 'orderedlist', 'table', 'informaltable', 'blockquote', 'programlisting',
+        'eztemplate', 'ezembed',
+    ];
+
+    /**
+     * @param \DOMDocument $stored the text as it was before the conversion, which changes its document
+     * @param \DOMDocument $converted
+     *
+     * @return string[] what is missing, without the text itself, because it goes into logs
+     */
+    public function find(DOMDocument $stored, DOMDocument $converted): array
+    {
+        $missing = [];
+        $texts = $this->countMissingTexts($stored, $converted);
+        if ($texts > 0) {
+            $missing[] = sprintf('%d piece(s) of text', $texts);
+        }
+
+        $after = $this->countValues($converted);
+        foreach ($this->countStoredValues($stored) as $key => $count) {
+            list($tag, $name) = explode("\n", $key);
+            if ($count > ($after[$key] ?? 0)) {
+                $missing[] = sprintf('the value "%s" of the custom tag "%s"', $name, $tag);
+            }
+        }
+
+        return array_values(array_unique($missing));
+    }
+
+    /**
+     * An inline tag with paragraphs in it is stored, but the editor loses its values. It is a block tag that nobody
+     * defined, or one inside of a link or a heading.
+     *
+     * @return string[] the names of the tags
+     */
+    public function findInlineTagsWithBlocks(DOMDocument $converted): array
+    {
+        $names = [];
+        $blocks = implode(' or ', array_map(static function ($name) {
+            return 'local-name() = "' . $name . '"';
+        }, self::BLOCKS));
+        $expression = '//*[local-name() = "eztemplateinline"][*[local-name() = "ezcontent"]/*[' . $blocks . ']]';
+        foreach ((new DOMXPath($converted))->query($expression) as $tag) {
+            /** @var \DOMElement $tag */
+            $names[] = $tag->getAttribute('name');
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * Tags of a stored rich text that may have lost their text in an earlier conversion. An empty tag can be intended.
+     *
+     * @return string[][] the names of inline tags with paragraphs, and of tags with values but without content
+     */
+    public function findTagsToLookAt(DOMDocument $richText): array
+    {
+        $empty = [];
+        $expression = '//*[local-name() = "eztemplate" or local-name() = "eztemplateinline"]'
+            . '[*[local-name() = "ezconfig"]/*[local-name() = "ezvalue"][normalize-space() != ""]]'
+            . '[not(*[local-name() = "ezcontent"]//text()[normalize-space(translate(., "' . "\u{a0}" . '", " ")) != ""])]'
+            . '[not(*[local-name() = "ezcontent"]//*[local-name() = "ezembed" or local-name() = "ezembedinline"'
+            . ' or local-name() = "eztemplate" or local-name() = "eztemplateinline"])]';
+        foreach ((new DOMXPath($richText))->query($expression) as $tag) {
+            /** @var \DOMElement $tag */
+            $empty[] = $tag->getAttribute('name');
+        }
+
+        return [$this->findInlineTagsWithBlocks($richText), array_values(array_unique($empty))];
+    }
+
+    private function countMissingTexts(DOMDocument $stored, DOMDocument $converted): int
+    {
+        // Values of tags are compared on their own
+        $before = $this->getTexts($stored, '//text()');
+        $after = implode('', $this->getTexts($converted, '//text()[not(ancestor::*[local-name() = "ezconfig" or local-name() = "ezattribute"])]'));
+        $all = implode('', $before);
+        if ($all === $after) {
+            return 0;
+        }
+
+        $missing = 0;
+        foreach (array_unique($before) as $text) {
+            $missing += max(0, substr_count($all, $text) - substr_count($after, $text));
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @return string[] without white space, which the conversion may change
+     */
+    private function getTexts(DOMDocument $document, string $expression): array
+    {
+        $texts = [];
+        foreach ((new DOMXPath($document))->query($expression) as $node) {
+            $text = preg_replace('/[\s\x{00a0}]+/u', '', $node->nodeValue);
+            if ($text !== '' && $text !== null) {
+                $texts[] = $text;
+            }
+        }
+
+        return $texts;
+    }
+
+    private function countStoredValues(DOMDocument $document): array
+    {
+        $values = [];
+        foreach ($document->getElementsByTagName('custom') as $tag) {
+            /** @var \DOMElement $tag */
+            if (\in_array($tag->getAttribute('name'), self::NOT_TEMPLATES, true)) {
+                continue;
+            }
+            foreach ($tag->attributes as $attribute) {
+                if ($attribute->namespaceURI === self::NAMESPACE_CUSTOM && !\in_array($attribute->localName, self::NOT_VALUES, true)) {
+                    $values[] = $this->getKey($tag->getAttribute('name'), $attribute->localName, $attribute->value);
+                }
+            }
+        }
+
+        return array_count_values($values);
+    }
+
+    private function countValues(DOMDocument $document): array
+    {
+        $values = [];
+        foreach ((new DOMXPath($document))->query('//*[local-name() = "ezconfig"]/*[local-name() = "ezvalue"]') as $value) {
+            /** @var \DOMElement $value */
+            $tag = $value->parentNode->parentNode;
+            if ($tag instanceof DOMElement) {
+                $values[] = $this->getKey($tag->getAttribute('name'), $value->getAttribute('key'), $value->textContent);
+            }
+        }
+
+        return array_count_values($values);
+    }
+
+    private function getKey(string $tag, string $name, string $value): string
+    {
+        return $tag . "\n" . $name . "\n" . preg_replace('/\s+/', ' ', trim($value));
+    }
+}
