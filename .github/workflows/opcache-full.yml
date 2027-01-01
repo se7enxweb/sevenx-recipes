@@ -1,0 +1,172 @@
+name: End of the web server
+on:
+    push:
+        branches: [opcache-full-check]
+permissions:
+    contents: read
+env:
+    COMPOSER_NO_INTERACTION: 1
+    COMPOSER_MEMORY_LIMIT: -1
+jobs:
+    rounds:
+        name: PHP 8.5, postgresql, ${{ matrix.name }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { php: '8.5', database: postgresql, name: JIT 1235 even, options: '', sizes: '128 64 66 68 70 72 74 76 78 80 82 84 86 88 90 92 94 96 98 100 102 104 106 108 110 112 114 116 118 120 122 124 126 128 130 132 134 136 138 140 142 144' }
+                    - { php: '8.5', database: postgresql, name: JIT 1235 odd, options: '', sizes: '128 65 67 69 71 73 75 77 79 81 83 85 87 89 91 93 95 97 99 101 103 105 107 109 111 113 115 117 119 121 123 125 127 129 131 133 135 137 139 141 143 145' }
+                    - { php: '8.5', database: postgresql, name: JIT 1235 larger, options: '', sizes: '256 256 256 256 256 256 256 256 256 256 256 256 256 256 256' }
+                    - { php: '8.5', database: postgresql, name: JIT disabled, options: '-d opcache.jit=disable', sizes: '128 64 66 68 70 72 74 76 78 80 82 84 86 88 90 92 94 96 98 100 102 104 106 108 110 112 114 116 118 120 122 124 126 128 130 132 134 136 138 140 142 144' }
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: package
+                  repository: se7enxweb/exponential-platform-legacy
+                  ref: 753c58bb92350e95d50a7be8aafe03b9d21601e1
+            - uses: actions/checkout@v4
+              with:
+                  path: trial
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+                  ini-values: memory_limit=-1, date.timezone=UTC
+                  tools: composer:v2
+
+            - name: PHP version
+              run: |
+                  php -r 'echo "PHP_VERSION=", PHP_VERSION, PHP_EOL;'
+                  composer --version
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+
+            - name: Composer authentication
+              run: |
+                  echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+                  composer config -g github-oauth.github.com "${{ github.token }}"
+
+            - name: Start PostgreSQL
+              if: matrix.database == 'postgresql'
+              run: |
+                  docker run -d --name db -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential \
+                      -e POSTGRES_DB=exponential postgres:16
+                  for i in $(seq 1 60); do
+                      docker exec db psql -h127.0.0.1 -Uexponential -c 'SELECT 1' exponential >/dev/null 2>&1 && break
+                      sleep 2
+                  done
+                  docker exec db psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' exponential
+
+            - name: Create the project (composer create-project)
+              run: |
+                  name=$(jq -r .name package/composer.json)
+                  version=5.x-dev
+                  repo=$(jq -nc --arg url "$GITHUB_WORKSPACE/package" --arg n "$name" --arg v "$version" \
+                         '{type: "path", url: $url, options: {symlink: false, versions: {($n): $v}}}')
+                  # A branch whose name contains "relock", or a checkout without a lock file, resolves
+                  # the dependencies afresh; the lock and every file the Flex recipes wrote are kept
+                  # as artifacts, so they can be committed together (an install from a lock applies
+                  # no recipes). The lock is kept as resolved, before post-create-project-cmd adds
+                  # Exponential Platform Layouts on PHP 8.4 and later: the committed lock is the
+                  # PHP 8.3 one (config.platform) that create-project starts from.
+                  if [ -f package/composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
+                      composer create-project "$name" project "$version" --repository="$repo" --no-progress
+                      cd project
+                  else
+                      rm -f package/composer.lock
+                      composer create-project "$name" project "$version" --repository="$repo" --no-progress --no-scripts
+                      cp project/composer.lock "$RUNNER_TEMP/composer.lock"
+                      (cd project && find . -type f -not -path './vendor/*' -not -path './var/*' -not -path './ezpublish_legacy/*' -not -path './node_modules/*' -not -path './public/bundles/*' | sed 's#^\./##' | sort) > "$RUNNER_TEMP/project-files.txt"
+                      while read -r f; do cmp -s "package/$f" "project/$f" || echo "$f"; done < "$RUNNER_TEMP/project-files.txt" > "$RUNNER_TEMP/recipe-files.txt"
+                      cat "$RUNNER_TEMP/recipe-files.txt"
+                      tar czf "$RUNNER_TEMP/recipe-changes.tgz" -C project --ignore-failed-read -T "$RUNNER_TEMP/recipe-files.txt"
+                      cd project
+                      composer run-script post-install-cmd
+                      composer run-script post-create-project-cmd
+                  fi
+                  test -d tests/DualKernel || cp -r "$GITHUB_WORKSPACE/package/tests" .
+                  for p in se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/legacy-bridge \
+                           se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator \
+                           se7enxweb/exponential-php-floor se7enxweb/site-bundle netgen/layouts-ibexa symfony/http-kernel twig/twig; do
+                      composer show "$p" 2>/dev/null | grep -E '^versions' | sed "s#^#$p #" || echo "$p not installed"
+                  done
+                  test -f ezpublish_legacy/index.php
+                  # user notifications work out of the box: symfony/notifier is installed with the project
+                  php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
+                  test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+
+            - name: Exponential Platform Layouts is added on PHP 8.4 and later
+              if: matrix.php != '8.3'
+              working-directory: project
+              run: composer show netgen/layouts-ibexa | grep -E '^versions'
+
+            # Adding Layouts keeps the tested versions: only packages whose locked version does not run on this
+            # PHP move. A new name in this list needs a look before it is accepted here.
+            - name: Configure the environment
+              working-directory: project
+              env:
+                  DATABASE: ${{ matrix.database }}
+              run: |
+                  case "$DATABASE" in
+                      mariadb) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=mariadb-11.4.0&charset=utf8mb4' ;;
+                      mysql) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+                      postgresql) url='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8' ;;
+                      *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+                  esac
+                  {
+                      echo "APP_ENV=dev"
+                      echo "SERVER_ENVIRONMENT=dev"
+                      echo "APP_SECRET=$(openssl rand -hex 16)"
+                      echo "DATABASE_URL=\"${url}\""
+                      echo "MESSENGER_TRANSPORT_DSN=sync://"
+                      echo "SEARCH_ENGINE=legacy"
+                  } > .env.local
+
+            - name: Install the database (exponential:install)
+              working-directory: project
+              run: php bin/console exponential:install --no-interaction exponential-oss
+
+            - name: Project scripts
+              working-directory: project
+              run: |
+                  php bin/console assets:install --symlink --relative public
+                  php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+                  php bin/console ezpublish:legacybundles:install_extensions --relative
+                  php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+                  php bin/console lexik:jwt:generate-keypair --skip-if-exists
+                  php bin/console cache:clear
+
+            - name: Front-end assets
+              working-directory: project
+              run: |
+                  corepack enable || npm install -g yarn
+                  yarn install --non-interactive --network-timeout 600000
+                  yarn build
+                  yarn ibexa:build
+
+            - name: Debugger and core files
+              run: |
+                  php -v; php -i | grep -E '^(opcache\.(enable|enable_cli|jit|jit_buffer_size|memory_consumption|preload)|memory_limit|zend.max_allowed_stack_size|Configuration File|Additional .ini|Scan this) ?'; php -m | xargs
+                  sudo mkdir -p /tmp/cores; sudo chmod 1777 /tmp/cores
+                  echo '/tmp/cores/core.%e.%p' | sudo tee /proc/sys/kernel/core_pattern
+                  sudo apt-get update -q >/dev/null 2>&1 || true
+                  sudo apt-get install -y -q gdb > /dev/null
+                  grep -rhE 'ondrej' /etc/apt/sources.list.d/ | head -5
+                  sudo sed -i -E 's/^(deb .*ondrej.* main)$/\1 main\/debug/; /ondrej/,/^$/s/^Components: main$/Components: main main\/debug/' /etc/apt/sources.list.d/*ondrej* 2>/dev/null || true
+                  sudo apt-get update -q 2>&1 | tail -2; v=$(dpkg-query -W -f '${Version}' php8.5-cli 2>/dev/null); echo "php8.5-cli $v"
+                  sudo apt-get install -y -q "php8.5-cli-dbgsym=$v" 2>&1 | tail -3 || echo 'no debug symbols'
+            - name: Rounds
+              working-directory: project
+              run: bash "$GITHUB_WORKSPACE/trial/check/loop.sh" "${{ matrix.sizes }}" ${{ matrix.options }}
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: result-${{ strategy.job-index }}
+                  path: result
