@@ -1,28 +1,54 @@
-name: Nexus 1.2 and the key of the bookmarks
+name: Nexus 1.3.0.22, lock and trial
 on:
   push:
     branches: [installation-pages-trial]
 permissions:
   contents: read
+env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
 jobs:
-  update:
-    name: Nexus v1.2.0.18, ${{ matrix.db }}
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: git config --global user.email t@example.com; git config --global user.name t; bash trial/core/nx.sh lock
+      - uses: actions/upload-artifact@v4
+        with: {name: lock, path: out}
+  trial:
+    needs: lock
+    name: ${{ matrix.m }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {db: mysql}
-          - {db: postgresql}
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+          - {m: new, db: sqlite}
+          - {m: update, db: sqlite}
+          - {m: update, db: mysql}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: '931b5ebc776186be0bc78e4453e7236769abb558', path: core, persist-credentials: false}
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: lock, path: out}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: A browser
+        run: |
+          corepack enable || npm install -g yarn
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          npx playwright --version
       - name: The database server
         if: matrix.db != 'sqlite'
         run: |
@@ -34,6 +60,8 @@ jobs:
             for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
-      - name: Update and look
-        env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/up.sh ${{ matrix.db }}
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/nx.sh ${{ matrix.m }} ${{ matrix.db }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'pictures ${{ matrix.m }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
