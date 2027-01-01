@@ -6,6 +6,10 @@ on:
   push:
     branches: [index-deadlock-trial]
 
+concurrency:
+  group: index-deadlock
+  cancel-in-progress: true
+
 jobs:
   deadlock:
     name: ${{ matrix.code }}, ${{ matrix.db }}
@@ -22,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: se7enxweb/core
-          ref: ${{ matrix.code == 'old' && 'f083e564d861b0ce0deb2ea7c89ba9d391ca24c2' || 'bb3f3f25b9aea8d2befd88b560fb232b0b5feb51' }}
+          ref: ${{ matrix.code == 'old' && '329f7dc65789fb795de6b3ecae09be4e9252fa7b' || '9d4f8fc68953aca1feb4f3287ec672f15b0a11ba' }}
       - run: composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
       - uses: ./.github/actions/composer-install
         with:
