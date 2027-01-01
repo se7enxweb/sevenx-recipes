@@ -64,7 +64,7 @@
                     "executable": false
                 },
                 "config\/packages\/framework.yaml": {
-                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApwYXJhbWV0ZXJzOgogICAgIyBHZW5lcmF0ZWQgYnkgQ29tcG9zZXIgaW4gLmVudi4gSXQgY291bnRzIG9ubHkgd2hpbGUgQVBQX1NFQ1JFVCBpcyBub3Qgc2V0IGFueXdoZXJlCiAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKCmZyYW1ld29yazoKICAgIHNlY3JldDogJyVlbnYoc3RyaW5nOmRlZmF1bHQ6YXBwX3NlY3JldF9nZW5lcmF0ZWQ6QVBQX1NFQ1JFVCklJwogICAgI2NzcmZfcHJvdGVjdGlvbjogdHJ1ZQogICAgaHR0cF9tZXRob2Rfb3ZlcnJpZGU6IGZhbHNlCgogICAgIyBFbmFibGVzIHNlc3Npb24gc3VwcG9ydC4gTm90ZSB0aGF0IHRoZSBzZXNzaW9uIHdpbGwgT05MWSBiZSBzdGFydGVkIGlmIHlvdSByZWFkIG9yIHdyaXRlIGZyb20gaXQuCiAgICAjIFJlbW92ZSBvciBjb21tZW50IHRoaXMgc2VjdGlvbiB0byBleHBsaWNpdGx5IGRpc2FibGUgc2Vzc2lvbiBzdXBwb3J0LgogICAgc2Vzc2lvbjoKICAgICAgICBoYW5kbGVyX2lkOiBudWxsCiAgICAgICAgY29va2llX3NlY3VyZTogYXV0bwogICAgICAgIGNvb2tpZV9zYW1lc2l0ZTogbGF4CiAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5uYXRpdmUKCiAgICAjZXNpOiB0cnVlCiAgICAjZnJhZ21lbnRzOiB0cnVlCiAgICBwaHBfZXJyb3JzOgogICAgICAgIGxvZzogdHJ1ZQoKd2hlbkB0ZXN0OgogICAgZnJhbWV3b3JrOgogICAgICAgIHRlc3Q6IHRydWUKICAgICAgICBzZXNzaW9uOgogICAgICAgICAgICBzdG9yYWdlX2ZhY3RvcnlfaWQ6IHNlc3Npb24uc3RvcmFnZS5mYWN0b3J5Lm1vY2tfZmlsZQo=",
+                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbAppbXBvcnRzOgogICAgLSB7IHJlc291cmNlOiAuLi9hcHBfc2VjcmV0LnBocCB9CgpwYXJhbWV0ZXJzOgogICAgIyBHZW5lcmF0ZWQgYnkgQ29tcG9zZXIgaW4gLmVudi4gSXQgY291bnRzIG9ubHkgd2hpbGUgQVBQX1NFQ1JFVCBpcyBub3Qgc2V0IGFueXdoZXJlCiAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKCmZyYW1ld29yazoKICAgIHNlY3JldDogJyVhcHBfc2VjcmV0JScKICAgICNjc3JmX3Byb3RlY3Rpb246IHRydWUKICAgIGh0dHBfbWV0aG9kX292ZXJyaWRlOiBmYWxzZQoKICAgICMgRW5hYmxlcyBzZXNzaW9uIHN1cHBvcnQuIE5vdGUgdGhhdCB0aGUgc2Vzc2lvbiB3aWxsIE9OTFkgYmUgc3RhcnRlZCBpZiB5b3UgcmVhZCBvciB3cml0ZSBmcm9tIGl0LgogICAgIyBSZW1vdmUgb3IgY29tbWVudCB0aGlzIHNlY3Rpb24gdG8gZXhwbGljaXRseSBkaXNhYmxlIHNlc3Npb24gc3VwcG9ydC4KICAgIHNlc3Npb246CiAgICAgICAgaGFuZGxlcl9pZDogbnVsbAogICAgICAgIGNvb2tpZV9zZWN1cmU6IGF1dG8KICAgICAgICBjb29raWVfc2FtZXNpdGU6IGxheAogICAgICAgIHN0b3JhZ2VfZmFjdG9yeV9pZDogc2Vzc2lvbi5zdG9yYWdlLmZhY3RvcnkubmF0aXZlCgogICAgI2VzaTogdHJ1ZQogICAgI2ZyYWdtZW50czogdHJ1ZQogICAgcGhwX2Vycm9yczoKICAgICAgICBsb2c6IHRydWUKCndoZW5AdGVzdDoKICAgIGZyYW1ld29yazoKICAgICAgICB0ZXN0OiB0cnVlCiAgICAgICAgc2Vzc2lvbjoKICAgICAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5tb2NrX2ZpbGUK",
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
@@ -150,9 +150,13 @@
                 "translations\/.gitignore": {
                     "contents": "IyBUaGUgdHJhbnNsYXRpb25zIG9mIHRoZSBwcm9qZWN0LiBUaGlzIGZpbGUga2VlcHMgdGhlIGRpcmVjdG9yeSBpbiB0aGUgcmVjaXBlOgojIEZsZXggZG9lcyBub3QgaW5zdGFsbCBlbXB0eSBmaWxlcy4K",
                     "executable": false
+                },
+                "config\/app_secret.php": {
+                    "contents": "PD9waHAKCnVzZSBTeW1mb255XENvbXBvbmVudFxEZXBlbmRlbmN5SW5qZWN0aW9uXExvYWRlclxDb25maWd1cmF0b3JcQ29udGFpbmVyQ29uZmlndXJhdG9yOwoKLy8gQW4gZXhhbXBsZSB2YWx1ZSBpbiBBUFBfU0VDUkVUIGNvdW50cyBhcyBub3Qgc2V0OiB0aGUgc2VjcmV0IGdlbmVyYXRlZCBmb3IgdGhpcyBwcm9qZWN0IGlzIHVzZWQKcmV0dXJuIHN0YXRpYyBmdW5jdGlvbiAoQ29udGFpbmVyQ29uZmlndXJhdG9yICRjb250YWluZXIpOiB2b2lkIHsKICAgICRleGFtcGxlID0gaGFzaCgnc2hhMjU2JywgKHN0cmluZykgKCRfU0VSVkVSWydBUFBfU0VDUkVUJ10gPz8gJycpKSA9PT0gJzUxOWUzZWNlMTBjYTcwYjY2MjdhOTY0NTJhYTIxNDUyMzE4MjJkMWRjYTI4MWViNmE0YTI5YTg1YWVhNzFiM2UnOwogICAgJGNvbnRhaW5lci0+cGFyYW1ldGVycygpLT5zZXQoJ2FwcF9zZWNyZXQnLCAkZXhhbXBsZSA\/ICclZW52KEFQUF9TRUNSRVRfR0VORVJBVEVEKSUnIDogJyVlbnYoc3RyaW5nOmRlZmF1bHQ6YXBwX3NlY3JldF9nZW5lcmF0ZWQ6QVBQX1NFQ1JFVCklJyk7Cn07Cg==",
+                    "executable": false
                 }
             },
-            "ref": "cdff3dc1fb1da3ba469688ebbb76683d062b8e84"
+            "ref": "c7b083d7be10d9faf9363e65a83be08ebc0f8620"
         }
     }
 }
