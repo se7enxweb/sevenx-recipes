@@ -110,9 +110,9 @@ class IbexaCustomTagEditing extends Plugin {
                     return;
                 }
 
-                const configElement = viewElement.getChild(1);
-                const configValuesIterator =
-                    configElement?.getAttribute('data-ezelement') === 'ezconfig' ? configElement.getChildren() : [];
+                // the values are the second part of a tag, or the first one of a tag without content
+                const configElement = [...viewElement.getChildren()].find((child) => child.getAttribute?.('data-ezelement') === 'ezconfig');
+                const configValuesIterator = configElement?.getChildren() ?? [];
                 const customTagName = viewElement.getAttribute('data-ezname');
                 const tagConfig = customTags[customTagName];
                 const values = {};
