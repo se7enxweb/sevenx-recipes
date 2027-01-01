@@ -16,7 +16,7 @@ c update > $O/a.log 2>&1; echo "recipes of today: composer exit $?, configured $
 S=$(cat .env .env.dev 2>/dev/null | grep -E '^APP_SECRET=.' | tail -1); D='DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'
 printf '%s\n%s\n' "$D" "$S" > .env.local; save project; B=$(git rev-parse HEAD); [ -z "$(git status --short)" ] || fail "the project is not committed"
 echo "== before, APP_SECRET and DATABASE_URL are in .env.local"; names before
-for k in synergy exponential-platform-dxp; do c recipes:install se7enxweb/$k --force > $O/f 2>&1; q=$?; echo "  recipes:install se7enxweb/$k --force: exit $q"; [ $q = 0 ] || fail "$k"; save force; done
+for k in synergy exponential-platform-dxp; do composer recipes:install se7enxweb/$k --force -n --no-ansi > $O/f 2>&1; q=$?; echo "  recipes:install se7enxweb/$k --force: exit $q"; [ $q = 0 ] || fail "$k"; save force; done
 git diff $B -- .env .env.dev | grep -E '^-[A-Z][A-Z0-9_]*=' | cut -c2- > $O/lines; echo "  names whose line is gone: $(cut -d= -f1 $O/lines | tr '\n' ' ')"; echo "  settings files replaced: $(git diff --name-only $B -- config | tr '\n' ' ')"
 echo "== the site takes all files of the recipes"; names taken
 echo "== the site keeps only its own messenger.yaml"; git checkout -q $B -- config/packages/messenger.yaml; names own_messenger; git checkout -q HEAD -- config/packages/messenger.yaml
