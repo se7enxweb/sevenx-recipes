@@ -292,7 +292,7 @@
                     "executable": false
                 },
                 "config\/packages\/framework.yaml": {
-                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApwYXJhbWV0ZXJzOgogICAgIyBHZW5lcmF0ZWQgYnkgQ29tcG9zZXIgaW4gLmVudi4gSXQgY291bnRzIG9ubHkgd2hpbGUgQVBQX1NFQ1JFVCBpcyBub3Qgc2V0IGFueXdoZXJlCiAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKCmZyYW1ld29yazoKICAgIHNlY3JldDogJyVlbnYoc3RyaW5nOmRlZmF1bHQ6YXBwX3NlY3JldF9nZW5lcmF0ZWQ6QVBQX1NFQ1JFVCklJwogICAgI2NzcmZfcHJvdGVjdGlvbjogdHJ1ZQogICAgaHR0cF9tZXRob2Rfb3ZlcnJpZGU6IGZhbHNlCgogICAgIyBFbmFibGVzIHNlc3Npb24gc3VwcG9ydC4gTm90ZSB0aGF0IHRoZSBzZXNzaW9uIHdpbGwgT05MWSBiZSBzdGFydGVkIGlmIHlvdSByZWFkIG9yIHdyaXRlIGZyb20gaXQuCiAgICAjIFJlbW92ZSBvciBjb21tZW50IHRoaXMgc2VjdGlvbiB0byBleHBsaWNpdGx5IGRpc2FibGUgc2Vzc2lvbiBzdXBwb3J0LgogICAgc2Vzc2lvbjoKICAgICAgICBoYW5kbGVyX2lkOiBudWxsCiAgICAgICAgY29va2llX3NlY3VyZTogYXV0bwogICAgICAgIGNvb2tpZV9zYW1lc2l0ZTogbGF4CiAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5uYXRpdmUKCiAgICAjZXNpOiB0cnVlCiAgICAjZnJhZ21lbnRzOiB0cnVlCiAgICBwaHBfZXJyb3JzOgogICAgICAgIGxvZzogdHJ1ZQoKd2hlbkB0ZXN0OgogICAgZnJhbWV3b3JrOgogICAgICAgIHRlc3Q6IHRydWUKICAgICAgICBzZXNzaW9uOgogICAgICAgICAgICBzdG9yYWdlX2ZhY3RvcnlfaWQ6IHNlc3Npb24uc3RvcmFnZS5mYWN0b3J5Lm1vY2tfZmlsZQo=",
+                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApmcmFtZXdvcms6CiAgICBzZWNyZXQ6ICclZW52KEFQUF9TRUNSRVQpJScKICAgICNjc3JmX3Byb3RlY3Rpb246IHRydWUKICAgIGh0dHBfbWV0aG9kX292ZXJyaWRlOiBmYWxzZQoKICAgICMgRW5hYmxlcyBzZXNzaW9uIHN1cHBvcnQuIE5vdGUgdGhhdCB0aGUgc2Vzc2lvbiB3aWxsIE9OTFkgYmUgc3RhcnRlZCBpZiB5b3UgcmVhZCBvciB3cml0ZSBmcm9tIGl0LgogICAgIyBSZW1vdmUgb3IgY29tbWVudCB0aGlzIHNlY3Rpb24gdG8gZXhwbGljaXRseSBkaXNhYmxlIHNlc3Npb24gc3VwcG9ydC4KICAgIHNlc3Npb246CiAgICAgICAgaGFuZGxlcl9pZDogbnVsbAogICAgICAgIGNvb2tpZV9zZWN1cmU6IGF1dG8KICAgICAgICBjb29raWVfc2FtZXNpdGU6IGxheAogICAgICAgIHN0b3JhZ2VfZmFjdG9yeV9pZDogc2Vzc2lvbi5zdG9yYWdlLmZhY3RvcnkubmF0aXZlCgogICAgI2VzaTogdHJ1ZQogICAgI2ZyYWdtZW50czogdHJ1ZQogICAgcGhwX2Vycm9yczoKICAgICAgICBsb2c6IHRydWUKCndoZW5AdGVzdDoKICAgIGZyYW1ld29yazoKICAgICAgICB0ZXN0OiB0cnVlCiAgICAgICAgc2Vzc2lvbjoKICAgICAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5tb2NrX2ZpbGUK",
                     "executable": false
                 },
                 "config\/packages\/graphql.yaml": {
@@ -340,7 +340,7 @@
                     "executable": false
                 },
                 "config\/packages\/lexik_jwt_authentication.yaml": {
-                    "contents": "cGFyYW1ldGVyczoKICAgICMgR2VuZXJhdGVkIGJ5IENvbXBvc2VyIGluIC5lbnYuIEl0IGNvdW50cyBvbmx5IHdoaWxlIEFQUF9TRUNSRVQgaXMgbm90IHNldCBhbnl3aGVyZQogICAgYXBwX3NlY3JldF9nZW5lcmF0ZWQ6ICclZW52KEFQUF9TRUNSRVRfR0VORVJBVEVEKSUnCgpsZXhpa19qd3RfYXV0aGVudGljYXRpb246CiAgICBzZWNyZXRfa2V5OiAnJWVudihzdHJpbmc6ZGVmYXVsdDphcHBfc2VjcmV0X2dlbmVyYXRlZDpBUFBfU0VDUkVUKSUnCiAgICBlbmNvZGVyOgogICAgICAgIHNpZ25hdHVyZV9hbGdvcml0aG06IEhTMjU2CiAgICAjIERpc2FibGVkIGJ5IGRlZmF1bHQsIGJlY2F1c2UgUGFnZSBidWlsZGVyIHVzZSBhbiBjdXN0b20gZXh0cmFjdG9yCiAgICB0b2tlbl9leHRyYWN0b3JzOgogICAgICAgIGF1dGhvcml6YXRpb25faGVhZGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQogICAgICAgIGNvb2tpZToKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBxdWVyeV9wYXJhbWV0ZXI6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCg==",
+                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVlbnYoQVBQX1NFQ1JFVCklJwogICAgZW5jb2RlcjoKICAgICAgICBzaWduYXR1cmVfYWxnb3JpdGhtOiBIUzI1NgogICAgIyBEaXNhYmxlZCBieSBkZWZhdWx0LCBiZWNhdXNlIFBhZ2UgYnVpbGRlciB1c2UgYW4gY3VzdG9tIGV4dHJhY3RvcgogICAgdG9rZW5fZXh0cmFjdG9yczoKICAgICAgICBhdXRob3JpemF0aW9uX2hlYWRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBjb29raWU6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgcXVlcnlfcGFyYW1ldGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQo=",
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
@@ -456,7 +456,7 @@
                     "executable": false
                 }
             },
-            "ref": "16b951ac77c5dcbfefad68a12d72ac14f4e308e7"
+            "ref": "b3f6c0abf931892b54901de579deaa3e2e4bdba7"
         }
     }
 }

@@ -29,9 +29,7 @@
                     "translations\/": "translations\/"
                 },
                 "env": {
-                    "#1": "Generated for this project, used only while APP_SECRET is not set",
-                    "#2": "If this block replaced your APP_SECRET line, put that line into .env.local and empty var\/cache",
-                    "APP_SECRET_GENERATED": "%generate(secret)%"
+                    "APP_SECRET": "%generate(secret)%"
                 },
                 "gitignore": [
                     "\/.env.local",
@@ -64,7 +62,7 @@
                     "executable": false
                 },
                 "config\/packages\/framework.yaml": {
-                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApwYXJhbWV0ZXJzOgogICAgIyBHZW5lcmF0ZWQgYnkgQ29tcG9zZXIgaW4gLmVudi4gSXQgY291bnRzIG9ubHkgd2hpbGUgQVBQX1NFQ1JFVCBpcyBub3Qgc2V0IGFueXdoZXJlCiAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKCmZyYW1ld29yazoKICAgIHNlY3JldDogJyVlbnYoc3RyaW5nOmRlZmF1bHQ6YXBwX3NlY3JldF9nZW5lcmF0ZWQ6QVBQX1NFQ1JFVCklJwogICAgI2NzcmZfcHJvdGVjdGlvbjogdHJ1ZQogICAgaHR0cF9tZXRob2Rfb3ZlcnJpZGU6IGZhbHNlCgogICAgIyBFbmFibGVzIHNlc3Npb24gc3VwcG9ydC4gTm90ZSB0aGF0IHRoZSBzZXNzaW9uIHdpbGwgT05MWSBiZSBzdGFydGVkIGlmIHlvdSByZWFkIG9yIHdyaXRlIGZyb20gaXQuCiAgICAjIFJlbW92ZSBvciBjb21tZW50IHRoaXMgc2VjdGlvbiB0byBleHBsaWNpdGx5IGRpc2FibGUgc2Vzc2lvbiBzdXBwb3J0LgogICAgc2Vzc2lvbjoKICAgICAgICBoYW5kbGVyX2lkOiBudWxsCiAgICAgICAgY29va2llX3NlY3VyZTogYXV0bwogICAgICAgIGNvb2tpZV9zYW1lc2l0ZTogbGF4CiAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5uYXRpdmUKCiAgICAjZXNpOiB0cnVlCiAgICAjZnJhZ21lbnRzOiB0cnVlCiAgICBwaHBfZXJyb3JzOgogICAgICAgIGxvZzogdHJ1ZQoKd2hlbkB0ZXN0OgogICAgZnJhbWV3b3JrOgogICAgICAgIHRlc3Q6IHRydWUKICAgICAgICBzZXNzaW9uOgogICAgICAgICAgICBzdG9yYWdlX2ZhY3RvcnlfaWQ6IHNlc3Npb24uc3RvcmFnZS5mYWN0b3J5Lm1vY2tfZmlsZQo=",
+                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApmcmFtZXdvcms6CiAgICBzZWNyZXQ6ICclZW52KEFQUF9TRUNSRVQpJScKICAgICNjc3JmX3Byb3RlY3Rpb246IHRydWUKICAgIGh0dHBfbWV0aG9kX292ZXJyaWRlOiBmYWxzZQoKICAgICMgRW5hYmxlcyBzZXNzaW9uIHN1cHBvcnQuIE5vdGUgdGhhdCB0aGUgc2Vzc2lvbiB3aWxsIE9OTFkgYmUgc3RhcnRlZCBpZiB5b3UgcmVhZCBvciB3cml0ZSBmcm9tIGl0LgogICAgIyBSZW1vdmUgb3IgY29tbWVudCB0aGlzIHNlY3Rpb24gdG8gZXhwbGljaXRseSBkaXNhYmxlIHNlc3Npb24gc3VwcG9ydC4KICAgIHNlc3Npb246CiAgICAgICAgaGFuZGxlcl9pZDogbnVsbAogICAgICAgIGNvb2tpZV9zZWN1cmU6IGF1dG8KICAgICAgICBjb29raWVfc2FtZXNpdGU6IGxheAogICAgICAgIHN0b3JhZ2VfZmFjdG9yeV9pZDogc2Vzc2lvbi5zdG9yYWdlLmZhY3RvcnkubmF0aXZlCgogICAgI2VzaTogdHJ1ZQogICAgI2ZyYWdtZW50czogdHJ1ZQogICAgcGhwX2Vycm9yczoKICAgICAgICBsb2c6IHRydWUKCndoZW5AdGVzdDoKICAgIGZyYW1ld29yazoKICAgICAgICB0ZXN0OiB0cnVlCiAgICAgICAgc2Vzc2lvbjoKICAgICAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5tb2NrX2ZpbGUK",
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
@@ -124,7 +122,7 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImVudiI6IHsKICAgICAgICAiIzEiOiAiR2VuZXJhdGVkIGZvciB0aGlzIHByb2plY3QsIHVzZWQgb25seSB3aGlsZSBBUFBfU0VDUkVUIGlzIG5vdCBzZXQiLAogICAgICAgICIjMiI6ICJJZiB0aGlzIGJsb2NrIHJlcGxhY2VkIHlvdXIgQVBQX1NFQ1JFVCBsaW5lLCBwdXQgdGhhdCBsaW5lIGludG8gLmVudi5sb2NhbCBhbmQgZW1wdHkgdmFyL2NhY2hlIiwKICAgICAgICAiQVBQX1NFQ1JFVF9HRU5FUkFURUQiOiAiJWdlbmVyYXRlKHNlY3JldCklIgogICAgfSwKICAgICJnaXRpZ25vcmUiOiBbCiAgICAgICAgIi8uZW52LmxvY2FsIiwKICAgICAgICAiLy5lbnYubG9jYWwucGhwIiwKICAgICAgICAiLy5lbnYuKi5sb2NhbCIsCiAgICAgICAgIi8lQ09ORklHX0RJUiUvc2VjcmV0cy9wcm9kL3Byb2QuZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIi8lUFVCTElDX0RJUiUvYnVuZGxlcy8iLAogICAgICAgICIvJVZBUl9ESVIlLyIsCiAgICAgICAgIi92ZW5kb3IvIgogICAgXSwKICAgICJjb21wb3Nlci1zY3JpcHRzIjogewogICAgICAgICJiaW4vY29uc29sZSBjYWNoZTpjbGVhciI6ICJwaHAtc2NyaXB0IiwKICAgICAgICAiYmluL2NvbnNvbGUgYXNzZXRzOmluc3RhbGwgJVBVQkxJQ19ESVIlIjogInBocC1zY3JpcHQiCiAgICB9LAogICAgInBvc3QtaW5zdGFsbC1vdXRwdXQiOiBbCiAgICAgICAgIiAgKiBTZXQgPGNvbW1lbnQ+TUFJTEVSX0RTTjwvPiBpbiA8Y29tbWVudD4uZW52LmxvY2FsPC8+IGJlZm9yZSB0aGUgc2l0ZSBzZW5kcyBtYWlsIGluIHByb2R1Y3Rpb247IHdpdGhvdXQgaXQsIHNlbmRpbmcgc3RvcHMgd2l0aCBhbiBlcnJvci4iCiAgICBdCn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImVudiI6IHsKICAgICAgICAiQVBQX1NFQ1JFVCI6ICIlZ2VuZXJhdGUoc2VjcmV0KSUiCiAgICB9LAogICAgImdpdGlnbm9yZSI6IFsKICAgICAgICAiLy5lbnYubG9jYWwiLAogICAgICAgICIvLmVudi5sb2NhbC5waHAiLAogICAgICAgICIvLmVudi4qLmxvY2FsIiwKICAgICAgICAiLyVDT05GSUdfRElSJS9zZWNyZXRzL3Byb2QvcHJvZC5kZWNyeXB0LnByaXZhdGUucGhwIiwKICAgICAgICAiLyVQVUJMSUNfRElSJS9idW5kbGVzLyIsCiAgICAgICAgIi8lVkFSX0RJUiUvIiwKICAgICAgICAiL3ZlbmRvci8iCiAgICBdLAogICAgImNvbXBvc2VyLXNjcmlwdHMiOiB7CiAgICAgICAgImJpbi9jb25zb2xlIGNhY2hlOmNsZWFyIjogInBocC1zY3JpcHQiLAogICAgICAgICJiaW4vY29uc29sZSBhc3NldHM6aW5zdGFsbCAlUFVCTElDX0RJUiUiOiAicGhwLXNjcmlwdCIKICAgIH0sCiAgICAicG9zdC1pbnN0YWxsLW91dHB1dCI6IFsKICAgICAgICAiICAqIFNldCA8Y29tbWVudD5NQUlMRVJfRFNOPC8+IGluIDxjb21tZW50Pi5lbnYubG9jYWw8Lz4gYmVmb3JlIHRoZSBzaXRlIHNlbmRzIG1haWwgaW4gcHJvZHVjdGlvbjsgd2l0aG91dCBpdCwgc2VuZGluZyBzdG9wcyB3aXRoIGFuIGVycm9yLiIKICAgIF0KfQo=",
                     "executable": false
                 },
                 "post-install.txt": {
@@ -152,7 +150,7 @@
                     "executable": false
                 }
             },
-            "ref": "cdff3dc1fb1da3ba469688ebbb76683d062b8e84"
+            "ref": "b3f6c0abf931892b54901de579deaa3e2e4bdba7"
         }
     }
 }

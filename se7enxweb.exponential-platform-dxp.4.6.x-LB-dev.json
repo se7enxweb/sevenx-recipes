@@ -350,7 +350,7 @@
                     "executable": false
                 },
                 "config/packages/lexik_jwt_authentication.yaml": {
-                    "contents": "cGFyYW1ldGVyczoKICAgICMgR2VuZXJhdGVkIGJ5IENvbXBvc2VyIGluIC5lbnYuIEl0IGNvdW50cyBvbmx5IHdoaWxlIEFQUF9TRUNSRVQgaXMgbm90IHNldCBhbnl3aGVyZQogICAgYXBwX3NlY3JldF9nZW5lcmF0ZWQ6ICclZW52KEFQUF9TRUNSRVRfR0VORVJBVEVEKSUnCgpsZXhpa19qd3RfYXV0aGVudGljYXRpb246CiAgICBzZWNyZXRfa2V5OiAnJWVudihzdHJpbmc6ZGVmYXVsdDphcHBfc2VjcmV0X2dlbmVyYXRlZDpBUFBfU0VDUkVUKSUnCiAgICBlbmNvZGVyOgogICAgICAgIHNpZ25hdHVyZV9hbGdvcml0aG06IEhTMjU2CiAgICAjIERpc2FibGVkIGJ5IGRlZmF1bHQsIGJlY2F1c2UgUGFnZSBidWlsZGVyIHVzZSBhbiBjdXN0b20gZXh0cmFjdG9yCiAgICB0b2tlbl9leHRyYWN0b3JzOgogICAgICAgIGF1dGhvcml6YXRpb25faGVhZGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQogICAgICAgIGNvb2tpZToKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBxdWVyeV9wYXJhbWV0ZXI6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCg==",
+                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVlbnYoQVBQX1NFQ1JFVCklJwogICAgZW5jb2RlcjoKICAgICAgICBzaWduYXR1cmVfYWxnb3JpdGhtOiBIUzI1NgogICAgIyBEaXNhYmxlZCBieSBkZWZhdWx0LCBiZWNhdXNlIFBhZ2UgYnVpbGRlciB1c2UgYW4gY3VzdG9tIGV4dHJhY3RvcgogICAgdG9rZW5fZXh0cmFjdG9yczoKICAgICAgICBhdXRob3JpemF0aW9uX2hlYWRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBjb29raWU6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgcXVlcnlfcGFyYW1ldGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQo=",
                     "executable": false
                 },
                 "config/packages/mailer.yaml": {
@@ -778,7 +778,7 @@
                     "executable": false
                 }
             },
-            "ref": "16b951ac77c5dcbfefad68a12d72ac14f4e308e7"
+            "ref": "b3f6c0abf931892b54901de579deaa3e2e4bdba7"
         }
     }
 }
