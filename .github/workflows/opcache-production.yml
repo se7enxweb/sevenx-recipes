@@ -1,0 +1,469 @@
+name: OPcache in production
+on:
+  push:
+    branches:
+    - opcache-production
+permissions:
+  contents: read
+jobs:
+  legacy-5_x:
+    name: legacy-5.x
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSER_NO_INTERACTION: 1
+      COMPOSER_MEMORY_LIMIT: -1
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: package
+        repository: se7enxweb/exponential-platform-legacy
+        ref: 5.x
+    - uses: actions/checkout@v4
+      with:
+        path: trial
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: 8.5
+        coverage: none
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+        tools: composer:v2
+    - name: The security check of Composer stays on
+      run: |
+        # setup-php switches it off
+        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: PHP version
+      run: |
+        php -r 'echo "PHP_VERSION=", PHP_VERSION, PHP_EOL;'
+        composer --version
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Composer authentication
+      run: composer config -g github-oauth.github.com "${{ github.token }}"
+    - name: Start MariaDB
+      run: |
+        docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential \
+            mariadb:11.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+        # The image first runs a temporary server without networking; only the final one answers over TCP.
+        for i in $(seq 1 90); do
+            docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 2
+        done
+        docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()'
+    - name: Create the project (composer create-project)
+      run: |
+        name=$(jq -r .name package/composer.json)
+        version=5.x-dev
+        repo=$(jq -nc --arg url "$GITHUB_WORKSPACE/package" --arg n "$name" --arg v "$version" \
+               '{type: "path", url: $url, options: {symlink: false, versions: {($n): $v}}}')
+        # A branch whose name contains "relock", or a checkout without a lock file, resolves
+        # the dependencies afresh; the lock and every file the Flex recipes wrote are kept
+        # as artifacts, so they can be committed together (an install from a lock applies
+        # no recipes). The lock is kept as resolved, before post-create-project-cmd adds
+        # Exponential Platform Layouts on PHP 8.4 and later: the committed lock is the
+        # PHP 8.3 one (config.platform) that create-project starts from.
+        if [ -f package/composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
+            composer create-project "$name" project "$version" --repository="$repo" --no-progress
+            cd project
+        else
+            rm -f package/composer.lock
+            composer create-project "$name" project "$version" --repository="$repo" --no-progress --no-scripts
+            cp project/composer.lock "$RUNNER_TEMP/composer.lock"
+            (cd project && find . -type f -not -path './vendor/*' -not -path './var/*' -not -path './ezpublish_legacy/*' -not -path './node_modules/*' -not -path './public/bundles/*' | sed 's#^\./##' | sort) > "$RUNNER_TEMP/project-files.txt"
+            while read -r f; do cmp -s "package/$f" "project/$f" || echo "$f"; done < "$RUNNER_TEMP/project-files.txt" > "$RUNNER_TEMP/recipe-files.txt"
+            cat "$RUNNER_TEMP/recipe-files.txt"
+            tar czf "$RUNNER_TEMP/recipe-changes.tgz" -C project --ignore-failed-read -T "$RUNNER_TEMP/recipe-files.txt"
+            cd project
+            composer run-script post-install-cmd
+            composer run-script post-create-project-cmd
+        fi
+        test -d tests/DualKernel || cp -r "$GITHUB_WORKSPACE/package/tests" .
+        for p in se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/legacy-bridge \
+                 se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator \
+                 se7enxweb/exponential-php-floor se7enxweb/site-bundle netgen/layouts-ibexa symfony/http-kernel twig/twig; do
+            composer show "$p" 2>/dev/null | grep -E '^versions' | sed "s#^#$p #" || echo "$p not installed"
+        done
+        test -f ezpublish_legacy/index.php
+        # user notifications work out of the box: symfony/notifier is installed with the project
+        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
+        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+    - name: Exponential Platform Layouts is added on PHP 8.4 and later
+      working-directory: project
+      run: composer show netgen/layouts-ibexa | grep -E '^versions'
+    - name: Configure the environment
+      working-directory: project
+      env:
+        DATABASE: mariadb
+      run: |
+        case "$DATABASE" in
+            mariadb) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=mariadb-11.4.0&charset=utf8mb4' ;;
+            mysql) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) url='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8' ;;
+            *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+        esac
+        {
+            echo "APP_ENV=dev"
+            echo "SERVER_ENVIRONMENT=dev"
+            echo "APP_SECRET=$(openssl rand -hex 16)"
+            echo "DATABASE_URL=\"${url}\""
+            echo "MESSENGER_TRANSPORT_DSN=sync://"
+            echo "SEARCH_ENGINE=legacy"
+        } > .env.local
+    - name: Install the database (exponential:install)
+      working-directory: project
+      run: php bin/console exponential:install --no-interaction exponential-oss
+    - name: Project scripts
+      working-directory: project
+      run: |
+        php bin/console assets:install --symlink --relative public
+        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+        php bin/console ezpublish:legacybundles:install_extensions --relative
+        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+        php bin/console lexik:jwt:generate-keypair --skip-if-exists
+        php bin/console cache:clear
+    - name: Front-end assets
+      working-directory: project
+      run: |
+        corepack enable || npm install -g yarn
+        yarn install --non-interactive --network-timeout 600000
+        yarn build
+        yarn ibexa:build
+    - name: Production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        php bin/console cache:clear
+      working-directory: project
+    - name: OPcache of PHP-FPM
+      run: bash "$GITHUB_WORKSPACE/trial/opc/run.sh" "$PWD" /admin
+      working-directory: project
+  legacy-6_x:
+    name: legacy-6.x
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSER_NO_INTERACTION: 1
+      COMPOSER_MEMORY_LIMIT: -1
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: package
+        repository: se7enxweb/exponential-platform-legacy
+        ref: 6.x
+    - uses: actions/checkout@v4
+      with:
+        path: trial
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: 8.5
+        coverage: none
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+        tools: composer:v2
+    - name: PHP version
+      run: |
+        php -r 'echo "PHP_VERSION=", PHP_VERSION, PHP_EOL;'
+        composer --version
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Composer authentication
+      run: |
+        composer config -g github-oauth.github.com "${{ github.token }}"
+        # setup-php switches the security check of Composer off; here it stays on
+        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: Start MariaDB
+      run: |
+        docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential \
+            mariadb:11.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+        # The image first runs a temporary server without networking; only the final one answers over TCP.
+        for i in $(seq 1 90); do
+            docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 2
+        done
+        docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()'
+    - name: Create the project (composer create-project)
+      run: |
+        name=$(jq -r .name package/composer.json)
+        version=6.x-dev
+        repo=$(jq -nc --arg url "$GITHUB_WORKSPACE/package" --arg n "$name" --arg v "$version" \
+               '{type: "path", url: $url, options: {symlink: false, versions: {($n): $v}}}')
+        # A branch whose name contains "relock", or a checkout without a lock file, resolves
+        # the dependencies afresh; the lock and every file the Flex recipes wrote are kept
+        # as artifacts, so they can be committed together (an install from a lock applies
+        # no recipes).
+        if [ -f package/composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
+            composer create-project "$name" project "$version" --repository="$repo" --no-progress
+            cd project
+        else
+            rm -f package/composer.lock
+            composer create-project "$name" project "$version" --repository="$repo" --no-progress --no-scripts
+            (cd project && find . -type f -not -path './vendor/*' -not -path './var/*' -not -path './ezpublish_legacy/*' -not -path './node_modules/*' -not -path './public/bundles/*' | sed 's#^\./##' | sort) > "$RUNNER_TEMP/project-files.txt"
+            while read -r f; do cmp -s "package/$f" "project/$f" || echo "$f"; done < "$RUNNER_TEMP/project-files.txt" > "$RUNNER_TEMP/recipe-files.txt"
+            cat "$RUNNER_TEMP/recipe-files.txt"
+            tar czf "$RUNNER_TEMP/recipe-changes.tgz" -C project --ignore-failed-read -T "$RUNNER_TEMP/recipe-files.txt"
+            cd project
+            composer run-script post-install-cmd
+        fi
+        test -d tests/DualKernel || cp -r "$GITHUB_WORKSPACE/package/tests" .
+        for p in se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/legacy-bridge \
+                 se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator \
+                 se7enxweb/exponential-php-floor se7enxweb/site-bundle se7enxweb/layouts-ibexa se7enxweb/layouts-core se7enxweb/tagsbundle se7enxweb/synergy twig/twig; do
+            composer show "$p" 2>/dev/null | grep -E '^versions' | sed "s#^#$p #" || echo "$p not installed"
+        done
+        test -f ezpublish_legacy/index.php
+        # user notifications work out of the box: symfony/notifier is installed with the project
+        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
+        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+    - name: Exponential Layouts is installed
+      working-directory: project
+      run: composer show se7enxweb/layouts-ibexa | grep -E '^versions'
+    - name: Configure the environment
+      working-directory: project
+      env:
+        DATABASE: mariadb
+      run: |
+        case "$DATABASE" in
+            mariadb) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=mariadb-11.4.0&charset=utf8mb4' ;;
+            mysql) url='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) url='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=17&charset=utf8' ;;
+            *) url='sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db' ;;
+        esac
+        {
+            echo "APP_ENV=dev"
+            echo "SERVER_ENVIRONMENT=dev"
+            echo "APP_SECRET=$(openssl rand -hex 16)"
+            echo "DATABASE_URL=\"${url}\""
+            echo "MESSENGER_TRANSPORT_DSN=sync://"
+            echo "SEARCH_ENGINE=legacy"
+        } > .env.local
+    - name: Install the database (exponential:install)
+      working-directory: project
+      run: php bin/console exponential:install --no-interaction exponential-oss
+    - name: The tables of the bundles are there
+      working-directory: project
+      run: |
+        php bin/console dbal:run-sql "SELECT (SELECT COUNT(*) FROM nguser_setting) AS users, (SELECT COUNT(*) FROM eztags) AS tags, (SELECT COUNT(*) FROM eztags_attribute_link) AS tag_links, (SELECT COUNT(*) FROM eztags_keyword) AS tag_keywords, (SELECT COUNT(*) FROM sckenhancedselection) AS selections"
+    - name: Project scripts
+      working-directory: project
+      run: |
+        php bin/console assets:install --symlink --relative public
+        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+        php bin/console ezpublish:legacybundles:install_extensions --relative
+        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+        php bin/console lexik:jwt:generate-keypair --skip-if-exists
+        php bin/console cache:clear
+    - name: Front-end assets
+      working-directory: project
+      run: |
+        corepack enable || npm install -g yarn
+        yarn install --non-interactive --network-timeout 600000
+        # var/encore and tsconfig.ibexa.json, which the Ibexa 6 webpack configs read
+        composer run-script ibexa-assets
+        yarn build
+        yarn ibexa:build
+    - name: Production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        php bin/console cache:clear
+      working-directory: project
+    - name: OPcache of PHP-FPM
+      run: bash "$GITHUB_WORKSPACE/trial/opc/run.sh" "$PWD" /admin
+      working-directory: project
+  nexus-1_3_0_x:
+    name: nexus-1.3.0.x
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
+      COMPOSER_NO_INTERACTION: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: se7enxweb/exponential-platform-nexus
+        ref: 1.3.0.x
+    - uses: actions/checkout@v4
+      with:
+        path: trial
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: 8.5
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+        coverage: none
+        tools: composer
+    - name: The security check of Composer stays on
+      run: |
+        # setup-php switches it off
+        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: PHP version
+      run: php -v | head -1
+    - name: Start MariaDB
+      run: |
+        docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=nexus \
+          mariadb:10.11 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+        for i in $(seq 1 60); do docker exec db mariadb -uroot -proot -e 'select 1' >/dev/null 2>&1 && break; sleep 2; done
+        echo 'DATABASE_URL="mysql://root:root@127.0.0.1:3306/nexus?serverVersion=10.11.0-MariaDB&charset=utf8mb4"' >> .env.local
+    - name: Composer install
+      run: |
+        echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
+        # A branch whose name contains "relock", or a tree without a lock file, resolves the
+        # dependencies afresh; the result and every file the Flex recipes wrote are kept as
+        # artifacts, so they can be committed together (an install from a lock applies no
+        # recipes).
+        if [ -f composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
+          composer install --no-progress --no-scripts
+        else
+          composer update --no-progress --no-scripts
+          git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(ezpublish_legacy|src/ezpublish_legacy|node_modules)/' > "$RUNNER_TEMP/recipe-files.txt" || true
+          cat "$RUNNER_TEMP/recipe-files.txt"
+          tar czf "$RUNNER_TEMP/recipe-changes.tgz" -T "$RUNNER_TEMP/recipe-files.txt"
+        fi
+        for p in se7enxweb/legacy-bridge se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential-php-floor mcp/sdk netgen/layouts-ibexa; do composer show "$p" | grep -E '^versions' | sed "s#^#$p #"; done
+        ls ezpublish_legacy | head
+        test -f ezpublish_legacy/index.php
+        # user notifications work out of the box: symfony/notifier is installed with the project
+        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
+        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+    - name: Install the demo database
+      run: |
+        # the links first: the demo stores its pictures and files through them
+        php bin/install-legacy-links
+        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+        php bin/console exponential:install exponential-media --no-interaction
+    - name: Project scripts
+      run: |
+        php bin/console assets:install --symlink --relative public
+        php bin/console ezpublish:legacybundles:install_extensions --relative
+        php bin/console ngsite:symlink:project
+        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+        php bin/console cache:clear -vvv
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Front-end assets
+      run: |
+        corepack enable || npm install -g yarn
+        yarn install --frozen-lockfile --non-interactive
+        composer run-script ibexa-assets
+        yarn build:dev
+    - name: Production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        # production reads public/assets/app/build, the checks above built the development assets
+        yarn build:prod
+        php bin/console cache:clear
+    - name: OPcache of PHP-FPM
+      run: bash "$GITHUB_WORKSPACE/trial/opc/run.sh" "$PWD" /adminui
+  nexus-6_x:
+    name: nexus-6.x
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
+      COMPOSER_NO_INTERACTION: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: se7enxweb/exponential-platform-nexus
+        ref: 6.x
+    - uses: actions/checkout@v4
+      with:
+        path: trial
+    - uses: shivammathur/setup-php@v2
+      env:
+        debug: ${{ '8.5' == '8.6' }}
+      with:
+        php-version: 8.5
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+        coverage: none
+        tools: composer
+    - name: The security check of Composer stays on
+      run: |
+        # setup-php switches it off
+        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: PHP version
+      run: php -v | head -1
+    - name: Start MariaDB
+      run: |
+        docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=nexus \
+          mariadb:10.11 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+        for i in $(seq 1 60); do docker exec db mariadb -uroot -proot -e 'select 1' >/dev/null 2>&1 && break; sleep 2; done
+        echo 'DATABASE_URL="mysql://root:root@127.0.0.1:3306/nexus?serverVersion=10.11.0-MariaDB&charset=utf8mb4"' >> .env.local
+    - name: Composer install
+      run: |
+        echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
+        # A branch whose name contains "relock", or a tree without a lock file, resolves the
+        # dependencies afresh; the result and every file the Flex recipes wrote are kept as
+        # artifacts, so they can be committed together.
+        if [ -f composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
+          composer install --no-progress --no-scripts
+        else
+          composer update --no-progress --no-scripts
+          git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(ezpublish_legacy|src/ezpublish_legacy|node_modules)/' > "$RUNNER_TEMP/recipe-files.txt" || true
+          cat "$RUNNER_TEMP/recipe-files.txt"
+          tar czf "$RUNNER_TEMP/recipe-changes.tgz" -T "$RUNNER_TEMP/recipe-files.txt"
+        fi
+        for p in se7enxweb/exponential-platform-dxp se7enxweb/exponential-platform-dxp-core se7enxweb/synergy se7enxweb/legacy-bridge se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential-php-floor se7enxweb/layouts-ibexa se7enxweb/layouts-core se7enxweb/ibexa-site-api se7enxweb/site-bundle se7enxweb/tagsbundle; do composer show "$p" | grep -E '^versions' | sed "s#^#$p #"; done
+        ls ezpublish_legacy | head
+        test -f ezpublish_legacy/index.php
+        # user notifications work out of the box: symfony/notifier is installed with the project
+        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
+        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+    - name: Install the demo database
+      run: |
+        # the links first: the demo stores its pictures and files through them
+        php bin/install-legacy-links
+        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+        php bin/console exponential:install exponential-media --no-interaction
+    - name: Project scripts
+      run: |
+        php bin/console assets:install --symlink --relative public
+        php bin/console ezpublish:legacybundles:install_extensions --relative
+        php bin/console ngsite:symlink:project
+        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+        php bin/console cache:clear -vvv
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Front-end assets
+      run: |
+        corepack enable || npm install -g yarn
+        # package.json moved to the Ibexa 6 front-end config; yarn.lock follows once the line resolves
+        yarn install --non-interactive
+        composer run-script ibexa-assets
+        yarn build:dev
+    - name: Production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        # production reads public/assets/app/build, the checks above built the development assets
+        yarn build:prod
+        php bin/console cache:clear
+    - name: OPcache of PHP-FPM
+      run: bash "$GITHUB_WORKSPACE/trial/opc/run.sh" "$PWD" /adminui
