@@ -28,6 +28,10 @@ if [ $MODE = role ]; then
   run php bin/console ibexa:doctrine:migrations:migrate -n --no-ansi; must migrate; warned migrate; q "$O/x" 12 420; dump after; diff "$O/before" "$O/after"; pool; look "after the migrations" after; same start after
   run php bin/console ibexa:doctrine:migrations:migrate -n --no-ansi; must "migrate again"; q "$O/x" 5
 fi
+if [ $MODE = move ]; then # all migrations of 4.6 are recorded but this one, as after an older release that did not have it
+  run php bin/console ibexa:doctrine:migrations:migrate -n --no-ansi; must "migrate on 4.6"; warned "migrate on 4.6"
+  run php bin/console ibexa:doctrine:migrations:version 'Ibexa\Bundle\RepositoryInstaller\Migration\RemoveStateAssignLocationLimitationsMigration' --delete -n --no-ansi; must "one migration is pending again"
+fi
 if [ $MODE = move2 ]; then
   echo "php $(php -r 'echo PHP_VERSION;')"; case $LINE in 5) project v5.0.3.17 q;; *) project v6.0.0.4 q;; esac; dummy; [ $DB = sqlite ] && { mkdir -p var; \cp -f ../p/var/data.db var/data.db; }
   case $LINE in 5) core 5.1.7 core5;; *) core 6.0.0.11 core6;; esac; dump moved; echo "   $(grep -c '^ez' "$O/moved") ez*, $(grep -c '^ibexa_' "$O/moved") ibexa_*"
@@ -38,8 +42,9 @@ fi
 if [ $MODE = ui ]; then
   php bin/console assets:install --symlink --relative public > /dev/null 2>&1
   yarn install --non-interactive --network-timeout 600000 > "$O/x" 2>&1 && ok "yarn install" || { no "yarn install"; q "$O/x" 6; }
-  composer ibexa-assets --no-ansi > "$O/x" 2>&1 && ok "assets of the administration" || { no "composer ibexa-assets"; q "$O/x" 12; }
   for s in build:prod build; do grep -q "\"$s\"" package.json && { yarn $s > "$O/x" 2>&1 && ok "yarn $s" || { no "yarn $s"; q "$O/x" 12; }; break; }; done
+  [ -e node_modules/.bin/ibexa-generate-tsconfig ] && yarn ibexa-generate-tsconfig --use-relative-paths > "$O/x" 2>&1
+  yarn ibexa:build > "$O/x" 2>&1 && ok "yarn ibexa:build" || { no "yarn ibexa:build"; q "$O/x" 12; }
   run php bin/console cache:clear; must cache:clear
   run php bin/console ibexa:doctrine:migrations:migrate -n --no-ansi; must migrate; warned migrate; pool
   printf '<?php $f = __DIR__ . parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH); if (is_file($f)) { return false; } $_SERVER["SCRIPT_FILENAME"] = __DIR__ . "/index.php"; $_SERVER["SCRIPT_NAME"] = "/index.php"; require __DIR__ . "/index.php";' > public/trial-router.php
@@ -51,4 +56,6 @@ if [ $MODE = ui ]; then
   run php bin/console exponential:database:adopt --no-ansi; tr -s ' \n' ' ' < "$O/x" | grep -q 'Location or Subtree limitation' && no "adopt still names a role" || ok "adopt names no role any more"
   grep -hE 'CRITICAL|\.ERROR' var/log/prod.log | cut -c1-300 | sed -E 's/^\[[^]]*\]//' | sort | uniq -c | sort -rn | head -6
 fi
+for t in ez ibexa_; do L=$(php "$H/dump.php" "$U" | grep -c "^${t}policy_limitation "); [ $L = 1 ] || continue
+for x in "SELECT DISTINCT r.name FROM ${t}role r JOIN ${t}policy p ON p.role_id = r.id JOIN ${t}policy_limitation l ON l.policy_id = p.id WHERE p.module_name = 'state' AND p.function_name = 'assign' AND l.identifier IN ('Node', 'Subtree')" "SELECT DISTINCT r.name FROM ${t}role r JOIN ${t}policy p ON p.role_id = r.id LEFT JOIN ${t}policy_limitation l ON l.policy_id = p.id WHERE p.module_name = 'state' AND p.function_name = 'assign' AND l.id IS NULL"; do run php bin/console doctrine:query:sql "$x"; q "$O/x" 12; run php bin/console dbal:run-sql "$x"; q "$O/x" 12; done; done
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

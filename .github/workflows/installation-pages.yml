@@ -13,8 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {m: role, db: mysql}
-          - {m: role, db: postgresql}
           - {m: ui, db: sqlite}
           - {m: move, db: sqlite, to: 5, php: '8.4'}
           - {m: move, db: mysql, to: 5, php: '8.4'}

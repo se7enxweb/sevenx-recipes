@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   p.on('pageerror', e => note('script error: ' + e.message.split('\n')[0].slice(0, 160)));
   const said = async () => { const l = (await p.$$eval('.ibexa-alert, .alert, .ibexa-notifications-container', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()))).filter(Boolean); if (l.length) note('message: ' + [...new Set(l)].join(' | ').slice(0, 300)); };
   const press = async (sel, t) => { const w = p.waitForNavigation({ timeout: 40000, waitUntil: 'load' }).then(() => true, () => false); let how = 'click'; const l = p.locator(sel).first(); await l.click({ timeout: 8000 }).catch(async e => { how = 'script (' + e.message.split('\n')[0].slice(0, 80) + ')'; await l.evaluate(x => x.click()).catch(() => {}); }); say(await w, `${t}, by ${how}, now at ${new URL(p.url()).pathname}`); await said(); };
-  await p.goto(base + adm + '/login'); await p.fill('[name=_username]', 'admin'); await p.fill('[name=_password]', 'publish'); await press('.ibexa-login__btn--sign-in, form button[type=submit]', 'signed in');
+  await p.goto(base + adm + '/login'); await p.fill('[name=_username]', 'admin'); await p.locator('[name=_password]').pressSequentially('publish'); await press('.ibexa-login__btn--sign-in, form button[type=submit]', 'signed in');
   await p.goto(base + adm + '/role/list?limit=50', { waitUntil: 'load' }); const a = p.locator('a[href*="/role/"]', { hasText: 'Trial ' + kind }).first(); const href = await a.getAttribute('href', { timeout: 15000 });
   const open = async () => { const r = await p.goto(base + href, { waitUntil: 'load' }); say(r.status() === 200, `role page ${href}: HTTP ${r.status()}`); };
   await open(); await shot('role');
