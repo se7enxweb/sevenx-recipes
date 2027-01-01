@@ -1,33 +1,59 @@
-name: Old Nexus projects with the lines of the current template
+name: The name of the lock group in both kernels
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
+env:
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_MEMORY_LIMIT: '-1'
+  EXT: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
 jobs:
-  old:
-    name: ${{ matrix.v }}, ${{ matrix.w }}
+  update:
+    name: ${{ matrix.t }}, ${{ matrix.mode }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     strategy:
       fail-fast: false
       matrix:
-        w: [few, all]
-        v: [v1.1.0.16, v1.2.0.8]
+        include:
+          - {db: sqlite, t: legacy, mode: 5.x, ref: 5.x, php: '8.3'}
+          - {db: sqlite, t: legacy, mode: 6.x, ref: 6.x, php: '8.4'}
+          - {db: sqlite, t: nexus, mode: 1.3.0.x, ref: 1.3.0.x, php: '8.4'}
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v4
         with:
-          php-version: ${{ matrix.v == 'v1.1.0.16' && '8.0' || '8.2' }}
-          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_sqlite, sqlite3
-          ini-values: memory_limit=-1, date.timezone=UTC
-          coverage: none
-          tools: composer
-      - uses: actions/setup-node@v4
-        with: {node-version: "${{ matrix.v == 'v1.1.0.16' && '20' || '18' }}"}
-      - run: corepack enable || npm install -g yarn
-      - name: Update
+          repository: se7enxweb/exponential-platform-${{ matrix.t }}
+          ref: ${{ matrix.ref }}
+          path: p
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: "${{ matrix.php }}", extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', coverage: none, tools: composer}
+      - name: Start the database
+        working-directory: p
+        run: |
+          case ${{ matrix.db }} in
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+              for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done
+              u='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) docker run -d --name db -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16
+              for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Uexponential -c 'SELECT 1' exponential >/dev/null 2>&1 && break; sleep 2; done
+              u='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8' ;;
+            sqlite) u="sqlite://localhost/$PWD/var/data_dev.db" ;;
+          esac
+          echo "PROBE_URL=$u" >> "$GITHUB_ENV"
+          [ ${{ matrix.db }} != sqlite ] || u='sqlite:///%kernel.project_dir%/var/data_dev.db'
+          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo "DATABASE_URL=\"$u\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
+      - name: The project with the packages of its lock file
         env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/trial/old.sh ${{ matrix.v }} ${{ matrix.v == 'v1.1.0.16' && '1.1.0.x' || '1.2.0.x' }} ${{ matrix.w }}
+        working-directory: p
+        run: composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
+      - name: Update and compare
+        env: {COMPOSER_NO_AUDIT: '0'}
+        working-directory: p
+        run: bash ../trial/trial/lock.sh ${{ matrix.t }}
