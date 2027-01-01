@@ -11,6 +11,7 @@ if 'se7enxweb/twig' in n['require']:
         for k in b: put(a, b, k, w)
 else:
     put(d['require'], n['require'], 'se7enxweb/site-legacy-bundle', 'require'); put(d['conflict'], n['conflict'], 'ibexa/core', 'conflict')
+    put(d['require'], n['require'], 'se7enxweb/oss', 'require'); put(d['require'], n['require'], 'se7enxweb/exponential-platform-dxp', 'require')
 if not few:
     for k in sorted({*d['require'], *n['require']}): put(d['require'], n['require'], k, 'require')
     for k in sorted({*d['conflict'], *n['conflict']}): put(d['conflict'], n['conflict'], k, 'conflict')

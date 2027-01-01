@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        w: [few]
+        w: [few, all]
         v: [v1.2.0.8]
     steps:
       - uses: actions/checkout@v4

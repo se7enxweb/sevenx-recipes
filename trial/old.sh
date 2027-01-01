@@ -21,7 +21,7 @@ echo "=== lines taken ($W)"; curl -fsS -o ../composer.new.json $R/$B/composer.js
 echo "=== composer update --no-scripts"; c=0; composer update --no-scripts --no-progress --no-ansi > "$O/u" 2>&1 || c=$?; echo "exit $c"; grep -E 'Lock file operations|advisor|Configuring|Unconfiguring' "$O/u" | cut -c1-160; grep -E '^  - Upgrading .*(twig \(|dxp-core|site-legacy|exponential \()' "$O/u" | sort -u
 [ $c = 0 ] && ok "composer update" || { no "composer update"; grep -vE '^ *$|^  - (Down|Inst|Lock|Upg)' "$O/u" | tail -25 | cut -c1-330; exit 1; }
 composer audit --abandoned=ignore --no-ansi && ok audit || no audit
-git status --porcelain --untracked-files=all | sed 's/^/   /' | head -70
+composer show 2>/dev/null | grep -E "admin-ui-assets|platform-dxp |/oss "; git status --porcelain --untracked-files=all | sed 's/^/   /' | head -70
 console "after the update" soft
 echo "=== own files back"; git checkout HEAD -- $(for f in .env .env.dev .gitignore config src; do [ ! -e $f ] || git ls-files --error-unmatch $f > /dev/null 2>&1 && echo $f; done)
 new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; to=../added/x; git ls-files --others --exclude-standard -- $new | sed 's/^/   new: /' | head -40
