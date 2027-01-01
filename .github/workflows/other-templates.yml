@@ -1,30 +1,37 @@
-name: The icons of the administration and of the custom tags
+name: The recipes of master that no template takes today
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
 jobs:
-  assets:
-    name: Legacy ${{ matrix.b }}
+  slot:
+    name: dxp ${{ matrix.s }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {b: 5.x, base: 4b60701898e28e2c23ccd17892ef4ba881d30621, head: 3292c315bb4ddd4c2b1af11089f8c3bf05993600, sb: a03b0d6db4b641e63f9de78217932d635355d0c3, v: 5.0.11, php: '8.3'}
-          - {b: 6.x, base: 14797c1be13f9d9670c84138037b0f94e307f6db, head: ece806665b5c175f22d08081533d3b9fbcddffab, sb: 273d188a1f277f23e872d7d1442cc8d662f4b018, v: 6.0.4, php: '8.4'}
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', APP_ENV: dev, SERVER_ENVIRONMENT: dev}
+          - {s: '1.4', v: '1.4.0.1', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
+          - {s: '5.0', v: '5.0.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
+          - {s: '1.5', v: '1.5.0.1', repo: exponential-platform-dxp-skeleton, ref: 6.x, php: '8.4'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-legacy, ref: '${{ matrix.base }}', path: p, persist-credentials: false}
+        with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.ref }}', path: t, persist-credentials: false}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/site-bundle, ref: '${{ matrix.sb }}', path: sb, persist-credentials: false}
+        if: matrix.dxp
+        with: {repository: se7enxweb/exponential-platform-dxp, ref: '${{ matrix.dxp }}', path: dxp, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1, date.timezone=UTC
+          tools: composer
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
       - name: A browser
@@ -33,16 +40,9 @@ jobs:
           mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
           { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
           npx playwright --version
-      - name: The project with the packages of its lock file
+      - name: A new project, then dev and prod
         env: {COMPOSER_NO_AUDIT: '0'}
-        working-directory: p
-        run: |
-          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"'; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
-          composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
-      - name: Before and after
-        env: {COMPOSER_NO_AUDIT: '0'}
-        working-directory: p
-        run: bash ../trial/trial/icons.sh ${{ matrix.head }} ${{ matrix.v }}
+        run: bash trial/trial/slot.sh ${{ matrix.s }} ${{ matrix.v }} "$GITHUB_WORKSPACE/t" ${{ matrix.dxp && '"$GITHUB_WORKSPACE/dxp"' || '""' }} ${{ matrix.s == '1.5' && '6.x' || '5.x' }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'icons-${{ matrix.b }}', path: '${{ runner.temp }}/o/pic.*'}
+        with: {name: 'icons-${{ matrix.s }}', path: '${{ runner.temp }}/o/pic.*'}
