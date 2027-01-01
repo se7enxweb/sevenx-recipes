@@ -1,3 +1,13 @@
 framework:
     mailer:
         dsn: '%env(MAILER_DSN)%'
+
+# No mail is sent in development and in tests unless MAILER_DSN is set. In production MAILER_DSN has to be
+# set, e.g. in .env.local: a missing value is reported when a mail is sent, no mail is lost silently.
+when@dev:
+    parameters:
+        env(MAILER_DSN): 'null://null'
+
+when@test:
+    parameters:
+        env(MAILER_DSN): 'null://null'

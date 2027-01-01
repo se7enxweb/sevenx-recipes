@@ -5,15 +5,18 @@
                 "aliases": [
                     "exponential-dxp",
                     "exponential-platform-dxp"
-                ]
+                ],
+                "env": {
+                    "APP_SECRET": "%generate(secret)%"
+                }
             },
             "files": {
                 "manifest.json": {
-                    "contents": "ewogICAgImFsaWFzZXMiOiBbCiAgICAgICAgImV4cG9uZW50aWFsLWR4cCIsCiAgICAgICAgImV4cG9uZW50aWFsLXBsYXRmb3JtLWR4cCIKICAgIF0KfQo=",
+                    "contents": "ewogICAgImFsaWFzZXMiOiBbCiAgICAgICAgImV4cG9uZW50aWFsLWR4cCIsCiAgICAgICAgImV4cG9uZW50aWFsLXBsYXRmb3JtLWR4cCIKICAgIF0sCiAgICAiZW52IjogewogICAgICAgICJBUFBfU0VDUkVUIjogIiVnZW5lcmF0ZShzZWNyZXQpJSIKICAgIH0KfQo=",
                     "executable": false
                 }
             },
-            "ref": "5d06bbb26a2846c974956404208cf82bc0bfa3f6"
+            "ref": "699cd48dda40b7563c61799f58034c4476b60a74"
         }
     }
 }

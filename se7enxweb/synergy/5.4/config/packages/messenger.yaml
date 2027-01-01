@@ -1,3 +1,7 @@
+parameters:
+    # Used only when MESSENGER_TRANSPORT_DSN is not set, e.g. in .env.local
+    env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
+
 framework:
     messenger:
         # reset services after consuming messages

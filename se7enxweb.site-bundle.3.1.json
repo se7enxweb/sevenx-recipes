@@ -1,28 +1,36 @@
 {
     "manifests": {
-        "se7enxweb/site-bundle": {
+        "se7enxweb\/site-bundle": {
             "manifest": {
                 "bundles": {
-                    "Netgen\\Bundle\\SiteBundle\\NetgenSiteBundle": ["all"]
+                    "Netgen\\Bundle\\SiteBundle\\NetgenSiteBundle": [
+                        "all"
+                    ]
                 },
                 "copy-from-recipe": {
-                    "config/": "%CONFIG_DIR%/"
+                    "config\/": "%CONFIG_DIR%\/"
                 },
-                "env": {
-                    "#1": "Defines which config files will be loaded from config/app/server folder",
-                    "SERVER_ENVIRONMENT": "dev",
-                    "#2": "",
-                    "#3": "Empty string for API key means that MailerLite newsletter integration is disabled",
-                    "MAILER_LITE_API_KEY": ""
-                }
+                "post-install-output": [
+                    "  * <fg=blue>Set<\/> these names in <comment>.env<\/comment> or <comment>.env.local<\/comment>, if your project does not have them yet:",
+                    "    <comment>MAILER_LITE_API_KEY=<\/comment> the key of the MailerLite newsletter; without it the newsletter is off",
+                    "    <comment>SERVER_ENVIRONMENT=dev<\/comment> the folder of config\/app\/server that a project kernel with server settings loads"
+                ]
             },
             "files": {
-                "config/routes/netgen_site.yaml": {
-                    "contents": ["netgen_site:", "    resource: \"@NetgenSiteBundle/Resources/config/routing.yaml\"", ""],
+                "config\/routes\/netgen_site.yaml": {
+                    "contents": "bmV0Z2VuX3NpdGU6CiAgICByZXNvdXJjZTogIkBOZXRnZW5TaXRlQnVuZGxlL1Jlc291cmNlcy9jb25maWcvcm91dGluZy55YW1sIgo=",
+                    "executable": false
+                },
+                "manifest.json": {
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIk5ldGdlblxcQnVuZGxlXFxTaXRlQnVuZGxlXFxOZXRnZW5TaXRlQnVuZGxlIjogWyJhbGwiXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iCiAgICB9LAogICAgInBvc3QtaW5zdGFsbC1vdXRwdXQiOiBbCiAgICAgICAgIiAgKiA8Zmc9Ymx1ZT5TZXQ8Lz4gdGhlc2UgbmFtZXMgaW4gPGNvbW1lbnQ+LmVudjwvY29tbWVudD4gb3IgPGNvbW1lbnQ+LmVudi5sb2NhbDwvY29tbWVudD4sIGlmIHlvdXIgcHJvamVjdCBkb2VzIG5vdCBoYXZlIHRoZW0geWV0OiIsCiAgICAgICAgIiAgICA8Y29tbWVudD5NQUlMRVJfTElURV9BUElfS0VZPTwvY29tbWVudD4gdGhlIGtleSBvZiB0aGUgTWFpbGVyTGl0ZSBuZXdzbGV0dGVyOyB3aXRob3V0IGl0IHRoZSBuZXdzbGV0dGVyIGlzIG9mZiIsCiAgICAgICAgIiAgICA8Y29tbWVudD5TRVJWRVJfRU5WSVJPTk1FTlQ9ZGV2PC9jb21tZW50PiB0aGUgZm9sZGVyIG9mIGNvbmZpZy9hcHAvc2VydmVyIHRoYXQgYSBwcm9qZWN0IGtlcm5lbCB3aXRoIHNlcnZlciBzZXR0aW5ncyBsb2FkcyIKICAgIF0KfQo=",
+                    "executable": false
+                },
+                "config\/packages\/newsletter.yaml": {
+                    "contents": "cGFyYW1ldGVyczoKICAgICMgVXNlZCBvbmx5IHdoZW4gTUFJTEVSX0xJVEVfQVBJX0tFWSBpcyBub3Qgc2V0LCBlLmcuIGluIC5lbnYubG9jYWwuIEFuIGVtcHR5IGtleSBzd2l0Y2hlcyB0aGUgbmV3c2xldHRlciBvZmYKICAgIGVudihNQUlMRVJfTElURV9BUElfS0VZKTogJycK",
                     "executable": false
                 }
             },
-            "ref": "2ad788f0459b0106a24e7d4d0abee684c96ba786"
+            "ref": "30e91c99421cb2d2171c5b2fbcd276ee96b6755a"
         }
     }
 }

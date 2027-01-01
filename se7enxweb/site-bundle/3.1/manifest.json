@@ -5,11 +5,9 @@
     "copy-from-recipe": {
         "config/": "%CONFIG_DIR%/"
     },
-    "env": {
-        "#1": "Defines which config files will be loaded from config/app/server folder",
-        "SERVER_ENVIRONMENT": "dev",
-        "#2": "",
-        "#3": "Empty string for API key means that MailerLite newsletter integration is disabled",
-        "MAILER_LITE_API_KEY": ""
-    }
+    "post-install-output": [
+        "  * <fg=blue>Set</> these names in <comment>.env</comment> or <comment>.env.local</comment>, if your project does not have them yet:",
+        "    <comment>MAILER_LITE_API_KEY=</comment> the key of the MailerLite newsletter; without it the newsletter is off",
+        "    <comment>SERVER_ENVIRONMENT=dev</comment> the folder of config/app/server that a project kernel with server settings loads"
+    ]
 }

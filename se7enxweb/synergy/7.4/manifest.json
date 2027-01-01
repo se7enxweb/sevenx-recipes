@@ -26,19 +26,6 @@
         "templates/": "templates/",
         "translations/": "translations/"
     },
-    "env": {
-        "APP_ENV": "dev",
-        "APP_SECRET": "",
-        "APP_SHARE_DIR": "%VAR_DIR%/share",
-        "#routing-1": "Configure how to generate URLs in non-HTTP contexts, such as CLI commands.",
-        "#routing-2": "See https://symfony.com/doc/current/routing.html#generating-urls-in-commands",
-        "DEFAULT_URI": "http://localhost",
-        "MAILER_DSN": "null://null",
-        "#messenger-1": "Choose one of the transports below",
-        "#messenger-2": "MESSENGER_TRANSPORT_DSN=amqp://guest:guest@localhost:5672/%2f/messages",
-        "#messenger-3": "MESSENGER_TRANSPORT_DSN=redis://localhost:6379/messages",
-        "MESSENGER_TRANSPORT_DSN": "doctrine://default?auto_setup=0"
-    },
     "gitignore": [
         "/.env.local",
         "/.env.local.php",
@@ -54,7 +41,12 @@
     },
     "dotenv": {
         "dev": {
-            "APP_SECRET": "%generate(secret)%"
+            "#1": "Generated for this project, used only while APP_SECRET is not set",
+            "#2": "If this block replaced your APP_SECRET line, put that line into .env.local",
+            "APP_SECRET_GENERATED": "%generate(secret)%"
         }
-    }
+    },
+    "post-install-output": [
+        "  * Set <comment>MAILER_DSN</> in <comment>.env.local</> before the site sends mail in production; without it, sending stops with an error."
+    ]
 }
