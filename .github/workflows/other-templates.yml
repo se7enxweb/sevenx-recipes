@@ -1,4 +1,4 @@
-name: Only the migrations package is updated
+name: Open migrations with the old and the new version
 on:
   push:
     branches: [other-templates-trial]
@@ -9,48 +9,15 @@ env:
   COMPOSER_MEMORY_LIMIT: '-1'
   EXT: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
 jobs:
-  lock:
-    name: Lock file, ${{ matrix.t }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {t: legacy, repo: se7enxweb/exponential-platform-legacy, ref: d09c294e63619145e635a275434888c1370bb334, php: '8.3', on: '8.3.0 8.4.1 8.5.0'}
-          - {t: nexus, repo: se7enxweb/exponential-platform-nexus, ref: 18e3fd9053a1bc7199806ced03670f2a4c99beba, php: '8.4', on: '8.4.1 8.5.0'}
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: '${{ matrix.repo }}', ref: '${{ matrix.ref }}', path: p, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC', coverage: none, tools: composer}
-      - name: Composer calculates the lock file
-        env: {COMPOSER_NO_AUDIT: '0'}
-        working-directory: p
-        run: |
-          composer update se7enxweb/doctrine-migrations --no-install --no-scripts --no-progress --no-ansi
-          composer validate --no-check-publish --no-ansi
-          composer audit --locked --abandoned=ignore --no-ansi
-          git diff --stat
-          cp composer.lock ../new.lock
-          for v in ${{ matrix.on }}; do composer config platform.php $v; composer install --dry-run --no-scripts --no-progress --no-ansi > ../dry 2>&1 && echo "install on PHP $v: ok" || { echo "install on PHP $v: refused"; grep -E 'requires|Problem' ../dry | head -6; }; done
-      - uses: actions/upload-artifact@v4
-        with: {name: 'lock-${{ matrix.t }}', path: new.lock}
   update:
     name: ${{ matrix.t }}, ${{ matrix.mode }}, ${{ matrix.db }}
-    needs: lock
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        db: [sqlite, mysql, postgresql]
-        t: [legacy, nexus]
-        mode: [as-is, open, registered, registered-open]
-        exclude:
-          - {t: legacy, mode: registered}
-          - {t: legacy, mode: registered-open}
-          - {t: nexus, mode: open}
+        include:
+          - {db: sqlite, t: nexus, mode: both versions}
     env:
       APP_ENV: dev
       SERVER_ENVIRONMENT: dev
@@ -63,8 +30,6 @@ jobs:
           ref: ${{ matrix.t == 'legacy' && 'd09c294e63619145e635a275434888c1370bb334' || '18e3fd9053a1bc7199806ced03670f2a4c99beba' }}
           path: p
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with: {name: 'lock-${{ matrix.t }}', path: lock}
       - uses: shivammathur/setup-php@v2
         with: {php-version: "${{ matrix.t == 'legacy' && '8.3' || '8.4' }}", extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', coverage: none, tools: composer}
       - name: Start the database
@@ -89,4 +54,4 @@ jobs:
       - name: Update and compare
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
-        run: LOCK="$GITHUB_WORKSPACE/lock/new.lock" bash ../trial/trial/migr.sh ${{ matrix.t }} ${{ matrix.mode }}
+        run: bash ../trial/trial/same.sh
