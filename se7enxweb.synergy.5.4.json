@@ -28,10 +28,8 @@
                     "templates\/": "templates\/",
                     "translations\/": "translations\/"
                 },
-                "dotenv": {
-                    "dev": {
-                        "APP_SECRET": "%generate(secret)%"
-                    }
+                "env": {
+                    "APP_SECRET": "%generate(secret)%"
                 },
                 "gitignore": [
                     "\/.env.local",
@@ -125,7 +123,7 @@
                     "executable": false
                 },
                 "post-install.txt": {
-                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+U2V0PC8+IHRoZXNlIHZhbHVlcyBpbiA8Y29tbWVudD4uZW52LmxvY2FsPC9jb21tZW50PiBiZWZvcmUgdGhlIHByb2plY3QgcnVucyBpbiBwcm9kdWN0aW9uICg8Y29tbWVudD5BUFBfRU5WPXByb2Q8L2NvbW1lbnQ+KToKICAgIDxjb21tZW50PmVjaG8gIkFQUF9TRUNSRVQ9JChvcGVuc3NsIHJhbmQgLWhleCAzMikiID4+IC5lbnYubG9jYWw8L2NvbW1lbnQ+CiAgICA8Y29tbWVudD5lY2hvICJNQUlMRVJfRFNOPXNtdHA6Ly91c2VyOnBhc3N3b3JkQGhvc3Q6cG9ydCIgPj4gLmVudi5sb2NhbDwvY29tbWVudD4gKHlvdXIgbWFpbCBzZXJ2ZXIpCiAgICBXaXRob3V0IEFQUF9TRUNSRVQgdGhlIHByb2plY3QgZG9lcyBub3Qgc3RhcnQgaW4gcHJvZHVjdGlvbiwgd2l0aG91dCBNQUlMRVJfRFNOIGl0IHNlbmRzIG5vIG1haWwuCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
+                    "contents": "ICAqIDxmZz1ibHVlPlJ1bjwvPiB5b3VyIGFwcGxpY2F0aW9uOgogICAgMS4gR28gdG8gdGhlIHByb2plY3QgZGlyZWN0b3J5CiAgICAyLiBDcmVhdGUgeW91ciBjb2RlIHJlcG9zaXRvcnkgd2l0aCB0aGUgPGNvbW1lbnQ+Z2l0IGluaXQ8L2NvbW1lbnQ+IGNvbW1hbmQKICAgIDMuIERvd25sb2FkIHRoZSBTeW1mb255IENMSSBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2Rvd25sb2FkPC8+IHRvIGluc3RhbGwgYSBkZXZlbG9wbWVudCB3ZWIgc2VydmVyCgogICogPGZnPWJsdWU+U2V0PC8+IHRoZXNlIHZhbHVlcyBpbiA8Y29tbWVudD4uZW52LmxvY2FsPC9jb21tZW50PiBiZWZvcmUgdGhlIHByb2plY3QgcnVucyBpbiBwcm9kdWN0aW9uICg8Y29tbWVudD5BUFBfRU5WPXByb2Q8L2NvbW1lbnQ+KToKICAgIDxjb21tZW50PmVjaG8gIkFQUF9TRUNSRVQ9JChvcGVuc3NsIHJhbmQgLWhleCAzMikiID4+IC5lbnYubG9jYWw8L2NvbW1lbnQ+IChpbnN0ZWFkIG9mIHRoZSBnZW5lcmF0ZWQgb25lIGluIC5lbnYpCiAgICA8Y29tbWVudD5lY2hvICJNQUlMRVJfRFNOPXNtdHA6Ly91c2VyOnBhc3N3b3JkQGhvc3Q6cG9ydCIgPj4gLmVudi5sb2NhbDwvY29tbWVudD4gKHlvdXIgbWFpbCBzZXJ2ZXIpCiAgICBXaXRob3V0IEFQUF9TRUNSRVQgdGhlIHByb2plY3QgZG9lcyBub3Qgc3RhcnQgaW4gcHJvZHVjdGlvbiwgd2l0aG91dCBNQUlMRVJfRFNOIGl0IHNlbmRzIG5vIG1haWwuCgogICogPGZnPWJsdWU+UmVhZDwvPiB0aGUgZG9jdW1lbnRhdGlvbiBhdCA8Y29tbWVudD5odHRwczovL3N5bWZvbnkuY29tL2RvYzwvPgo=",
                     "executable": false
                 },
                 "public\/index.php": {
@@ -149,7 +147,7 @@
                     "executable": false
                 }
             },
-            "ref": "e9cced994d7e9d057eab7b13201c5fde60702dfe"
+            "ref": "94bec9c985fb4abbb8c3acc2b7d306594fca361a"
         }
     }
 }
