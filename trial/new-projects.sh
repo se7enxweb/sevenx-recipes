@@ -44,16 +44,18 @@ composer show --locked egulias/email-validator > /dev/null 2>&1 && echo "  eguli
 web(){ (cd public; APP_ENV=$2 r -S 127.0.0.1:18$3 index.php > $O/$1.$2.web 2>&1) & sleep 3
  for u in / /login /admin; do echo "  $2 GET $u: $(curl -s -m 90 -o $O/$1.page -w '%{http_code}' http://127.0.0.1:18$3$u) $(grep -oE '<title>[^<]{0,140}' $O/$1.page | head -1 | tr '\n' ' ')"; done; grep -m2 -oE '(Uncaught|CRITICAL).{0,300}' $O/$1.$2.web; ls var/log 2>/dev/null | head -3; grep -h -m2 -oE 'CRITICAL.{0,300}' var/log/*.log 2>/dev/null; pkill -f "127.0.0.1:18$3 index.php"; wait; }
 need(){ [ $1 = a ] || [ $rc = 0 ] || fail "$1: $2"; }
+secret(){ # without any APP_SECRET prod may stop, but only by naming it
+ [ $rc = 0 ] && return; v=$(grep -ohE 'not found: \\*"[A-Z_]+' $O/$1.prod.$2 | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '); echo "  stops because these are missing: $v"; [ $1 = a ] || [ "$v" = "APP_SECRET " ] || { fail "$1: stops for another reason"; grep -vE '^ *$|^\{' $O/$1.prod.$2 | head -5 | cut -c1-250; }; }
 new(){ # $1 project, $2 recipes, $3 port: the documented installation
  cd $O/$1; echo "== ($1) recipes $2"; [ $1 = b ] && cat $O/a/composer.lock > composer.lock
  c update > $O/$1.log 2>&1; rc0=$?; echo "composer exit $rc0; recipes configured $(grep -c Configuring $O/$1.log)"; [ $rc0 = 0 ] && [ -f bin/console ] || { tail -20 $O/$1.log | cut -c1-300; exit 5; }
  for f in .env .env.dev; do [ -f $f ] && echo "  $f: $(grep -oE '^[A-Z][A-Z0-9_]*=' $f | tr -d '=' | tr '\n' ' ')"; done
  grep -A5 'Set.* these values' $O/$1.log
  probe; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
- echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; [ $rc = 0 ] || grep -m2 -vE '^ *$|^\{' $O/$1.dev.app_mail_probe | cut -c1-250; con $1 prod cache:clear --no-debug; need $1 "prod cache:clear without values"; con $1 prod list --no-debug; need $1 "prod list without values"
+ echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; [ $rc = 0 ] || grep -m2 -vE '^ *$|^\{' $O/$1.dev.app_mail_probe | cut -c1-250; con $1 prod cache:clear --no-debug; secret $1 cache_clear___no_debug; con $1 prod list --no-debug; secret $1 list___no_debug
  APP_ENV=prod r bin/console app:mail-probe --no-debug > /dev/null 2>&1
  echo " documented: APP_ENV=prod, APP_SECRET, DATABASE_URL in .env.local"; cp .env .env.local; { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'; } >> .env.local
- con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
+ con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod list; need $1 "prod list"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
 new a $OLD 81; new b $NEW 82
 echo "== versions of a and b: $(diff <(cd $O/a; composer show --locked) <(cd $O/b; composer show --locked) | grep -c '^[<>]') different"
 echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort)
@@ -92,6 +94,32 @@ mv vendor $O/c-vendor-before; c update > $O/c.log 2>&1; echo "update exit $?; $(
 echo "files changed:"; diff $O/snap.1 $O/snap.2 | grep '^[<>]' | awk '{print "  "$1,$3}' | tee $O/changed; awk '{print "  "substr($2,3)}' $O/changed > $O/files
 con c dev cache:clear; con c prod cache:clear; dump c after; con c prod app:mail-probe
 same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/container.build_/d;/build_time/d;s/[ -]{2,}/ /g' $f $g; [ ${f##*.} = envvars ] || [ $(wc -l < $f) -gt 1000 ] || fail "nothing to compare in ${f##*before.}"; cmp -s $f $g && echo "  same: ${f##*before.} ($(wc -l < $f) lines)" || { same=0; echo "  DIFFERENT: ${f##*before.}"; diff $f $g | grep -v SECRET | cut -c1-160 | head -12; }; done
-[ $same = 1 ] || fail "The existing project changed"
+diff <(grep -v '^APP_SECRET=' $O/env.before/.env.dev 2>/dev/null | grep '=') <(grep -v '^APP_SECRET=' .env.dev 2>/dev/null | grep '=') > /dev/null || fail ".env.dev: more than APP_SECRET"
+[ $same = 1 ] || { [ "$(ls $O/dump.c.before.* | while read f; do cmp -s $f ${f/before/after} || echo ${f##*before.}; done)" = dev.envvars ] && [ -z "$(diff $O/dump.c.before.dev.envvars $O/dump.c.after.dev.envvars | grep '^[<>]' | grep -v APP_SECRET)" ] && echo "  only the value of APP_SECRET in dev differs"; } || fail "The existing project changed"
 grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env || fail ".env of the existing project was changed"; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
+cd $O; missing(){ grep -ohE 'nvironment variable not found: \\*"[A-Z_]+' "$@" | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '; }
+image(){ # $1 project, $2 mark: an image is built without a secret: composer install --no-dev with its scripts, then cache:clear, both in prod
+ cp -r $O/$1 $O/img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
+ APP_ENV=prod APP_DEBUG=0 composer install --no-dev -n --no-progress --no-ansi > $O/img.$2.i 2>&1; i=$?; APP_ENV=prod APP_DEBUG=0 php bin/console cache:clear > $O/img.$2.c 2>&1; k=$?
+ APP_ENV=prod APP_DEBUG=0 php bin/console list --raw > $O/img.$2.l 2>&1; l=$?; echo "  $2: install --no-dev exit $i, cache:clear exit $k, list exit $l; missing: $(missing $O/img.$2.[icl]); APP_SECRET in .env: $(grep -E '^APP_SECRET=' .env | sed -E 's/=.+/=<value>/')"; eval "res_$2=$i$k$l"
+ [ $i = 0 ] || grep -iE 'not found|returned with error|\[KO\]|Error' $O/img.$2.i | grep -v '^{' | head -4 | cut -c1-250; [ $k = 0 ] || grep -vE '^ *$|^\{' $O/img.$2.c | head -6 | cut -c1-250; }
+old(){ # $1 name: a project from today's recipes whose symfony.lock lacks the two entries
+ cp -r $O/a $O/$1; cd $O/$1; cat $O/a.env.full > .env; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
+ python3 -I - <<'X'
+import json
+j=json.load(open('symfony.lock')); [j.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; open('symfony.lock','w').write(json.dumps(j,indent=4)+'\n')
+X
+}
+upd(){ sed -i "s#$OLD#$NEW#" composer.json; mv vendor $O/v.$1; c update > $O/$1.u 2>&1; echo "  $1: update exit $?, recipes configured $(grep -c Configuring $O/$1.u)"; grep -q Configuring $O/$1.u || fail "$1: no recipe was set up, so nothing is proven"; git diff --no-index --stat $O/a/.env.dev .env.dev 2>/dev/null | tail -1; }
+echo "== (d) an image built without a secret"; image a new_today; image b new_changed
+old e; image e existing_before; cd $O/e; upd e; image e existing_after
+old f; sed -i '/^APP_SECRET=/d' .env .env.dev; image f existing_without_secret_before; cd $O/f; upd f; image f existing_without_secret_after
+[ "$res_existing_before" = "$res_existing_after" ] || fail "an existing project behaves differently in an image"
+[ "$res_existing_without_secret_before" = "$res_existing_without_secret_after" ] || fail "an existing project without a secret behaves differently in an image"
+[ "$res_new_today" = "$res_new_changed" ] || echo "::warning::A new project built as an image without a secret: today $res_new_today, changed $res_new_changed"
+echo "== (e) the own secret of an existing project, before and after"
+own=0123456789abcdef0123456789abcdef; sec(){ for e in dev prod; do printf "$e "; APP_ENV=$e php -r 'require "vendor/autoload.php"; (new Symfony\Component\Dotenv\Dotenv())->bootEnv(".env"); echo ($_SERVER["APP_SECRET"]??"")===getenv("OWN")?"own":"OTHER";'; APP_ENV=$e php bin/console cache:clear > $O/sec 2>&1; printf " cache:clear exit $?; "; done; }
+export OWN=$own
+for w in env env_local server; do old g_$w; sed -i '/^APP_SECRET=/d' .env; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
+ x1=$(sec); upd g_$w; x2=$(sec); unset APP_SECRET; echo "  $w before: $x1"; echo "  $w after:  $x2"; [ "$x1" = "$x2" ] || fail "the secret in $w"; done
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
