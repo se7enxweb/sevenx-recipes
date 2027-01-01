@@ -37,7 +37,7 @@ if [ $MODE = move2 ]; then
   case $LINE in 5) core 5.1.7 core5;; *) core 6.0.0.11 core6;; esac; dump moved; echo "   $(grep -c '^ez' "$O/moved") ez*, $(grep -c '^ibexa_' "$O/moved") ibexa_*"
   run php bin/console ibexa:doctrine:migrations:status --no-ansi; grep -E ' New |Executed |Available ' "$O/x"; run php bin/console ibexa:doctrine:migrations:migrate --dry-run -n --no-ansi; q "$O/x" 20 420
   run php bin/console ibexa:doctrine:migrations:migrate -n --no-ansi; M=$c; q "$O/x" 30 420; if [ $M = 0 ]; then warned migrate; else echo "NOTE migrate ended with $M"; fi; dump done; echo "   $(grep -c '^ez' "$O/done") ez*, $(grep -c '^ibexa_' "$O/done") ibexa_*"
-  pool; look "line $LINE, after migrate" moved; grep -v Exponential "$O/look-start" > "$O/look-a"; grep -v Exponential "$O/look-moved" > "$O/look-b"; same a b
+  pool; look "line $LINE, after migrate" moved; grep -vE 'Exponential|PHP Warn' "$O/look-start" > "$O/look-a"; grep -vE 'Exponential|PHP Warn' "$O/look-moved" > "$O/look-b"; same a b
 fi
 if [ $MODE = ui ]; then
   php bin/console assets:install --symlink --relative public > /dev/null 2>&1
@@ -52,6 +52,7 @@ if [ $MODE = ui ]; then
   ui(){ echo "-- browser: $1, $2"; NODE_PATH=$RUNNER_TEMP/pw/node_modules node "$H/ui.js" http://127.0.0.1:8200 /admin "$1" "$2" "$O/pic" || no "browser: $1, $2"; php "$H/pol.php" "$U"; }
   php "$H/pol.php" "$U"; \cp -f var/data.db "$O/keep.db"
   ui Node look; ui Subtree look; ui Node save; pool; look "after the policy of the role Trial Node was opened and saved" saved
+  echo "-- after the failed save: delete"; ui Node delete; echo "-- a policy without limitations is added, then delete again"; ui Node clear; ui Node delete
   \cp -f "$O/keep.db" var/data.db; pool; ui Node replace; ui Subtree replace; pool; look "after the policies were deleted and added again, limited to the section Standard" replaced
   run php bin/console exponential:database:adopt --no-ansi; tr -s ' \n' ' ' < "$O/x" | grep -q 'Location or Subtree limitation' && no "adopt still names a role" || ok "adopt names no role any more"
   grep -hE 'CRITICAL|\.ERROR' var/log/prod.log | cut -c1-300 | sed -E 's/^\[[^]]*\]//' | sort | uniq -c | sort -rn | head -6

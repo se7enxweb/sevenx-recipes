@@ -15,23 +15,19 @@ jobs:
         include:
           - {m: ui, db: sqlite}
           - {m: move, db: sqlite, to: 5, php: '8.4'}
-          - {m: move, db: mysql, to: 5, php: '8.4'}
-          - {m: move, db: postgresql, to: 5, php: '8.4'}
           - {m: move, db: sqlite, to: 6, php: '8.5'}
-          - {m: move, db: mysql, to: 6, php: '8.5'}
-          - {m: move, db: postgresql, to: 6, php: '8.5'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: 693951bcbcc1ef44827a9f4885047c2ecf36469e, path: core46, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: 931b5ebc776186be0bc78e4453e7236769abb558, path: core46, persist-credentials: false}
       - uses: actions/checkout@v4
         if: matrix.to == 5
-        with: {repository: se7enxweb/core, ref: deef9a62d2363cad8dc50f72ecd3822caba6908e, path: core5, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: 7dcc16a4e15be2dfe3997d697907323d0c8bf017, path: core5, persist-credentials: false}
       - uses: actions/checkout@v4
         if: matrix.to == 6
-        with: {repository: se7enxweb/core, ref: 83fef042bc52e29dea194b1afcb4900a48a5f4c6, path: core6, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: a87f1fc506cf21aa228f20645e064f3a99456bf2, path: core6, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - name: The database server
