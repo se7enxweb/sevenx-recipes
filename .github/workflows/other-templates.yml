@@ -46,6 +46,7 @@ jobs:
       matrix:
         include:
           - {s: '5.0', v: '5.0.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
+          - {s: '5.1', v: '5.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
