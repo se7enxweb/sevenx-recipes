@@ -1,47 +1,45 @@
-name: The icons of the administration and of the custom tags
+name: Update of site-bundle over a built production container
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
 jobs:
-  assets:
-    name: Legacy ${{ matrix.b }}
+  update:
+    name: ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {b: 6.x, base: 14797c1be13f9d9670c84138037b0f94e307f6db, head: ece806665b5c175f22d08081533d3b9fbcddffab, sb: 7ef5533adb330cf6b596e6426e6de64b3e7fc4bf, v: 6.0.4, php: '8.4'}
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', APP_ENV: dev, SERVER_ENVIRONMENT: dev}
+          - {n: 'v5.0.11, Legacy v5.0.3.17', t: exponential-platform-legacy, v: 'v5.0.3.17', b: '5.0.x', l: 'v5.0.10', x: '5.0.11', q: '-', w: exponential-oss, a: /admin, php: '8.3', node: '24', tb: 'no'}
+          - {n: 'v6.0.4, Legacy v6.0.0.4', t: exponential-platform-legacy, v: 'v6.0.0.4', b: '6.x', l: 'v6.0.3', x: '6.0.4', q: '-', w: exponential-oss, a: /admin, php: '8.4', node: '24', tb: 'no'}
+          - {n: 'v6.0.4, Nexus v6.0.0.5', t: exponential-platform-nexus, v: 'v6.0.0.5', b: '6.x', l: 'v6.0.3', x: '6.0.4', q: '-', w: exponential-media, a: /adminui, php: '8.4', node: '24', tb: 'no'}
+          - {n: 'v5.1.5, Nexus 1.3.0.21', t: exponential-platform-nexus, v: '1.3.0.21', b: '5.1.x', l: 'v5.1.4', x: '5.1.5', q: '-', w: exponential-media, a: /adminui, php: '8.4', node: '24', tb: 'no'}
+          - {n: 'v3.2.1.3, Nexus 1.3.0.21 with this line', t: exponential-platform-nexus, v: '1.3.0.21', b: '3.2.1.x', l: 'v3.2.1.2', x: '3.2.1.3', q: '~3.2.1.2', w: exponential-media, a: /adminui, php: '8.4', node: '24', tb: 'yes'}
+          - {n: 'v3.3.14, Legacy v4.6.23.18', t: exponential-platform-legacy, v: 'v4.6.23.18', b: '3.3.x', l: 'v3.3.13', x: '3.3.14', q: '-', w: exponential-oss, a: /admin, php: '8.3', node: '20', tb: 'no'}
+          - {n: '3.0.10, Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', b: '3.x', l: '3.0.9', x: '3.0.10', q: '-', w: exponential-media, a: /adminui, php: '8.3', node: '20', tb: 'no'}
+          - {n: '3.4.0.2, Nexus v1.2.0.18 with ^3.4', t: exponential-platform-nexus, v: 'v1.2.0.18', b: '3.x', l: '3.4.0.1', x: '3.4.0.2', q: '^3.4', w: exponential-media, a: /adminui, php: '8.3', node: '20', tb: 'no'}
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-legacy, ref: '${{ matrix.base }}', path: p, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/site-bundle, ref: '${{ matrix.sb }}', path: sb, persist-credentials: false}
+        with: {repository: se7enxweb/site-bundle, ref: '${{ matrix.b }}', path: sb, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - uses: actions/setup-node@v4
-        with: {node-version: '24'}
+        with: {node-version: '${{ matrix.node }}'}
       - name: A browser
         run: |
           corepack enable || npm install -g yarn
           mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
           { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
           npx playwright --version
-      - name: The project with the packages of its lock file
+      - name: Update and look
         env: {COMPOSER_NO_AUDIT: '0'}
-        working-directory: p
-        run: |
-          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"'; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
-          composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
-      - name: Before and after
-        env: {COMPOSER_NO_AUDIT: '0'}
-        working-directory: p
-        run: bash ../trial/trial/icons.sh ${{ matrix.head }} ${{ matrix.v }}
+        run: bash trial/trial/up.sh ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.l }} ${{ matrix.x }} '${{ matrix.q }}' ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.tb }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'icons-${{ matrix.b }}', path: '${{ runner.temp }}/o/pic.*'}
+        with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic.*'}
