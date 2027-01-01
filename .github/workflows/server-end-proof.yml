@@ -32,7 +32,7 @@ jobs:
       run: |
         mkdir -p project/public project/var
         echo '<?php echo "ok\n";' > project/public/index.php
-        echo '<?php function crash_now() { posix_kill(getpid(), SIGSEGV); usleep(1000000); } crash_now();' > project/public/crash.php
+        echo '<?php function crash_now() { posix_kill(getpid(), 11); usleep(1000000); } crash_now();' > project/public/crash.php
     - name: Start the web server
       run: |
         ulimit -c unlimited || true
@@ -43,7 +43,7 @@ jobs:
       run: test "$(curl -s http://127.0.0.1:8080/)" = ok
     - name: The crash
       if: matrix.case == 'crash'
-      run: 'curl -s -m 60 http://127.0.0.1:8080/crash.php || echo "no answer: curl $?"'
+      run: 'curl -s -m 60 http://127.0.0.1:8080/crash.php || echo "no answer: curl $?"; grep -h crash.php project/var/server.log'
     - name: How the web server ended
       id: ended
       if: always()
