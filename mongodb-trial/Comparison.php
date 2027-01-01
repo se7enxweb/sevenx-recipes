@@ -234,7 +234,8 @@ final class Comparison
 
     private static function keyOf(array $fields, array $key, array $taken): string
     {
-        $key = $key ?: (isset($fields['id']) ? ['id'] : ['_id']);
+        // The platform adds the index PRIMARY to the collection of the files, the key is the same without it
+        $key = $key ?: [isset($fields['id']) ? 'id' : (isset($fields['name_hash']) ? 'name_hash' : '_id')];
         $values = [];
         foreach ($key as $name) {
             $value = $fields[$name] ?? null;

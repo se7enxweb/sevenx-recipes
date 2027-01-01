@@ -85,6 +85,7 @@ final readonly class PlatformCalls
             $field = $service->newFieldDefinitionCreateStruct($name, $type);
             $field->names = [$main => ucfirst($name)];
             $field->position = ++$position;
+            $field->isTranslatable = true;
             $create->addFieldDefinition($field);
         }
         $draft = $service->createContentType($create, [$service->loadContentTypeGroupByIdentifier('Content')]);

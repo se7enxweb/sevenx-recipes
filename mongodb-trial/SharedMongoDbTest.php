@@ -387,7 +387,7 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
     private function install(string $url): string
     {
         $process = new Process(
-            [PHP_BINARY, __DIR__ . '/console.php', 'exponential:install', 'exponential-oss', '--no-interaction'],
+            [PHP_BINARY, __DIR__ . '/console.php', 'exponential:install', 'exponential-oss', '--skip-indexing', '--no-interaction'],
             null,
             ['DATABASE_URL' => $url],
             null,

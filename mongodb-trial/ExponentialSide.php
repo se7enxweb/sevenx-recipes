@@ -83,8 +83,12 @@ final class ExponentialSide
         $from = in_array($code, $object->availableLanguages(), true) ? $code : $object->initialLanguageCode();
         $version = $object->createNewVersionIn($code, $from);
         $this->write($version, $code, $values);
+        // The editor names the draft when it is stored
+        $object = $this->object($id);
+        $number = (int)$version->attribute('version');
+        $object->setName($object->contentClass()->contentObjectName($object, $number, $code), $number, $code);
 
-        return (int)$version->attribute('version');
+        return $number;
     }
 
     public function publish(int $id, int $version): bool
