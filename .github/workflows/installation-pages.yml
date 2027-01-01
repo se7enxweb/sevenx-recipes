@@ -1,4 +1,4 @@
-name: New locks, the recipes with hidden tables, Nexus 1.3 and its migrations
+name: The jwt lines of the templates, new projects that hide the tables of the platform, Nexus 1.3 and its migrations
 on:
   push:
     branches: [installation-pages-trial]
@@ -12,12 +12,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include:
-          - {n: starter-main, r: exponential-platform-dxp-starter, ref: main, php: '8.3'}
-          - {n: starter-2.x, r: exponential-platform-dxp-starter, ref: 2.x, php: '8.4'}
-          - {n: nexus-1.3, r: exponential-platform-nexus, ref: 1.3.0.x, php: '8.4'}
-          - {n: nexus-1.2, r: exponential-platform-nexus, ref: 1.2.0.x, php: '8.2'}
+          - {n: nexus-1.3-bridge, r: exponential-platform-nexus, ref: packages-1.3.0.22, php: '8.4'}
+          - {n: legacy-5.x, r: exponential-platform-legacy, ref: 5.x, php: '8.3'}
     steps: &steps
       - uses: actions/checkout@v4
         with: {path: trial}
@@ -49,11 +48,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
-          - {s: 'rc.sh exponential-platform-dxp-skeleton:3.0.0.2', php: '8.4'}
-          - {s: 'rc.sh exponential-platform-dxp-skeleton:2.0.0.11', php: '8.3'}
-          - {s: 'rc.sh exponential-platform-v4x-dxp-skeleton:1.0.0.7', php: '8.3'}
           - {s: 'b13.sh sqlite', php: '8.4', db: sqlite}
           - {s: 'b13.sh mysql', php: '8.4', db: mysql}
           - {s: 'b13.sh postgresql', php: '8.4', db: postgresql}

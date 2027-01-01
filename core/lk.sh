@@ -9,6 +9,9 @@ case $N in
   starter-*) P="$C twig/twig lcobucci/jwt"; [ -d vendor ] || no "no vendor" ;;
   nexus-1.3) run composer install --no-progress --no-ansi --no-scripts; must install; run composer require 'se7enxweb/layouts-core:~2.0.3' --no-update --no-ansi; must require
     P="se7enxweb/layouts-core netgen/layouts-core se7enxweb/ibexa-site-api se7enxweb/site-bundle se7enxweb/sevenx_exponential_platform_v5_database_translator $C se7enxweb/tagsbundle twig/twig twig/intl-extra lcobucci/jwt" ;;
+  nexus-1.3-bridge) run composer install --no-progress --no-ansi --no-scripts; must install; P="se7enxweb/legacy-bridge" ;;
+  legacy-5.x) run composer install --no-progress --no-ansi --no-scripts; must install
+    P="se7enxweb/legacy-bridge $C lcobucci/jwt se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/tagsbundle se7enxweb/site-bundle" ;;
   nexus-1.2) run composer install --no-progress --no-ansi --no-scripts; must install
     P="$C se7enxweb/exponential-platform-dxp se7enxweb/tagsbundle se7enxweb/fieldtype-richtext se7enxweb/rest se7enxweb/core-persistence se7enxweb/i18n se7enxweb/richtext-datatype-bundle se7enxweb/jwt twig/twig twig/intl-extra" ;;
 esac

@@ -8,7 +8,8 @@ run composer create-project se7enxweb/exponential-platform-nexus:1.3.0.21 p --no
 { echo APP_ENV=prod; echo "APP_SECRET=$(openssl rand -hex 16)"; echo "DATABASE_URL=\"$U\""; echo MESSENGER_TRANSPORT_DSN=sync://; echo MAILER_DSN=null://null; echo SEARCH_ENGINE=legacy; echo "JWT_PASSPHRASE=$(openssl rand -hex 16)"; } >> .env.local; export APP_ENV=prod APP_DEBUG=0
 for m in public/build public/assets/build public/assets/app/build; do [ -e $m/manifest.json ] || { mkdir -p $m; echo "{}" > $m/manifest.json; }; done
 run php bin/console exponential:install exponential-media -n; must "database installed by 1.3.0.21"
-run composer update $C se7enxweb/tagsbundle --with-dependencies --no-progress --no-ansi; must "composer update"; composer show $C | sed -n 's/^versions/   core/p'
+cp config/bundles.php "$O/bundles.before"
+run composer update se7enxweb/ibexa-site-api se7enxweb/legacy-bridge $C se7enxweb/tagsbundle se7enxweb/site-bundle lcobucci/jwt --with-dependencies --no-progress --no-ansi; must "composer update"; grep -E '^  - (Upgr|Down|Inst|Remov)' "$O/x" | sort -u | cut -c1-140; for p in $C se7enxweb/legacy-bridge se7enxweb/ibexa-site-api lcobucci/jwt; do echo "   $p $(composer show $p | sed -n 's/^versions//p')"; done; diff "$O/bundles.before" config/bundles.php && echo "   config/bundles.php is unchanged"
 run php bin/console cache:clear; must cache:clear
 dump(){ php "$H/dump.php" "$U" > "$O/$1"; echo "   $1: $(wc -l < "$O/$1") tables"; }; project(){ for x in "doctrine:migrations:status" "doctrine:migrations:list" "kaliop:migration:status"; do echo "# $x"; php bin/console $x -n --no-ansi 2>&1 | grep -v '^ *{"message"'; echo "exit ${PIPESTATUS[0]}"; done > "$O/$1"; grep '^exit' "$O/$1" | tr '\n' ' '; echo; }
 project lists-before; dump start; run php bin/console ibexa:doctrine:migrations:status; q "$O/x" 3
