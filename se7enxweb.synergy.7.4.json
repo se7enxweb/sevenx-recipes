@@ -44,7 +44,8 @@
                 },
                 "dotenv": {
                     "dev": {
-                        "APP_SECRET": "%generate(secret)%"
+                        "#1": "Generated for this project, used only while APP_SECRET is not set",
+                        "APP_SECRET_GENERATED": "%generate(secret)%"
                     }
                 }
             },
@@ -66,7 +67,7 @@
                     "executable": false
                 },
                 "config\/packages\/framework.yaml": {
-                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApmcmFtZXdvcms6CiAgICBzZWNyZXQ6ICclZW52KEFQUF9TRUNSRVQpJScKCiAgICAjIE5vdGUgdGhhdCB0aGUgc2Vzc2lvbiB3aWxsIGJlIHN0YXJ0ZWQgT05MWSBpZiB5b3UgcmVhZCBvciB3cml0ZSBmcm9tIGl0LgogICAgc2Vzc2lvbjogdHJ1ZQoKICAgICNlc2k6IHRydWUKICAgICNmcmFnbWVudHM6IHRydWUKCndoZW5AdGVzdDoKICAgIGZyYW1ld29yazoKICAgICAgICB0ZXN0OiB0cnVlCiAgICAgICAgc2Vzc2lvbjoKICAgICAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5tb2NrX2ZpbGUK",
+                    "contents": "IyBzZWUgaHR0cHM6Ly9zeW1mb255LmNvbS9kb2MvY3VycmVudC9yZWZlcmVuY2UvY29uZmlndXJhdGlvbi9mcmFtZXdvcmsuaHRtbApmcmFtZXdvcms6CiAgICBzZWNyZXQ6ICclZW52KEFQUF9TRUNSRVQpJScKCiAgICAjIE5vdGUgdGhhdCB0aGUgc2Vzc2lvbiB3aWxsIGJlIHN0YXJ0ZWQgT05MWSBpZiB5b3UgcmVhZCBvciB3cml0ZSBmcm9tIGl0LgogICAgc2Vzc2lvbjogdHJ1ZQoKICAgICNlc2k6IHRydWUKICAgICNmcmFnbWVudHM6IHRydWUKCndoZW5AZGV2OgogICAgcGFyYW1ldGVyczoKICAgICAgICAjIEdlbmVyYXRlZCBieSBDb21wb3NlciBpbiAuZW52LmRldi4gSXQgY291bnRzIG9ubHkgd2hpbGUgQVBQX1NFQ1JFVCBpcyBub3Qgc2V0IGFueXdoZXJlCiAgICAgICAgYXBwX3NlY3JldF9nZW5lcmF0ZWQ6ICclZW52KEFQUF9TRUNSRVRfR0VORVJBVEVEKSUnCiAgICBmcmFtZXdvcms6CiAgICAgICAgc2VjcmV0OiAnJWVudihkZWZhdWx0OmFwcF9zZWNyZXRfZ2VuZXJhdGVkOkFQUF9TRUNSRVQpJScKCndoZW5AdGVzdDoKICAgIGZyYW1ld29yazoKICAgICAgICB0ZXN0OiB0cnVlCiAgICAgICAgc2Vzc2lvbjoKICAgICAgICAgICAgc3RvcmFnZV9mYWN0b3J5X2lkOiBzZXNzaW9uLnN0b3JhZ2UuZmFjdG9yeS5tb2NrX2ZpbGUK",
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
@@ -162,7 +163,7 @@
                     "executable": false
                 }
             },
-            "ref": "e9cced994d7e9d057eab7b13201c5fde60702dfe"
+            "ref": "0b40d7e74362c27e4f1c168d64b31b320e77272b"
         }
     }
 }
