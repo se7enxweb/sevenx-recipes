@@ -38,6 +38,7 @@ for name,start,prefix,login in areas:
     t=time.time(); todo=list(known[name]) if known else [start]; seen=set(todo); done=[]; codes={}
     while todo and len(done)<limit and time.time()-t<420:
         p=todo.pop(0); c,u,h=get(B+p); done.append(p); codes[c]=codes.get(c,0)+1
+        if c>=400 and not known: print('   ANSWER',c,p,'|',' '.join(re.sub(r'<(style|script)\b.*?</\1>|<[^>]*>',' ',h,flags=re.S).split())[:160])
         if known: continue
         for l in re.findall(r'<a\b[^>]*href="([^"#]+)',h,re.I):
             x=urllib.parse.urlsplit(urllib.parse.urljoin(u,html.unescape(l)))

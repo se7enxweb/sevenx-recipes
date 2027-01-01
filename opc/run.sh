@@ -36,6 +36,5 @@ one() { # <name> <memory> <strings> <files> <passes>
   kill "$p"; wait "$p" 2>/dev/null; sleep 1; grep -viE 'notice' "$w/fpm.log" | tail -n 3
 }
 one first 512 64 100000 1
-one default 128 8 10000 2
-one proposed 512 64 20000 2
+echo "##### errors"; grep -hE 'CRITICAL|"level":500|level_name":"(CRITICAL|ERROR)|Uncaught' "$w/fpm.log" "$w"/out-*.log var/log/prod.log 2>/dev/null | sed 's/.*said into stderr: //' | cut -c1-900 | sort -u | head -15
 tail -n 5 "$w/nginx.log"; grep -hE 'CRITICAL' var/log/prod.log 2>/dev/null | cut -c1-300 | sort | uniq -c | sort -rn | head -5; true
