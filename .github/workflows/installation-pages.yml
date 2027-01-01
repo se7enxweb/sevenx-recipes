@@ -94,13 +94,16 @@ jobs:
     - name: The sign-in page of the administration, dev
       run: bash trial/signin/signin.sh dev 8080
     - name: The same in prod
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
       run: |
-        sed -i '/^APP_ENV=/d;/^SERVER_ENVIRONMENT=/d' .env.local
-        export APP_ENV=prod APP_DEBUG=0 SERVER_ENVIRONMENT=prod
-        cp -n config/app/server/dev/* config/app/server/prod/ 2>/dev/null || true
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        cp var/data_dev.db var/data_prod.db
+        yarn build:prod
         php bin/console cache:clear
-        nohup php -S 127.0.0.1:8081 -t public public/index.php > var/server-prod.log 2>&1 &
-        sleep 5
+        nohup php -d max_execution_time=240 -S 127.0.0.1:8081 -t public public/index.php > var/server-prod.log 2>&1 &
+        for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
         bash trial/signin/signin.sh prod 8081
     - uses: actions/upload-artifact@v4
       if: always()
