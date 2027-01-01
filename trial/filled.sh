@@ -28,7 +28,7 @@ echo "== filled in by the site"; for k in $P; do echo "  $k: $(awk -v k=$k '$2==
 [ -s $O/filled ] || fail "nothing was filled in"
 [ -d .git ] || git init -q .; printf '\n/vendor/\n/var/\n' >> .gitignore; git add . > /dev/null 2>&1; $G commit -qm project; B=$(git rev-parse HEAD)
 for w in today changed; do git reset -q --hard $B; [ $w = today ] && X=--reset || { X=; sed -i "s#$OLD#$NEW#" composer.json; git add .; $G commit -qm recipes; }
- echo "== recipes:install --force, $w"; for k in $P; do [ -d vendor/se7enxweb/$k ] || { echo "  $k: not installed here"; continue; }
+ echo "== recipes:install --force, $w"; for k in $P; do composer show --locked se7enxweb/$k > /dev/null 2>&1 || { echo "  $k: not installed here"; continue; }
   composer recipes:install se7enxweb/$k --force $X -n --no-ansi > $O/l 2>&1; q=$?; echo "  $k: exit $q, configured $(grep -c Configuring $O/l)"; [ $q = 0 ] || fail "$w $k"; git add . > /dev/null 2>&1; $G commit -qm force > /dev/null 2>&1; done
  python3 - $O/filled > $O/r.$w <<'X'
 import os,sys
