@@ -1,5 +1,5 @@
 name: Cache invalidation of the older branches
-'on':
+on:
   push:
     branches:
     - older-branches-trial
