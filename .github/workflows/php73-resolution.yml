@@ -1,0 +1,21 @@
+name: Packages of Platform 3.3 on PHP 7.3
+on:
+  push:
+    branches: [php73-resolution-trial]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: {php: ['7.3', '7.4']}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, zip, sodium, pdo_sqlite, pdo_mysql', tools: composer}
+      - run: |
+          curl -sf https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/3.x/composer.json > core/legacy33.json
+          cd core; bash res.sh
