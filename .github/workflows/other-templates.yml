@@ -12,7 +12,7 @@ jobs:
   project:
     name: ${{ matrix.repo }} ${{ matrix.branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -21,7 +21,12 @@ jobs:
           - {repo: exponential-platform-legacy, branch: v3.3.44.23, php: '8.3'}
           - {repo: exponential-platform-legacy, branch: 5.x, php: '8.4'}
           - {repo: exponential-platform-legacy, branch: 6.x, php: '8.4'}
+          - {repo: exponential-platform-legacy, branch: v3.3.44.17, php: '8.3'}
           - {repo: exponential-platform-nexus, branch: 1.1.0.x, php: '8.0'}
+          - {repo: exponential-platform-nexus, branch: v1.1.0.15, php: '8.0'}
+          - {repo: exponential-platform-nexus, branch: v1.1.0.16, php: '8.0'}
+          - {repo: exponential-platform-nexus, branch: v1.2.0.8, php: '8.3'}
+          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
           - {repo: exponential-platform-nexus, branch: 1.2.0.x, php: '8.3'}
           - {repo: exponential-platform-nexus, branch: 1.3.0.x, php: '8.4'}
           - {repo: exponential-platform-nexus, branch: 6.x, php: '8.4'}
@@ -49,4 +54,4 @@ jobs:
       - name: New project, recipes of today and changed recipes
         run: |
           set -o pipefail
-          bash trial/trial/others.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 5173fcb7984406243f0332d34ccdb79d0ea6eb26 2>&1 | tee "$GITHUB_WORKSPACE/others.log"
+          bash trial/trial/others.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 5173fcb7984406243f0332d34ccdb79d0ea6eb26 f4c8dd793753ae2d89b1ef24b82506ca8e1c4928 c3909b548c66970f58ec5fd75d97836eca3dc9b0 2>&1 | tee "$GITHUB_WORKSPACE/others.log"
