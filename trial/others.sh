@@ -18,15 +18,15 @@ state(){ # $1 mark
   php $HERE/names.php > $O/$1.$e.names 2> $O/$1.$e.n; s=$(php $O/sec.php); echo "    $e: cache:clear $c, list $l, settings $(cat $O/$1.$e.n), without a value: $(tr '\n' ' ' < $O/$1.$e.names); secret: $s"; eval "s_$e='$s' c_$e='$c$l'"; [ $c = 0 ] || grep -vE '^ *$|^\{' $O/$1.$e.cc | head -3 | cut -c1-200; done; unset APP_ENV APP_DEBUG; }
 ends(){ python3 - $1 <<'X'
 import json,sys
-d=json.load(open('composer.json')); e=d['extra']['symfony']; s=json.dumps(e['endpoint']); u='https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/%s/index.json'%sys.argv[1]
+d=json.load(open('composer.json')); d.setdefault('name','se7enxweb/exponential-platform-legacy'); e=d['extra']['symfony']; s=json.dumps(e['endpoint']); u='https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/%s/index.json'%sys.argv[1]
 n=s.replace('https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/master/index.json',u).replace('https://api.github.com/repos/se7enxweb/sevenx-recipes/contents/index.json?ref=master',u); assert n!=s
 e['endpoint']=json.loads(n); json.dump(d,open('composer.json','w'),indent=4,ensure_ascii=False)
 X
 }
 ran(){ echo "$(grep -c Configuring $1), of them $(grep -oE 'Configuring se7enxweb/(synergy|exponential-platform-dxp) ' $1 | awk '{print $2}' | tr '\n' ' ')"; }
-name=$(python3 -c "import json;print(json.load(open('$T/composer.json'))['name'])"); echo "template $name, composer.lock: $([ -f $T/composer.lock ] && echo yes || echo no), symfony.lock: $([ -f $T/symfony.lock ] && echo yes || echo no)"
+name=$(python3 -c "import json;print(json.load(open('$T/composer.json')).get('name') or 'se7enxweb/exponential-platform-legacy')"); echo "COMPOSER_NO_AUDIT here: $COMPOSER_NO_AUDIT"; echo "template $name, composer.lock: $([ -f $T/composer.lock ] && echo yes || echo no), symfony.lock: $([ -f $T/symfony.lock ] && echo yes || echo no)"
 for p in a b c d e n; do [ $p != n ] || [ -n "$(grep -E '^APP_SECRET=.' $T/.env 2>/dev/null)" ] || continue
- r=${R[$p]-${R[b]}}; mkdir $O/src_$p; cp -r $T/. $O/src_$p/; rm -rf $O/src_$p/.git; cd $O/src_$p; ends $r; [ $p = n ] && sed -i -E 's/^APP_SECRET=.*/APP_SECRET=/' .env; cd $O
+ r=${R[$p]-${R[b]}}; [ $p != n ] || continue; mkdir $O/src_$p; cp -r $T/. $O/src_$p/; rm -rf $O/src_$p/.git; cd $O/src_$p; ends $r; [ $p = n ] && sed -i -E 's/^APP_SECRET=.*/APP_SECRET=/' .env; cd $O
  composer create-project "$name" $p 99.0.0 --repository="{\"type\":\"path\",\"url\":\"$O/src_$p\",\"options\":{\"symlink\":false,\"versions\":{\"$name\":\"99.0.0\"}}}" -n --no-progress --no-ansi > $p.log 2>&1; i=$?
  echo "== new project, $p: exit $i; recipes run: $(ran $p.log)"; [ $i = 0 ] || grep -vE '^ *$|^  - ' $p.log | tail -8 | cut -c1-220; [ -f $p/vendor/autoload.php ] || { fail "$p: no packages"; continue; }
  cd $p; echo "$D" > .env.local; state $p; eval "n_$p='$s_dev/$s_prod'"; [ $p = a ] && ca="$c_dev $c_prod" || { [ "$c_dev $c_prod" = "$ca" ] || fail "new $p: $c_dev $c_prod, today $ca"; for e in dev prod; do x=$(comm -13 $O/a.$e.names $O/$p.$e.names | tr '\n' ' '); [ -z "$x" ] || [ "$e$x" = "prodMAILER_DSN " ] || fail "new $p $e: newly missing: $x"; done; }

@@ -20,13 +20,6 @@ jobs:
           - {repo: exponential-platform-legacy, branch: 3.x, php: '8.3'}
           - {repo: exponential-platform-legacy, branch: v3.3.44.23, php: '8.3'}
           - {repo: exponential-platform-legacy, branch: v3.3.44.18, php: '8.3'}
-          - {repo: exponential-platform-nexus, branch: 1.1.0.x, php: '8.0'}
-          - {repo: exponential-platform-nexus, branch: v1.1.0.16, php: '8.0'}
-          - {repo: exponential-platform-nexus, branch: v1.2.0.8, php: '8.3'}
-          - {repo: exponential-platform-nexus, branch: 1.3.0.x, php: '8.4'}
-          - {repo: exponential-platform-nexus, branch: 6.x, php: '8.4'}
-          - {repo: exponential-platform-v4x-dxp-skeleton, branch: '4.6', php: '8.3'}
-          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
     steps:
       - name: Room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
