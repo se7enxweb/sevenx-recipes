@@ -1,30 +1,72 @@
-name: Coding standard of the three branches
+name: Roles limited in state/assign, with the changed migration
 on:
   push:
     branches: [installation-pages-trial]
 permissions:
   contents: read
 jobs:
-  style:
-    name: ${{ matrix.c }}
+  trial:
+    name: ${{ matrix.m }} ${{ matrix.to }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {c: 83fef042bc52e29dea194b1afcb4900a48a5f4c6, b: 070f9b1406fea332d7957c7b72dae6a091521c08, php: '8.5'}
+          - {m: role, db: mysql}
+          - {m: role, db: postgresql}
+          - {m: ui, db: sqlite}
+          - {m: move, db: sqlite, to: 5, php: '8.4'}
+          - {m: move, db: mysql, to: 5, php: '8.4'}
+          - {m: move, db: postgresql, to: 5, php: '8.4'}
+          - {m: move, db: sqlite, to: 6, php: '8.5'}
+          - {m: move, db: mysql, to: 6, php: '8.5'}
+          - {m: move, db: postgresql, to: 6, php: '8.5'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', fetch-depth: 10, persist-credentials: false}
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/core, ref: 693951bcbcc1ef44827a9f4885047c2ecf36469e, path: core46, persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: matrix.to == 5
+        with: {repository: se7enxweb/core, ref: deef9a62d2363cad8dc50f72ecd3822caba6908e, path: core5, persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: matrix.to == 6
+        with: {repository: se7enxweb/core, ref: 83fef042bc52e29dea194b1afcb4900a48a5f4c6, path: core6, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl', ini-values: 'memory_limit=-1', tools: composer}
-      - env: {COMPOSER_NO_AUDIT: '0'}
-        run: composer update --no-progress --no-ansi 2>&1 | tail -12; test -x vendor/bin/php-cs-fixer
-      - name: Coding standard of the changed files
+        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - name: The database server
+        if: matrix.db != 'sqlite'
         run: |
-          git fetch -q --depth 10 origin ${{ matrix.b }}
-          git diff --name-only --diff-filter=AM ${{ matrix.b }} HEAD -- '*.php' > files; cat files; test -s files
-          vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --path-mode=intersection -- $(cat files)
-      - run: vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage
+          if [ ${{ matrix.db }} = mysql ]; then
+            docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
+            for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
+          else
+            docker run -d --name database -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
+            for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
+          fi
+          exit 1
+      - uses: actions/setup-node@v4
+        if: matrix.m == 'ui'
+        with: {node-version: '20'}
+      - name: A browser
+        if: matrix.m == 'ui'
+        run: |
+          corepack enable || npm install -g yarn
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          npx playwright --version
+      - name: On 4.6
+        env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/role.sh ${{ matrix.m }} ${{ matrix.db }}
+      - uses: shivammathur/setup-php@v2
+        if: matrix.m == 'move'
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - name: The same database on the next line
+        if: matrix.m == 'move'
+        env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/role.sh move2 ${{ matrix.db }} ${{ matrix.to }}
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.m == 'ui'
+        with: {name: pictures, path: '${{ runner.temp }}/o/pic'}
