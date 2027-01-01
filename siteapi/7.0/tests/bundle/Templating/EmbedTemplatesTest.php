@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\IbexaSiteApiBundle\Tests\Templating;
 
+use Netgen\Bundle\IbexaSiteApiBundle\Controller\Content\ViewController;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Extension\HttpKernelExtension;
@@ -71,6 +72,26 @@ final class EmbedTemplatesTest extends TestCase
 
         yield 'fallback to Site API' => ['content_view_fallback/to_site_api/embed.html.twig', 'ng_content'];
         yield 'fallback to the Platform' => ['content_view_fallback/to_ibexa/embed.html.twig', 'ibexa_content'];
+    }
+
+    /**
+     * A block that is included with ESI renders its embedded content inside a fragment. There, Symfony runs only
+     * controllers that are marked as such.
+     */
+    public function testTheControllerIsAllowedInFragments(): void
+    {
+        $container = new Container();
+        $container->set('ng_content', new ViewController());
+
+        $controller = (new ContainerControllerResolver($container))->getController(
+            new Request(attributes: [
+                '_controller' => 'ng_content::embedAction',
+                '_check_controller_is_allowed' => true,
+            ]),
+        );
+
+        self::assertIsArray($controller);
+        self::assertInstanceOf(ViewController::class, $controller[0]);
     }
 
     private function createTwig(RequestStack $requestStack, string $service): Environment
