@@ -1,17 +1,53 @@
 <?php // the Exponential 6 side: --do=state|lock --id=<object id>; also how the sub-items list shows it
 require_once 'autoload.php';
 $script = eZScript::instance( array( 'description' => 'lock check', 'use-session' => false, 'use-modules' => true, 'use-extensions' => true ) );
-$script->startup(); $o = $script->getOptions( '[do:][id:]', '', array() ); $script->initialize();
+$script->startup(); $o = $script->getOptions( '[do:][id:][user:]', '', array() ); $script->initialize();
 eZUser::setCurrentlyLoggedInUser( eZUser::fetch( 14 ), 14 );
 $object = eZContentObject::fetch( (int)$o['id'] );
 if ( !$object ) { echo "  Exponential 6: no object {$o['id']}\n"; $script->shutdown( 1 ); }
 $lockGroup = null;
+// the stored list of role limits is made anew, so that it belongs to the present name
+$h = eZExpiryHandler::instance(); $h->setTimestamp( 'state-limitations', time() + 5 ); $h->store();
 foreach ( eZContentObjectStateGroup::fetchByOffset( 100, 0 ) as $g )
 {
     echo '  Exponential 6, group ', $g->attribute( 'id' ), '=', $g->attribute( 'identifier' ), ', belongs to the system: ', $g->isInternal() ? 'yes' : 'no', "\n";
     if ( substr( $g->attribute( 'identifier' ), -5 ) === '_lock' ) $lockGroup = $g;
 }
 echo '  Exponential 6, limits offered for roles: ', implode( ', ', array_column( (array)eZContentObjectStateGroup::limitations(), 'name' ) ) ?: 'none', "\n";
+if ( $o['do'] === 'role' && $lockGroup )
+{
+    // a role as an earlier release could make it: content/read, limited to not locked content of a section
+    $role = eZRole::fetchByName( 'Lock check role' );
+    if ( !$role )
+    {
+        $role = eZRole::create( 'Lock check role' ); $role->store(); $id = (int)$lockGroup->stateByIdentifier( 'not_locked' )->attribute( 'id' );
+        $role->appendPolicy( 'content', 'read', array( 'StateGroup_' . $lockGroup->attribute( 'identifier' ) => array( $id ), 'Section' => array( 1 ) ) );
+        echo 'role ', $role->attribute( 'id' ), "\n";
+    }
+    foreach ( eZRole::fetch( $role->attribute( 'id' ) )->policyList() as $p )
+    {
+        $l = array(); foreach ( $p->limitationList() as $x ) $l[] = $x->attribute( 'identifier' ) . '=' . $x->allValuesAsString();
+        sort( $l ); echo '  Exponential 6, the role: ', $p->attribute( 'module_name' ), '/', $p->attribute( 'function_name' ), ' ', implode( '; ', $l ), "\n";
+    }
+}
+if ( $o['do'] === 'editor' && $lockGroup )
+{
+    $ids = array(); foreach ( $lockGroup->attribute( 'states' ) as $s ) $ids[$s->attribute( 'identifier' )] = (int)$s->attribute( 'id' );
+    $roles = array( 'any state' => array(), 'limited to the section' => array( 'Section' => array( (int)$object->attribute( 'section_id' ) ) ), 'limited to these new states' => array( 'NewState' => array_values( $ids ) ) );
+    foreach ( $roles as $name => $limit )
+    {
+        $role = eZRole::create( 'Lock check ' . $name ); $role->store(); $role->appendPolicy( 'state', 'assign', $limit ); $role->assignToUser( (int)$o['user'] );
+        eZUser::purgeUserCacheByUserId( (int)$o['user'] ); eZRole::expireCache(); eZUser::cleanup();
+        $u = eZUser::fetch( (int)$o['user'] ); eZUser::setCurrentlyLoggedInUser( $u, (int)$o['user'] );
+        $access = $u->hasAccessTo( 'state', 'assign' ); eZContentObject::clearCache(); $object = eZContentObject::fetch( (int)$o['id'] );
+        $may = array_map( 'intval', (array)$object->attribute( 'allowed_assign_state_id_list' ) );
+        eZContentOperationCollection::updateObjectState( $object->attribute( 'id' ), array( $ids['locked'] ) ); eZContentObject::clearCache(); $object = eZContentObject::fetch( (int)$o['id'] );
+        echo "  Exponential 6, editor, $name (access {$access['accessWord']}): lock offered: ", in_array( $ids['locked'], $may, true ) ? 'yes' : 'no', ', after the attempt: ', implode( ', ', $object->stateIdentifierArray() ), "\n";
+        eZUser::setCurrentlyLoggedInUser( eZUser::fetch( 14 ), 14 );
+        $object->assignState( eZContentObjectState::fetchById( $ids['not_locked'] ) );
+        eZRole::removeRole( $role->attribute( 'id' ) ); eZRole::expireCache();
+    }
+}
 if ( $o['do'] === 'lock' && $lockGroup )
     foreach ( $lockGroup->attribute( 'states' ) as $s )
         if ( $s->attribute( 'identifier' ) === 'locked' ) eZContentOperationCollection::updateObjectState( $object->attribute( 'id' ), array( $s->attribute( 'id' ) ) );

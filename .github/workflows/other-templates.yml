@@ -1,36 +1,69 @@
-name: The administration with the newest admin-ui-assets
+name: The name of the lock group in both kernels
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
+env:
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_MEMORY_LIMIT: '-1'
+  EXT: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
 jobs:
-  assets:
-    name: Legacy 5.x
+  update:
+    name: ${{ matrix.t }}, ${{ matrix.mode }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', APP_ENV: dev, SERVER_ENVIRONMENT: dev}
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql, postgresql]
+        t: [legacy, nexus]
+        mode: [5.x, 6.x, 1.3.0.x]
+        exclude:
+          - {t: legacy, mode: 1.3.0.x}
+          - {t: nexus, mode: 5.x}
+          - {t: nexus, mode: 6.x}
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-legacy, ref: d09c294e63619145e635a275434888c1370bb334, path: p, persist-credentials: false}
+        with:
+          repository: se7enxweb/exponential-platform-${{ matrix.t }}
+          ref: ${{ matrix.mode }}
+          path: p
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '24'}
-      - name: A browser
-        run: corepack enable; mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null; npm i playwright@1.56 > /dev/null 2>&1; npx playwright install --with-deps chromium > /dev/null 2>&1; ls node_modules | head -3
+        with: {php-version: "${{ matrix.mode == '5.x' && '8.3' || '8.4' }}", extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', coverage: none, tools: composer}
+      - name: Start the database
+        working-directory: p
+        run: |
+          case ${{ matrix.db }} in
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+              for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done
+              u='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) docker run -d --name db -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16
+              for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Uexponential -c 'SELECT 1' exponential >/dev/null 2>&1 && break; sleep 2; done
+              u='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8' ;;
+            sqlite) u="sqlite://localhost/$PWD/var/data_dev.db" ;;
+          esac
+          echo "PROBE_URL=$u" >> "$GITHUB_ENV"
+          [ ${{ matrix.db }} != sqlite ] || u='sqlite:///%kernel.project_dir%/var/data_dev.db'
+          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo "DATABASE_URL=\"$u\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
       - name: The project with the packages of its lock file
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
-        run: |
-          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"'; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
-          composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
-      - name: Build and load twice
+        run: composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
+      - name: The Exponential kernel of the pull request
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
-        run: bash ../trial/trial/assets.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: admin, path: '${{ runner.temp }}/o/pic.*'}
+        run: |
+          composer require "se7enxweb/exponential:dev-lock-group-names as dev-main" --no-progress --no-ansi > ../k.log 2>&1 || { tail -40 ../k.log; exit 1; }
+          grep -A12 '"name": "se7enxweb/exponential",' composer.lock | grep -q 47b0d94124110c1bf7075bef2ed3fbffc2fa6156 || { echo "::error::not the head of the pull request"; exit 1; }
+          echo "kernel of the pull request: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156"
+      - name: Update and compare
+        env: {COMPOSER_NO_AUDIT: '0'}
+        working-directory: p
+        run: bash ../trial/trial/lock.sh ${{ matrix.t }}
