@@ -1,4 +1,4 @@
-name: Nexus 1.3.0.22, lock and trial
+name: New locks, the recipes with hidden tables, Nexus 1.3 and its migrations
 on:
   push:
     branches: [installation-pages-trial]
@@ -7,51 +7,29 @@ permissions:
 env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
 jobs:
   lock:
+    name: lock ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - env: {COMPOSER_NO_AUDIT: '0'}
-        run: git config --global user.email t@example.com; git config --global user.name t; bash trial/core/nx.sh lock
-      - uses: actions/upload-artifact@v4
-        with: {name: lock, path: out}
-  trial:
-    needs: lock
-    name: ${{ matrix.m }}, ${{ matrix.db }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {m: update, db: sqlite}
-          - {m: update, db: mysql}
-    steps:
+          - {n: starter-main, r: exponential-platform-dxp-starter, ref: main, php: '8.3'}
+          - {n: starter-2.x, r: exponential-platform-dxp-starter, ref: 2.x, php: '8.4'}
+          - {n: nexus-1.3, r: exponential-platform-nexus, ref: 1.3.0.x, php: '8.4'}
+          - {n: nexus-1.2, r: exponential-platform-nexus, ref: 1.2.0.x, php: '8.2'}
+    steps: &steps
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: lock, path: out}
+        if: matrix.r
+        with: {repository: 'se7enxweb/${{ matrix.r }}', ref: '${{ matrix.ref }}', path: repo, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '24'}
-      - name: A browser
-        run: |
-          corepack enable || npm install -g yarn
-          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
-          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
-          npx playwright --version
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - name: The database server
-        if: matrix.db != 'sqlite'
+        if: matrix.db == 'mysql' || matrix.db == 'postgresql'
         run: |
-          if [ ${{ matrix.db }} = mysql ]; then
+          if [ "${{ matrix.db }}" = mysql ]; then
             docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
             for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
           else
@@ -59,8 +37,24 @@ jobs:
             for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
-      - env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/nx.sh ${{ matrix.m }} ${{ matrix.db }}
+      - name: Run it
+        env: {COMPOSER_NO_AUDIT: '0', COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'}
+        run: git config --global user.email t@example.com; git config --global user.name t; bash trial/core/${{ matrix.s || format('lk.sh {0}', matrix.n) }}
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'pictures ${{ matrix.m }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
+        if: always() && matrix.r
+        with: {name: '${{ matrix.n }}', path: out}
+  other:
+    name: ${{ matrix.s }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {s: 'rc.sh exponential-platform-dxp-skeleton:3.0.0.2', php: '8.4'}
+          - {s: 'rc.sh exponential-platform-dxp-skeleton:2.0.0.11', php: '8.3'}
+          - {s: 'rc.sh exponential-platform-v4x-dxp-skeleton:1.0.0.7', php: '8.3'}
+          - {s: 'b13.sh sqlite', php: '8.4', db: sqlite}
+          - {s: 'b13.sh mysql', php: '8.4', db: mysql}
+          - {s: 'b13.sh postgresql', php: '8.4', db: postgresql}
+    steps: *steps
