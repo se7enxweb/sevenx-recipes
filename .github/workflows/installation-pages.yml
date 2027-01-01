@@ -6,111 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
-  nexus-6_x-sqlite-repair:
-    name: nexus-6.x exponential-oss
+  update-1_3_0_21:
+    name: update from 1.3.0.21
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       APP_ENV: dev
       SERVER_ENVIRONMENT: dev
       COMPOSER_NO_INTERACTION: '1'
+    defaults:
+      run:
+        working-directory: site
     steps:
-    - uses: actions/checkout@v4
-      with:
-        repository: se7enxweb/exponential-platform-nexus
-        ref: 6.x
-    - uses: actions/checkout@v4
-      with:
-        path: trial
-    - uses: shivammathur/setup-php@v2
-      env:
-        debug: false
-      with:
-        php-version: 8.5
-        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
-        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
-        coverage: none
-        tools: composer
-    - name: The security check of Composer stays on
-      run: |
-        # setup-php switches it off
-        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
-    - name: Keep a core dump if PHP crashes
-      run: |
-        mkdir -p "$RUNNER_TEMP/cores"
-        sudo sysctl -q -w kernel.core_pattern="$RUNNER_TEMP/cores/core.%p"
-    - name: PHP version
-      run: php -v | head -1
-    - name: Use SQLite
-      run: echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"' >> .env.local
-    - name: Composer install
-      run: |
-        echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
-        # A branch whose name contains "relock", or a tree without a lock file, resolves the
-        # dependencies afresh; the result and every file the Flex recipes wrote are kept as
-        # artifacts, so they can be committed together.
-        if [ -f composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
-          composer install --no-progress --no-scripts
-        else
-          composer update --no-progress --no-scripts
-          git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(ezpublish_legacy|src/ezpublish_legacy|node_modules)/' > "$RUNNER_TEMP/recipe-files.txt" || true
-          cat "$RUNNER_TEMP/recipe-files.txt"
-          tar czf "$RUNNER_TEMP/recipe-changes.tgz" -T "$RUNNER_TEMP/recipe-files.txt"
-        fi
-        for p in se7enxweb/exponential-platform-dxp se7enxweb/exponential-platform-dxp-core se7enxweb/synergy se7enxweb/legacy-bridge se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential-php-floor se7enxweb/layouts-ibexa se7enxweb/layouts-core se7enxweb/ibexa-site-api se7enxweb/site-bundle se7enxweb/tagsbundle; do composer show "$p" | grep -E '^versions' | sed "s#^#$p #"; done
-        ls ezpublish_legacy | head
-        test -f ezpublish_legacy/index.php
-        # user notifications work out of the box: symfony/notifier is installed with the project
-        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
-        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
-    - name: The corrected installer
-      run: cp -v trial/layouts/src/bundle/RepositoryInstaller/Installer/*.php vendor/se7enxweb/exponential-platform-dxp-core/src/bundle/RepositoryInstaller/Installer/
-    - name: Install the demo database
-      run: |
-        # the links first: the demo stores its pictures and files through them
-        php bin/install-legacy-links
-        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
-        php bin/console exponential:install exponential-oss --no-interaction
-    - name: Project scripts
-      run: |
-        php bin/console assets:install --symlink --relative public
-        php bin/console ezpublish:legacybundles:install_extensions --relative
-        php bin/console ngsite:symlink:project
-        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
-        php bin/console cache:clear -vvv
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '24'
-    - name: Front-end assets
-      run: |
-        corepack enable || npm install -g yarn
-        # package.json moved to the Ibexa 6 front-end config; yarn.lock follows once the line resolves
-        yarn install --non-interactive
-        composer run-script ibexa-assets
-        yarn build:dev
-    - name: Start the web server
-      run: |
-        ulimit -c unlimited || true
-        nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
-        for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-    - name: Languages
-      run: bash trial/oss/languages.sh
-    - name: Log
-      if: always()
-      run: grep -hE 'CRITICAL|ERROR' var/log/*.log | cut -c1-400 | sort -u | tail -n 8 || true
-  nexus-1_3_0_x-sqlite-repair:
-    name: nexus-1.3.0.x exponential-oss
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      APP_ENV: dev
-      SERVER_ENVIRONMENT: dev
-      COMPOSER_NO_INTERACTION: '1'
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        repository: se7enxweb/exponential-platform-nexus
-        ref: 1.3.0.x
     - uses: actions/checkout@v4
       with:
         path: trial
@@ -122,9 +29,15 @@ jobs:
         coverage: none
         tools: composer
     - name: The security check of Composer stays on
+      working-directory: .
       run: |
         # setup-php switches it off
         echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: A project made from 1.3.0.21
+      working-directory: .
+      run: |
+        composer create-project --no-scripts --no-progress se7enxweb/exponential-platform-nexus:1.3.0.21 site
+        ls site/composer.lock
     - name: Keep a core dump if PHP crashes
       run: |
         mkdir -p "$RUNNER_TEMP/cores"
@@ -133,33 +46,16 @@ jobs:
       run: php -v | head -1
     - name: Use SQLite
       run: echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"' >> .env.local
-    - name: Composer install
+    - name: Secret and installed version
       run: |
         echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
-        # A branch whose name contains "relock", or a tree without a lock file, resolves the
-        # dependencies afresh; the result and every file the Flex recipes wrote are kept as
-        # artifacts, so they can be committed together (an install from a lock applies no
-        # recipes).
-        if [ -f composer.lock ] && [[ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" != *relock* ]]; then
-          composer install --no-progress --no-scripts
-        else
-          composer update --no-progress --no-scripts
-          git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(ezpublish_legacy|src/ezpublish_legacy|node_modules)/' > "$RUNNER_TEMP/recipe-files.txt" || true
-          cat "$RUNNER_TEMP/recipe-files.txt"
-          tar czf "$RUNNER_TEMP/recipe-changes.tgz" -T "$RUNNER_TEMP/recipe-files.txt"
-        fi
-        for p in se7enxweb/legacy-bridge se7enxweb/exponential se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential-php-floor mcp/sdk netgen/layouts-ibexa; do composer show "$p" | grep -E '^versions' | sed "s#^#$p #"; done
-        ls ezpublish_legacy | head
-        test -f ezpublish_legacy/index.php
-        # user notifications work out of the box: symfony/notifier is installed with the project
-        php -r 'require "vendor/autoload.php"; exit(interface_exists("Symfony\\Component\\Notifier\\Channel\\ChannelInterface") ? 0 : 1);'
-        test -d ezpublish_legacy/extension/sevenx_exponential_platform_v5_database_translator
+        composer show se7enxweb/ibexa-site-api | grep -E '^versions'
     - name: Install the demo database
       run: |
         # the links first: the demo stores its pictures and files through them
         php bin/install-legacy-links
         php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
-        php bin/console exponential:install exponential-oss --no-interaction
+        php bin/console exponential:install exponential-media --no-interaction
     - name: Project scripts
       run: |
         php bin/console assets:install --symlink --relative public
@@ -179,10 +75,171 @@ jobs:
     - name: Start the web server
       run: |
         ulimit -c unlimited || true
-        nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
+        nohup bash -c 'php -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
         for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
-    - name: Languages
-      run: bash trial/oss/languages.sh
+    - name: The project starts in production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        # production reads public/assets/app/build, the checks above built the development assets
+        yarn build:prod
+        php bin/console cache:clear
+        php bin/console about | grep -E 'Environment +prod'
+        ulimit -c unlimited || true
+        nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8081 -t public public/index.php > var/server-prod.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8081 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
+        for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
+        fail=0
+        for path in / /adminui/login /legacy_site/ /legacy_admin/user/login; do
+            code=$(curl -s -L -D var/prod-headers.txt -o var/prod.html -w '%{http_code}' "http://127.0.0.1:8081$path") || true
+            echo "production $path: HTTP $code"
+            if [ "$code" != 200 ]; then fail=1; head -c 800 var/prod.html; grep -hE 'CRITICAL|Uncaught' var/server-prod.log var/log/prod.log 2>/dev/null | tail -n 3 | cut -c1-1500 || true; fi
+            if grep -qi '^x-debug-token' var/prod-headers.txt; then echo "$path was answered in development mode"; fail=1; fi
+        done
+        exit $fail
+    - name: Embedded content before, the update command, embedded content after
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        bash "$GITHUB_WORKSPACE/trial/embed/embed.sh" http://127.0.0.1:8081 before
+        bash "$GITHUB_WORKSPACE/trial/update/update.sh"
+        php bin/console cache:clear
+        bash "$GITHUB_WORKSPACE/trial/embed/embed.sh" http://127.0.0.1:8081 after
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: update-1.3.0.21
+        path: ${{ runner.temp }}/embed
     - name: Log
       if: always()
       run: grep -hE 'CRITICAL|ERROR' var/log/*.log | cut -c1-400 | sort -u | tail -n 8 || true
+  update-1_3_0_15:
+    name: update from 1.3.0.15
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
+      COMPOSER_NO_INTERACTION: '1'
+    defaults:
+      run:
+        working-directory: site
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: trial
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: 8.5
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
+        ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+        coverage: none
+        tools: composer
+    - name: The security check of Composer stays on
+      working-directory: .
+      run: |
+        # setup-php switches it off
+        echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+    - name: A project made from 1.3.0.15
+      working-directory: .
+      run: |
+        composer create-project --no-scripts --no-progress se7enxweb/exponential-platform-nexus:1.3.0.15 site
+        ls site/composer.lock
+    - name: Keep a core dump if PHP crashes
+      run: |
+        mkdir -p "$RUNNER_TEMP/cores"
+        sudo sysctl -q -w kernel.core_pattern="$RUNNER_TEMP/cores/core.%p"
+    - name: PHP version
+      run: php -v | head -1
+    - name: Use SQLite
+      run: echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"' >> .env.local
+    - name: Secret and installed version
+      run: |
+        echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
+        composer show se7enxweb/ibexa-site-api | grep -E '^versions'
+    - name: Install the demo database
+      run: |
+        # the links first: the demo stores its pictures and files through them
+        php bin/install-legacy-links
+        php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+        php bin/console exponential:install exponential-media --no-interaction
+    - name: Project scripts
+      run: |
+        php bin/console assets:install --symlink --relative public
+        php bin/console ezpublish:legacybundles:install_extensions --relative
+        php bin/console ngsite:symlink:project
+        php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+        php bin/console cache:clear -vvv
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Front-end assets
+      run: |
+        corepack enable || npm install -g yarn
+        yarn install --frozen-lockfile --non-interactive
+        composer run-script ibexa-assets
+        yarn build:dev
+    - name: Start the web server
+      run: |
+        ulimit -c unlimited || true
+        nohup bash -c 'php -S 127.0.0.1:8080 -t public public/index.php > var/server.log 2>&1; status=$?; echo "$(date -u +%T) php -S 127.0.0.1:8080 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
+        for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+    - name: The project starts in production
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        # The development container never compiles what only production uses. The web server reads .env.local.
+        printf 'APP_ENV=prod\nAPP_DEBUG=0\n' >> .env.local
+        if [ -f var/data_dev.db ]; then cp var/data_dev.db var/data_prod.db; fi
+        # production reads public/assets/app/build, the checks above built the development assets
+        yarn build:prod
+        php bin/console cache:clear
+        php bin/console about | grep -E 'Environment +prod'
+        ulimit -c unlimited || true
+        nohup bash -c 'php -d max_execution_time=240 -S 127.0.0.1:8081 -t public public/index.php > var/server-prod.log 2>&1; status=$?; echo "$(date -u +%T) php -d max_execution_time=240 -S 127.0.0.1:8081 ended with exit status $status" >> "$RUNNER_TEMP/server-end.txt"' > /dev/null 2>&1 &
+        for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
+        fail=0
+        for path in / /adminui/login /legacy_site/ /legacy_admin/user/login; do
+            code=$(curl -s -L -D var/prod-headers.txt -o var/prod.html -w '%{http_code}' "http://127.0.0.1:8081$path") || true
+            echo "production $path: HTTP $code"
+            if [ "$code" != 200 ]; then fail=1; head -c 800 var/prod.html; grep -hE 'CRITICAL|Uncaught' var/server-prod.log var/log/prod.log 2>/dev/null | tail -n 3 | cut -c1-1500 || true; fi
+            if grep -qi '^x-debug-token' var/prod-headers.txt; then echo "$path was answered in development mode"; fail=1; fi
+        done
+        exit $fail
+    - name: Embedded content before, the update command, embedded content after
+      env:
+        APP_ENV: prod
+        APP_DEBUG: '0'
+      run: |
+        bash "$GITHUB_WORKSPACE/trial/embed/embed.sh" http://127.0.0.1:8081 before
+        bash "$GITHUB_WORKSPACE/trial/update/update.sh"
+        php bin/console cache:clear
+        bash "$GITHUB_WORKSPACE/trial/embed/embed.sh" http://127.0.0.1:8081 after
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: update-1.3.0.15
+        path: ${{ runner.temp }}/embed
+    - name: Log
+      if: always()
+      run: grep -hE 'CRITICAL|ERROR' var/log/*.log | cut -c1-400 | sort -u | tail -n 8 || true
+  deprecation:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: se7enxweb/ibexa-site-api
+        ref: embed-controller-7.0
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: 8.5
+        coverage: none
+    - run: |
+        export COMPOSER_NO_AUDIT=0
+        composer update --no-progress
+        vendor/bin/phpunit -c phpunit.xml --display-deprecations --display-phpunit-deprecations | tail -n 30
