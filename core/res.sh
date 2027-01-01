@@ -4,16 +4,18 @@ export COMPOSER_NO_AUDIT=0 COMPOSER_NO_INTERACTION=1 COMPOSER_MEMORY_LIMIT=-1; H
 run(){ echo "== $*"; c=0; "$@" > "$H/x" 2>&1 || c=$?; echo "   exit $c"; }; composer config -g --no-plugins allow-plugins true
 git clone -q -b php-7.3-3.4 https://github.com/se7enxweb/jwt jwt; git -C jwt log --format='%H %s' -1
 git clone -q -b 2.17 --depth 1 https://github.com/se7enxweb/FOSHttpCache fos; git -C fos log --format='%H %s' -1
-git clone -q -b 1.1.11 --depth 1 https://github.com/se7enxweb/flysystem fly 2>/dev/null; python3 -I - <<'P'
+git clone -q -b 1.1.11 --depth 1 https://github.com/se7enxweb/flysystem fly 2>/dev/null; git clone -q -b v0.13.15 --depth 1 https://github.com/se7enxweb/graphql-php gql 2>/dev/null; git clone -q -b v2.3.4 --depth 1 https://github.com/se7enxweb/psr-http-message-bridge psr 2>/dev/null
+python3 -I - <<'P'
 import json
-p='fly/composer.json'; d=json.load(open(p)); d.pop('replace'); d['provide']={'league/flysystem':'self.version'}; d['conflict']=dict(d.get('conflict') or {},**{'league/flysystem':'*'}); json.dump(d,open(p,'w'),indent=4)
+for k in('fly','gql','psr'):
+    p=k+'/composer.json'; d=json.load(open(p)); R=d.pop('replace'); d['provide']=dict(d.get('provide') or {},**R); d['conflict']=dict(d.get('conflict') or {},**{n:'*' for n in R}); json.dump(d,open(p,'w'),indent=4)
 P
 # project <dir> <with changed flysystem: 1/0> <require json> <config of Legacy 3.3: 1/0>
 project(){ python3 -I - "$@" <<'P'
 import json,sys,os
 d,fly,req,leg=sys.argv[1:]; h=os.getcwd(); os.makedirs(d+'/src')
 V={'jwt':('se7enxweb/jwt','3.4.7'),'fos':('se7enxweb/friendsofsymfony-http-cache','2.17.1.1')}
-if fly=='1': V['fly']=('se7enxweb/flysystem','1.1.12')
+if fly=='1': V.update(fly=('se7enxweb/flysystem','1.1.12'),gql=('se7enxweb/graphql-php','0.13.16'),psr=('se7enxweb/psr-http-message-bridge','2.3.5'))
 c={'allow-plugins':True}
 if leg=='1': c=json.load(open('legacy33.json'))['config']; c.pop('platform',None)
 o={'name':'example/project','type':'project','license':'proprietary','require':json.loads(req),'config':c,'minimum-stability':'stable','prefer-stable':True,'repositories':[{'type':'path','url':h+'/'+k,'options':{'symlink':False,'versions':{n:v}}} for k,(n,v) in V.items()]}
@@ -21,15 +23,15 @@ json.dump(o,open(d+'/composer.json','w'),indent=4)
 P
 }
 res(){ cd "$H/$2"; run composer update --no-install --no-plugins --no-scripts --no-ansi; if [ $c = 0 ]; then echo "RESULT $1: accepted"; else echo "RESULT $1: REFUSED"
-  echo "   because of advisories:"; grep -oE 'found [^ ]+ but these were not loaded, because they are affected by security advisories \([^)]*\)' "$H/x" | sed 's/ but these.*advisories/ :/' | sort -u | cut -c1-260; sed -n '/Problem/,$p' "$H/x" | grep -v 'affected by security' | cut -c1-260 | head -14; fi
+  sed -n '/Problem/,$p' "$H/x" | cut -c1-420 | head -16; fi
  [ -f composer.lock ] && { python3 -I -c "
 import json
 for p in json.load(open('composer.lock'))['packages']:
     if any(x in p['name'] for x in('jwt','http-cache','flysystem','twig','psr-http-message-bridge','graphql-php','ezplatform-kernel','synergy')): print('   ',p['name'],p['version'])"; composer audit --locked --no-ansi 2>&1 | grep -iE 'advisor' | head -2; }; cd "$H"; }
-K='"se7enxweb/ezplatform-kernel":"~1.3.47","se7enxweb/ezplatform-http-cache":"~2.3.19","se7enxweb/ezplatform-rest":"~1.3.0","se7enxweb/friendsofsymfony-http-cache":"~2.17.1.1","se7enxweb/jwt":"~3.4.7"'
+K='"se7enxweb/ezplatform-kernel":"~1.3.47","se7enxweb/ezplatform-http-cache":"~2.3.19","se7enxweb/ezplatform-rest":"~1.3.0","se7enxweb/friendsofsymfony-http-cache":"~2.17.1.1","se7enxweb/jwt":"~3.4.7","se7enxweb/twig":"~3.11.9 || ~3.19.6"'
 echo "#### B. kernel 1.3, NO exception list"
 project b0 0 "{$K}" 0; res "B packages as published" b0
-project b1 1 "{$K}" 0; res "B flysystem with provide" b1
+project b1 1 "{$K}" 0; res "B flysystem, graphql-php, psr bridge with provide" b1
 cat > fos.php <<'P'
 <?php
 require getcwd().'/vendor/autoload.php';
@@ -58,8 +60,6 @@ foreach(['ECDSA right'=>$x->verify($s,$k('ecdsa/public1.key')),'ECDSA other key'
 P
 if [ -f b1/composer.lock ]; then cd b1; run composer install --no-scripts --no-plugins --no-ansi; [ $c = 0 ] || tail -15 "$H/x"; php -d error_reporting=8191 ../fos.php 2>&1 | head -12; cd ..; php jwt.php b1; ls b1/vendor/lcobucci b1/vendor/friendsofsymfony b1/vendor/league 2>/dev/null
  cd b1; run composer update --no-scripts --no-plugins --no-ansi; echo "   a second update: $(git diff --no-index --quiet composer.lock composer.lock && grep -E '^(Nothing|  - )' "$H/x" | head -3)"; cd ..; fi
-echo "#### J. tests of the correction without the correction"
-cd jwt; run composer update --no-progress; vendor/bin/phpunit 2>&1 | grep -E '^(Tests:|OK)'; F=$(git log --format=%H --grep='^Fixed: Malformed ECDSA' -1); git checkout -q $F~1 -- src; git diff --cached --stat | tail -3; vendor/bin/phpunit 2>&1 | grep -E '^(Tests:|OK|[0-9]+\) |hex2bin|Invalid sig|Lcobucci.*Exception|.*ConversionFailed)' | head -30; git checkout -q HEAD -- .; cd ..
 echo "#### E. exponential-platform-dxp 3.3 with the published Twig versions"
 R=$(python3 -I - <<'P'
 import json
@@ -67,5 +67,6 @@ x=json.load(open('dxp33.json')); r=x['require']; r.update({'se7enxweb/twig':'~3.
 P
 )
 project e1 0 "$R" 1; res "E with the exception list of Legacy 3.3" e1
-project e2 1 "$R" 0; res "E without any exception list, flysystem with provide" e2
+project e2 1 "$R" 0; res "E without any exception list, flysystem, graphql-php, psr bridge with provide" e2
+project e3 0 "$R" 0; res "E without any exception list, packages as published" e3
 exit 0
