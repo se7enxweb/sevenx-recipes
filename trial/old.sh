@@ -11,6 +11,9 @@ c=0; composer create-project se7enxweb/exponential-platform-nexus:$V p --no-prog
 c=0; php bin/console exponential:install exponential-media --no-interaction > "$O/inst" 2>&1 || c=$?; echo "exponential:install exit $c"; [ $c = 0 ] || tail -12 "$O/inst" | cut -c1-260
 c=0; { yarn install --network-timeout 600000 && yarn build:prod; } > "$O/y" 2>&1 || c=$?; echo "site theme built, exit $c"; [ $c = 0 ] || tail -8 "$O/y" | cut -c1-200
 php bin/console assets:install --symlink --relative public > /dev/null 2>&1
+admin(){ c=0; if [ "$V" = v1.1.0.16 ]; then yarn ez > "$O/a" 2>&1 || c=$?; else APP_ENV=prod composer ibexa-assets --no-ansi > "$O/a" 2>&1 || c=$?; fi; echo "$1: admin assets built, exit $c"; [ $c = 0 ] || { grep -iE 'error|not a function' "$O/a" | head -4 | cut -c1-200; }; }
+[ "$V" != v1.2.0.8 ] || { sed -i 's/^\( *\)"devDependencies": {/&\n        "webpack-sources": "^3.6.0",/' package.json; yarn install --network-timeout 600000 > /dev/null 2>&1; }
+admin before
 console before; page before 8090
 git init -q . 2>/dev/null; git config user.email t@example.org; git config user.name t; printf '/var/\n/vendor/\n/node_modules/\n/public/\n/ezpublish_legacy/\n/.env.local\n' >> .git/info/exclude; git add . > /dev/null 2>&1; git commit -qm before
 echo "=== composer update without a change"; c=0; composer update --dry-run --no-scripts --no-progress --no-ansi > "$O/u0" 2>&1 || c=$?; echo "exit $c"; [ $c = 2 ] && ok "refused, as reported" || no "exit $c, expected 2"
@@ -23,7 +26,7 @@ console "after the update" soft
 echo "=== own files back"; git checkout HEAD -- $(for f in .env .env.dev .gitignore config src; do [ ! -e $f ] || git ls-files --error-unmatch $f > /dev/null 2>&1 && echo $f; done)
 new='assets config public/favicon.ico public/favicon.png src templates translations :!config/packages/synergy.yaml'; to=../added/x; git ls-files --others --exclude-standard -- $new | sed 's/^/   new: /' | head -40
 git ls-files -z --others --exclude-standard -- $new | while IFS= read -r -d '' f; do mkdir -p "$to/$(dirname "$f")" && mv "$f" "$to/$f"; done
-mv var/cache/prod var/cache/prod.before-update 2>/dev/null
+for e in dev prod; do mv var/cache/$e var/cache/$e.before-update; done
 if [ "$V" = v1.2.0.8 ]; then console "before the two files of v1.2.0.9" soft
  f=src/DependencyInjection/CompilerPass/ExponentialMediaInstallerArgumentsPass.php; curl -fsS -o $f $R/v1.2.0.9/$f; python3 - <<'Y'
 s=open('src/Kernel.php').read().split('\n'); i=[k for k,l in enumerate(s) if 'ExponentialInstallerTagPass' in l and 'addCompilerPass' in l][-1]; s.insert(i+1,'        $container->addCompilerPass(new CompilerPass\\ExponentialMediaInstallerArgumentsPass());'); open('src/Kernel.php','w').write('\n'.join(s))
@@ -31,5 +34,6 @@ Y
 fi
 console after
 c=0; composer install --no-progress --no-ansi > "$O/i" 2>&1 || c=$?; [ $c = 0 ] && ok "composer install with its scripts" || { no "composer install, exit $c"; tail -12 "$O/i" | cut -c1-250; }
-page after 8091; diff <(sed 's/^before//;s/,.*//' "$O/p.before") <(sed 's/^after//;s/,.*//' "$O/p.after") && ok "the pages answer as before" || no pages
+yarn install --network-timeout 600000 > "$O/y" 2>&1 && yarn build:prod > "$O/y" 2>&1 && ok "site theme builds after the update" || { no "site theme"; tail -6 "$O/y"; }; admin after; [ $c = 0 ] || no "admin assets after"
+page after 8091; grep -q 'login HTTP 200' "$O/p.after" && ok "the sign-in page of the administration opens" || { no "sign-in page"; grep -h CRITICAL var/log/prod.log | tail -2 | cut -c1-400; };  diff <(sed 's/^before//;s/,.*//' "$O/p.before") <(sed 's/^after//;s/,.*//' "$O/p.after") && ok "the pages answer as before" || no pages
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
