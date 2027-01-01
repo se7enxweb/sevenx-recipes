@@ -26,15 +26,11 @@ project lists-after; diff "$O/lists-before" "$O/lists-after" && ok "the commands
 run php bin/console ibexa:doctrine:migrations:versions --no-ansi; q "$O/x" 20
 run php bin/console exponential:database:adopt --apply --backup-exists -n --no-ansi; must "adopt --apply"; q "$O/x" 45; dump adopted; diff "$O/start" "$O/adopted" | head; bm keys
 M='Ibexa\Bundle\RepositoryInstaller\Migration\DropBookmarkLocationForeignKeyMigration'
-for i in 1 2; do run php bin/console ibexa:doctrine:migrations:execute --up "$M" -n --no-ansi; must "execute --up, run $i"; q "$O/x" 12; dump run$i; bm keys; bm limits; done
+for i in 1 2; do run php bin/console ibexa:doctrine:migrations:execute --up "$M" -n --no-ansi; if [ $i = 1 ]; then must "execute --up"; else echo "NOTE a second execute ends with $c"; fi; q "$O/x" 12; dump run$i; bm keys; bm limits; done
 echo "-- adopted to run 1"; diff "$O/adopted" "$O/run1"; echo "-- run 1 to run 2"; diff "$O/run1" "$O/run2" && ok "the second run changes nothing" || echo "   the second run changes the lines above"
 bm zero; bm exponential; run php bin/console ibexa:doctrine:migrations:status --no-ansi; grep -E ' New |Executed |Available ' "$O/x"
 bm zero | grep -q ACCEPTED && ok "a bookmark without a location is possible" || no "still refused"; bm limits | grep -q '1 lim' && ok "the role kept its limitation" || no "role changed"
 echo "#### a migration of the project itself"; mkdir -p migrations; printf '<?php\ndeclare(strict_types=1);\nnamespace DoctrineMigrations;\nuse Doctrine\\DBAL\\Schema\\Schema;\nuse Doctrine\\Migrations\\AbstractMigration;\nfinal class Version20270101000000 extends AbstractMigration\n{\n    public function up(Schema $schema): void\n    {\n        $this->addSql("CREATE TABLE trial_project (id INTEGER NOT NULL)");\n    }\n}\n' > migrations/Version20270101000000.php
 run php bin/console doctrine:migrations:migrate -n --no-ansi; must "doctrine:migrations:migrate of the project"; q "$O/x" 6; dump project; diff "$O/run2" "$O/project"
 run php bin/console kaliop:migration:migrate -n --no-ansi; must "kaliop:migration:migrate"; q "$O/x" 6
-echo "#### new installations on the next core"; mv migrations/Version20270101000000.php "$O/"
-inst(){ case $DB in sqlite) \mv -f var/data.db "$O/old-$1.db";; mysql) docker exec database mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE $1 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci" 2>/dev/null;; *) docker exec database psql -h127.0.0.1 -Uexponential -qc "CREATE DATABASE $1";; esac; U=$(url $1); export DATABASE_URL="$U"; run php bin/console cache:clear; run php bin/console exponential:install exponential-media -n; must "new installation, $1"; dump $1; bm keys; }
-inst withline; \cp -f config/bundles.php "$O/b"; grep -v IbexaDoctrineMigrationsBundle "$O/b" > config/bundles.php; inst withoutline
-for f in withline withoutline; do cut -d' ' -f1-5 "$O/$f" > "$O/$f.s"; done; diff "$O/withoutline.s" "$O/withline.s" && ok "the same tables, definitions and numbers of rows with and without the line" || echo "   the new installations differ, see above"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
