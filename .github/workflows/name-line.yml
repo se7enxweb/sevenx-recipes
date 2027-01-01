@@ -1,59 +1,36 @@
-name: The name line of a template
+name: The lock file of Legacy 5.x
 on:
   push:
     branches: [update-exit-trial]
 permissions:
   contents: read
 jobs:
-  published:
-    name: create-project ${{ matrix.version }} from Packagist, then the repair step
+  lock:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       COMPOSER_NO_INTERACTION: '1'
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [v3.3.44.23, 3.x-dev]
     steps:
+    - uses: actions/checkout@v4
+      with: {repository: se7enxweb/exponential-platform-legacy, ref: faad4f9580bcd7b095a1767d74d61e89cfa8bf4e, path: p, persist-credentials: false}
     - uses: shivammathur/setup-php@v2
       with:
         php-version: '8.3'
-        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_sqlite, sqlite3
+        extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
         ini-values: memory_limit=-1, date.timezone=UTC
         coverage: none
         tools: composer
-    - name: A new project from Packagist
+    - name: Composer calculates the lock file
       env:
         COMPOSER_NO_AUDIT: '0'
-      run: composer create-project "se7enxweb/exponential-platform-legacy:${{ matrix.version }}" project --no-progress
-    - name: The fault, and only this fault
-      env:
-        COMPOSER_NO_AUDIT: '0'
+      working-directory: p
       run: |
-        cd project
-        sed -n '1,14p' composer.json
-        set +e
-        composer validate --no-check-publish --no-ansi > ../v.log 2>&1; v=$?
-        composer update --dry-run --no-progress --no-ansi > ../u.log 2>&1; u=$?
-        set -e
-        echo "validate exit $v"; cat ../v.log
-        echo "update --dry-run exit $u"; head -8 ../u.log
-        test $v -ne 0; test $u -ne 0
-        grep -qF 'authors[0].name : The property name is required' ../u.log
-        # Composer prints its list of faults twice; the list must hold this one entry only
-        test "$(grep -hE '^ *- ' ../v.log ../u.log | sed 's/^ *//; s/ *$//' | sort -u)" = '- authors[0].name : The property name is required'
-    - name: The repair step of the release note
-      env:
-        COMPOSER_NO_AUDIT: '0'
-      run: |
-        cd project
-        python3 - <<'X'
-        s=open('composer.json').read()
-        a='    "authors": [\n        {\n'
-        assert s.count(a)==1
-        open('composer.json','w').write(s.replace(a,a+'            "name": "7x",\n'))
-        X
-        sed -n '1,14p' composer.json
+        cp composer.lock ../before.lock
+        composer update $(printf 'se7enxweb/%s ' content-forms core-search cron design-engine fieldtype-matrix fieldtype-query graphql http-cache messenger notifications rest search solr standard-design system-info twig-components user) --minimal-changes --no-install --no-scripts --no-progress --no-ansi
         composer validate --no-check-publish --no-ansi
-        composer update --dry-run --no-progress --no-ansi
+        composer audit --locked --abandoned=ignore --no-ansi
+        for v in 8.3.0 8.4.0 8.5.0; do composer config platform.php $v; composer install --dry-run --no-scripts --no-progress --no-ansi > ../dry 2>&1 && echo "install on PHP $v: ok" || { echo "install on PHP $v: refused"; grep -E 'requires|Problem' ../dry | head -6; }; done
+        git checkout composer.json
+        git diff --stat
+    - uses: actions/upload-artifact@v4
+      with: {name: lock, path: p/composer.lock}
