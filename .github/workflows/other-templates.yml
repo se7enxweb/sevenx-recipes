@@ -46,9 +46,11 @@ jobs:
       matrix:
         db: [sqlite, mysql, postgresql]
         t: [legacy, nexus]
-        mode: [as-is, registered]
+        mode: [as-is, open, registered, registered-open]
         exclude:
           - {t: legacy, mode: registered}
+          - {t: legacy, mode: registered-open}
+          - {t: nexus, mode: open}
     env:
       APP_ENV: dev
       SERVER_ENVIRONMENT: dev

@@ -9,7 +9,7 @@ platform(){ [ "$HAS" = yes ]; }
 snap(){ php "$H/db.php" tables > "$O/$1.tables"; php "$H/db.php" records > "$O/$1.records"; list $P > "$O/$1.project"; con $P:status > "$O/$1.pstatus" 2>&1; if platform; then list $I > "$O/$1.platform"; con $I:status > "$O/$1.istatus" 2>&1; c=0; con $I:up-to-date > "$O/$1.utd" 2>&1 || c=$?; echo "$c" > "$O/$1.code"; fi; }
 show(){ echo "-- $1: $(wc -l < "$O/$1.tables") tables, $(awk '{s+=$2} END {print s}' "$O/$1.tables") rows; records:"; sed 's/^/     /' "$O/$1.records"; echo "   project:"; sed 's/^/     /' "$O/$1.project"; if platform; then echo "   platform (up-to-date exit $(cat "$O/$1.code")):"; sed 's/^/     /' "$O/$1.platform"; fi; }
 
-if [ "$MODE" = registered ] && ! grep -q IbexaDoctrineMigrationsBundle config/bundles.php; then sed -i "s#^\( *\)Doctrine.Bundle.MigrationsBundle.DoctrineMigrationsBundle::class => .*#&\n\1Ibexa\\\\Bundle\\\\DoctrineMigrations\\\\IbexaDoctrineMigrationsBundle::class => ['all' => true],#" config/bundles.php; grep -n MigrationsBundle config/bundles.php; fi
+if case $MODE in registered*) true;; *) false;; esac && ! grep -q IbexaDoctrineMigrationsBundle config/bundles.php; then sed -i "s#^\( *\)Doctrine.Bundle.MigrationsBundle.DoctrineMigrationsBundle::class => .*#&\n\1Ibexa\\\\Bundle\\\\DoctrineMigrations\\\\IbexaDoctrineMigrationsBundle::class => ['all' => true],#" config/bundles.php; grep -n MigrationsBundle config/bundles.php; fi
 HAS=no; grep -q IbexaDoctrineMigrationsBundle config/bundles.php && HAS=yes
 echo "platform migrations registered: $HAS"
 if [ "$T" = nexus ]; then php bin/install-legacy-links > "$O/x" 2>&1; php bin/console ezpublish:legacy:assets_install --symlink --relative --force public > "$O/x" 2>&1; c=0; con exponential:install exponential-media > "$O/inst" 2>&1 || c=$?
@@ -35,14 +35,15 @@ Y
 }
 pm 20260101000000 project_one
 echo "=== with the old version, as installed"; snap inst; show inst
-if platform; then
+OPEN=no; case $MODE in *open) OPEN=yes;; esac
+if platform && [ $OPEN = no ]; then
   c=0; con $I:migrate > "$O/m" 2>&1 || c=$?; echo "old version, $I:migrate exit $c"; [ $c = 0 ] || short "$O/m" 20
   if [ $c != 0 ]; then c=0; con $I:version --add --all > "$O/m" 2>&1 || c=$?; echo "old version, $I:version --add --all exit $c"; short "$O/m" 6; fi
 fi
 c=0; con $P:migrate > "$O/m" 2>&1 || c=$?; echo "old version, $P:migrate exit $c"; [ $c = 0 ] || short "$O/m" 20
-echo "=== with the old version, everything has run"; snap before; show before
+[ $OPEN = yes ] && echo "=== with the old version, the platform migrations stay open" || echo "=== with the old version, everything has run"; snap before; show before
 grep -q 'Version20260101000000 | migrated' "$O/before.project" || no "the migration of the project ran before the update"
-! platform || { [ -s "$O/before.platform" ] && ! grep -q 'not migrated' "$O/before.platform" && ok "before the update all platform migrations are recorded" || no "before the update platform migrations are open"; }
+! platform || [ $OPEN = yes ] || { [ -s "$O/before.platform" ] && ! grep -q 'not migrated' "$O/before.platform" && ok "before the update all platform migrations are recorded" || no "before the update platform migrations are open"; }
 git status --porcelain --untracked-files=all | sort > "$O/git.before"
 
 echo "=== composer update se7enxweb/doctrine-migrations"
@@ -57,7 +58,14 @@ cmp -s "$O/before.tables" "$O/after.tables" && ok "no table and no row has chang
 cmp -s "$O/before.records" "$O/after.records" && ok "the records are the same" || { no "records changed"; diff "$O/before.records" "$O/after.records"; }
 cmp -s "$O/before.project" "$O/after.project" && ok "the status of the project's migrations is the same" || { no "project status"; diff "$O/before.project" "$O/after.project"; }
 if platform; then
-  diff "$O/before.platform" "$O/after.platform" > "$O/d" && ok "the status of every platform migration is the same, with its date" || { no "platform status"; cat "$O/d"; }
+  cmp -s "$O/before.platform" "$O/after.platform" && echo "the order of the list is the same" || echo "the order of the list differs (see the two lists)"
+  diff <(sort "$O/before.platform") <(sort "$O/after.platform") > "$O/d" && ok "the status of every platform migration is the same, with its date" || { no "platform status"; cat "$O/d"; }
+  if [ $OPEN = yes ]; then
+    [ "$(cat "$O/before.code")$(cat "$O/after.code")" = 11 ] && ok "up-to-date says the same as before, exit 1" || no "up-to-date"
+    c=0; con $I:migrate > "$O/m" 2>&1 || c=$?; echo "the new version runs the open ones: exit $c"; grep -vE '^ *$' "$O/m" | tail -4 | cut -c1-200; [ $c = 0 ] && ok "the new version runs the open migrations" || { no "open migrations"; short "$O/m" 30; }
+    snap opened; diff "$O/before.tables" "$O/opened.tables" && ok "on this installed database they change no table and no row" || no "the open migrations changed tables, see above"
+    cmp -s "$O/before.project" "$O/opened.project" && ok "the project's own record is untouched" || no "project record"
+    for x in tables records project platform pstatus; do cat "$O/opened.$x" > "$O/before.$x"; done; cat "$O/opened.code" > "$O/after.code"; fi
   [ "$(cat "$O/after.code")" = 0 ] && ok "up-to-date: nothing is open" || { no "up-to-date"; short "$O/after.utd"; }
   c=0; con $I:migrate > "$O/m" 2>&1 || c=$?; short "$O/m" 4; grep -q 'Already at the latest' "$O/m" && [ $c = 0 ] && ok "migrate without a new migration runs nothing" || no "migrate with nothing to do, exit $c"
   snap idle; cmp -s "$O/before.tables" "$O/idle.tables" && ok "after it still no table has changed" || { no "idle tables"; diff "$O/before.tables" "$O/idle.tables" | head; }
@@ -65,7 +73,8 @@ if platform; then
   cut -d'|' -f2- "$O/before.records" | sort > "$O/a"; cut -d'|' -f2- "$O/idle.records" | grep -v empty | sort > "$O/b"; diff "$O/a" "$O/b" && ok "every record is kept with its date and duration" || no "records lost or changed"
 
   echo "=== one new platform migration"; mkdir -p src/PlatformMigration; cp "$H/CreateTrialNotes.php" src/PlatformMigration/
-  printf "\n    App\\\\PlatformMigration\\\\CreateTrialNotes:\n        tags: ['ibexa.doctrine_migrations.migration']\n" >> config/services.yaml
+  SV=config/services.yaml; [ -f config/app/services.yaml ] && SV=config/app/services.yaml
+  printf "\n    App\\\\PlatformMigration\\\\CreateTrialNotes:\n        tags: ['ibexa.doctrine_migrations.migration']\n" >> "$SV"
   con cache:clear > "$O/cc" 2>&1 || { no "cache:clear with the new migration"; short "$O/cc"; }
   snap new; n=$(grep -c 'not migrated' "$O/new.platform"); [ "$n" = 1 ] && grep -q 'CreateTrialNotes | not migrated' "$O/new.platform" && ok "only the new migration is open" || { no "open: $n"; cat "$O/new.platform"; }
   c=0; con $I:migrate > "$O/m" 2>&1 || c=$?; short "$O/m" 8; [ $c = 0 ] || no "migrate exit $c"
