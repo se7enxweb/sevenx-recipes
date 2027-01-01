@@ -350,7 +350,7 @@
                     "executable": false
                 },
                 "config/packages/lexik_jwt_authentication.yaml": {
-                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVrZXJuZWwuc2VjcmV0JScKICAgIGVuY29kZXI6CiAgICAgICAgc2lnbmF0dXJlX2FsZ29yaXRobTogSFMyNTYKICAgICMgRGlzYWJsZWQgYnkgZGVmYXVsdCwgYmVjYXVzZSBQYWdlIGJ1aWxkZXIgdXNlIGFuIGN1c3RvbSBleHRyYWN0b3IKICAgIHRva2VuX2V4dHJhY3RvcnM6CiAgICAgICAgYXV0aG9yaXphdGlvbl9oZWFkZXI6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgY29va2llOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQogICAgICAgIHF1ZXJ5X3BhcmFtZXRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UK",
+                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVlbnYoQVBQX1NFQ1JFVCklJwogICAgZW5jb2RlcjoKICAgICAgICBzaWduYXR1cmVfYWxnb3JpdGhtOiBIUzI1NgogICAgIyBEaXNhYmxlZCBieSBkZWZhdWx0LCBiZWNhdXNlIFBhZ2UgYnVpbGRlciB1c2UgYW4gY3VzdG9tIGV4dHJhY3RvcgogICAgdG9rZW5fZXh0cmFjdG9yczoKICAgICAgICBhdXRob3JpemF0aW9uX2hlYWRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBjb29raWU6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgcXVlcnlfcGFyYW1ldGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQoKd2hlbkBkZXY6CiAgICBwYXJhbWV0ZXJzOgogICAgICAgICMgR2VuZXJhdGVkIGJ5IENvbXBvc2VyIGluIC5lbnYuZGV2LiBJdCBjb3VudHMgb25seSB3aGlsZSBBUFBfU0VDUkVUIGlzIG5vdCBzZXQgYW55d2hlcmUKICAgICAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKICAgIGxleGlrX2p3dF9hdXRoZW50aWNhdGlvbjoKICAgICAgICBzZWNyZXRfa2V5OiAnJWVudihkZWZhdWx0OmFwcF9zZWNyZXRfZ2VuZXJhdGVkOkFQUF9TRUNSRVQpJScK",
                     "executable": false
                 },
                 "config/packages/mailer.yaml": {
@@ -774,7 +774,7 @@
                     "executable": false
                 }
             },
-            "ref": "0b40d7e74362c27e4f1c168d64b31b320e77272b"
+            "ref": "df1b26204e2702b5d7b5f1df8d035eddefa4af6c"
         }
     }
 }
