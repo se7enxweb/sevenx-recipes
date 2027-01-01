@@ -19,7 +19,7 @@ jobs:
         include:
           - {repo: exponential-platform-legacy, branch: 3.x, php: '8.3'}
           - {repo: exponential-platform-legacy, branch: v3.3.44.23, php: '8.3'}
-          - {repo: exponential-platform-legacy, branch: v3.3.44.18, php: '8.3'}
+          - {repo: exponential-platform-nexus, branch: 6.x, php: '8.4'}
     steps:
       - name: Room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1

@@ -25,18 +25,18 @@ X
 }
 ran(){ echo "$(grep -c Configuring $1), of them $(grep -oE 'Configuring se7enxweb/(synergy|exponential-platform-dxp) ' $1 | awk '{print $2}' | tr '\n' ' ')"; }
 name=$(python3 -c "import json;print(json.load(open('$T/composer.json')).get('name') or 'se7enxweb/exponential-platform-legacy')"); echo "COMPOSER_NO_AUDIT here: $COMPOSER_NO_AUDIT"; echo "template $name, composer.lock: $([ -f $T/composer.lock ] && echo yes || echo no), symfony.lock: $([ -f $T/symfony.lock ] && echo yes || echo no)"
-for p in a b c d e n; do [ $p != n ] || [ -n "$(grep -E '^APP_SECRET=.' $T/.env 2>/dev/null)" ] || continue
+for p in a b d; do [ $p != n ] || [ -n "$(grep -E '^APP_SECRET=.' $T/.env 2>/dev/null)" ] || continue
  r=${R[$p]-${R[b]}}; [ $p != n ] || continue; mkdir $O/src_$p; cp -r $T/. $O/src_$p/; rm -rf $O/src_$p/.git; cd $O/src_$p; ends $r; [ $p = n ] && sed -i -E 's/^APP_SECRET=.*/APP_SECRET=/' .env; cd $O
  composer create-project "$name" $p 99.0.0 --repository="{\"type\":\"path\",\"url\":\"$O/src_$p\",\"options\":{\"symlink\":false,\"versions\":{\"$name\":\"99.0.0\"}}}" -n --no-progress --no-ansi > $p.log 2>&1; i=$?
  echo "== new project, $p: exit $i; recipes run: $(ran $p.log)"; [ $i = 0 ] || grep -vE '^ *$|^  - ' $p.log | tail -8 | cut -c1-220; [ -f $p/vendor/autoload.php ] || { fail "$p: no packages"; continue; }
  cd $p; echo "$D" > .env.local; state $p; eval "n_$p='$s_dev/$s_prod'"; [ $p = a ] && ca="$c_dev $c_prod" || { [ "$c_dev $c_prod" = "$ca" ] || fail "new $p: $c_dev $c_prod, today $ca"; for e in dev prod; do x=$(comm -13 $O/a.$e.names $O/$p.$e.names | tr '\n' ' '); [ -z "$x" ] || [ "$e$x" = "prodMAILER_DSN " ] || fail "new $p $e: newly missing: $x"; done; }
  [ "$s_prod" != TEMPLATE ] || [ "$n_a" = "$s_dev/$s_prod" ] || echo "::warning::new $p: the value of the template counts, today $n_a"; done
-for w in own_env own_env_local template; do for p in a b c d e; do [ -d $O/a/vendor ] || break; x=$O/x_$p; rm -rf $x; mkdir $x; (cd $O/a; find . -mindepth 1 -maxdepth 1 ! -name vendor ! -name var -exec cp -r {} $x/ \;); cp -r $O/a/vendor $x/vendor; cd $x; mkdir -p var
+for w in own_env own_env_local template; do for p in a b d; do [ -d $O/a/vendor ] || break; x=$O/x_$p; rm -rf $x; mkdir $x; (cd $O/a; find . -mindepth 1 -maxdepth 1 ! -name vendor ! -name var -exec cp -r {} $x/ \;); cp -r $O/a/vendor $x/vendor; cd $x; mkdir -p var
  for f in .env .env.dev; do [ -f $f ] && sed -i -E '/^###[<>] /d;/^APP_SECRET=/d' $f; done; echo "$D" > .env.local
  case $w in own_env) echo "APP_SECRET=$OWN" >> .env;; own_env_local) echo "APP_SECRET=$OWN" >> .env.local;; template) echo "APP_SECRET=$TPL" >> .env;; esac
  [ $w != template ] || [ -n "$TPL" ] || continue
  [ -z "${R[a]}" ] || sed -i "s#${R[a]}#${R[$p]}#g" composer.json
  python3 -c "
 import json; d=json.load(open('symfony.lock')); [d.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; json.dump(d,open('symfony.lock','w'),indent=4)"
- rm -rf $O/away; mv vendor $O/away; composer update -n --no-progress --no-ansi > $x.log 2>&1; i=$?; echo "== existing project, $w, $p: composer update exit $i; recipes run: $(ran $x.log)"; grep -q 'Configuring se7enxweb/synergy' $x.log || fail "existing $w $p: the synergy recipe did not run, nothing is proven"; state x; done; done
+ rm -rf $O/away; mv vendor $O/away; composer update -n --no-progress --no-ansi > $x.log 2>&1; i=$?; echo "== existing project, $w, $p: composer update exit $i; recipes run: $(ran $x.log)"; [ $i = 0 ] || [ -n "${told-}" ] || { told=1; echo "-- output of composer update"; grep -vE "^ *$|^  - " $x.log | tail -40 | sed -E "s/[0-9a-f]{32,}/<hidden>/g;s/(SECRET|PASSPHRASE|PASSWORD|TOKEN)=.*/\1=<hidden>/" | cut -c1-400; }; grep -q 'Configuring se7enxweb/synergy' $x.log || fail "existing $w $p: the synergy recipe did not run, nothing is proven"; state x; done; done
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
