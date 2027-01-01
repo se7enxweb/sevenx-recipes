@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
-# tags.sh: the three steps of doc/custom-tags.md, taken from the file itself, in a starter as it is downloaded
-set -u; bad=0; B='Exponential\Platform\CustomTags\ExponentialPlatformCustomTagsBundle'
-fail(){ echo "::error::$1"; bad=1; }
-vers(){ python3 -c "
-import json; d=json.load(open('composer.lock'))
-for s in ('packages','packages-dev'):
-    for p in d[s]: print(p['name'],p['version'])" | sort; }
-con(){ # environment, command
- local e=$1; shift; c=0; APP_ENV=$e APP_DEBUG=0 php bin/console "$@" --no-ansi > ../o 2>&1 || c=$?; echo "  $e: php bin/console $*: exit $c"; [ $c = 0 ] || { grep -vE '^ *$' ../o | head -12 | cut -c1-300; fail "$e $*"; }; }
-S=$(grep -oE 'composer require se7enxweb/exponential-platform-custom-tags-bundle:[^`]+' doc/custom-tags.md | head -1); echo "step 1 as written: $S"
-{ echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/t.db"'; } > .env.local
-echo "== before"; for e in dev prod; do con $e cache:clear; done; vers > ../before; cp config/bundles.php ../bundles.before
-echo "== step 1"; r=0; $S --no-interaction --no-progress --no-ansi > ../r.log 2>&1 || r=$?; echo "  exit $r"; [ $r = 0 ] || { grep -vE '^ *$' ../r.log | tail -45 | cut -c1-360; fail 'step 1'; }
-grep -E 'Configuring |advisories|Lock file operations' ../r.log | head; vers > ../after; echo "  packages that changed:"; diff ../before ../after | grep '^[<>]' | head -40
-echo "== step 2"; if grep -qF "$B" config/bundles.php; then echo "  Flex registered the bundle"; else echo "  not registered by Flex; registered by hand"; python3 - <<'Y'
-p='config/bundles.php'; s=open(p).read(); i=s.rindex('];'); open(p,'w').write(s[:i]+"    Exponential\\Platform\\CustomTags\\ExponentialPlatformCustomTagsBundle::class => ['all' => true],\n"+s[i:])
-Y
-fi; diff ../bundles.before config/bundles.php
-echo "== step 3"; con prod assets:install; con prod cache:clear; con dev cache:clear
-echo "== result"; for e in prod dev; do con $e exponential:custom-tags:list; done; head -40 ../o | cut -c1-170
-for t in callout collapsible_section video_player; do grep -q "$t" ../o && echo "  $t: there" || fail "$t is missing"; done
-con dev debug:config ibexa_fieldtype_richtext custom_tags; grep -cE '^ {0,8}(callout|video_player|Ausklappbarer_Textabschnitt|collapsible_section):' ../o
-con prod lint:container; git status --short | grep -vE '^.. (vendor|public/bundles)/' | head -20
+# tags.sh <version of Legacy> <version name for the bundle>: the editor toolbar before, after, and with a short list of tags
+set -u; V=$1 N=$2; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O"; bad=0; S=se7enxweb/exponential-platform-custom-tags-bundle; ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }
+has(){ python3 -c "import json,sys;sys.exit(0 if '$2' in json.load(open('$1')).get('scripts',{}) else 1)"; }
+composer create-project se7enxweb/exponential-platform-legacy:$V p --no-progress --no-ansi > "$O/c" 2>&1 && ok "create-project $V" || { no create-project; tail -20 "$O/c"; exit 1; }; cd p
+{ echo APP_ENV=prod; echo "APP_SECRET=$(openssl rand -hex 16)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"'; echo MESSENGER_TRANSPORT_DSN=sync://; echo MAILER_DSN=null://null; echo SEARCH_ENGINE=legacy; echo "JWT_PASSPHRASE=$(openssl rand -hex 16)"; } >> .env.local; export APP_ENV=prod APP_DEBUG=0
+php bin/console exponential:install exponential-oss -n > "$O/x" 2>&1 && ok database || { no database; tail -8 "$O/x"; }
+php bin/console assets:install --symlink --relative public > /dev/null 2>&1; yarn install --non-interactive --network-timeout 600000 > "$O/x" 2>&1 && ok "yarn install" || { no "yarn install"; tail -5 "$O/x"; }
+if has composer.json ibexa-assets; then composer ibexa-assets > "$O/x" 2>&1 && ok "ibexa-assets" || { no ibexa-assets; tail -8 "$O/x"; }; else yarn ibexa:build > "$O/x" 2>&1 && ok "ibexa:build" || { no ibexa:build; tail -8 "$O/x"; }; fi
+c(){ php bin/console cache:clear > "$O/cc" 2>&1 || { no "cache:clear"; tail -5 "$O/cc"; }; php bin/console assets:install --symlink --relative public > /dev/null 2>&1; }
+look(){ echo "== $1: $(composer show $S 2>/dev/null | sed -n 's/^versions *: //p')"; PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:$2 -t "$PWD/public" "$H/router.php" > "$O/srv" 2>&1 & s=$!; sleep 3; NODE_PATH=$RUNNER_TEMP/pw/node_modules node "$H/toolbar.js" http://127.0.0.1:$2 "$O/pic.$1" && ok "$1: no script errors" || no "$1: editor"; kill $s; n(){ python3 -c "import json;print(json.load(open('$O/pic.$1/count.json'))['$2'])"; }; t=$(n $1 tags) e=$(n $1 empty); }
+c; look before 8301; [ "${e:-0}" -gt 0 ] && ok "before: the fault is there, $e of $t buttons of the library without a picture" || no "before: no fault seen"; b=$t
+composer config repositories.ct "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE/ct\",\"options\":{\"symlink\":false,\"versions\":{\"$S\":\"$N\"}}}"
+composer update $S --no-progress --no-ansi > "$O/u" 2>&1 && ok "composer update" || { no "composer update"; tail -15 "$O/u"; }; cmp "$GITHUB_WORKSPACE/ct/src/Config/RichTextConfigBuilder.php" vendor/$S/src/Config/RichTextConfigBuilder.php && ok "the changed files are installed"
+c; look after 8302; [ "$e" = 0 ] && [ "$t" = "$b" ] && ok "after: $t buttons of the library, every one with a picture" || no "after: $e of $t without a picture, before $b buttons"
+printf 'exponential_platform_custom_tags:\n    tag_set: none\n    enabled: [callout, accordion, code_block, video_player]\n' > config/packages/exponential_platform_custom_tags.yaml
+c; look short 8303; [ "$t" = 4 ] && [ "$e" = 0 ] && ok "short list: 4 buttons" || no "short list: $t buttons, $e without a picture"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
