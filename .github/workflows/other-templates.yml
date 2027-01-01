@@ -37,4 +37,4 @@ jobs:
           tools: composer
       - name: A new project, then dev and prod
         env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/trial/slot.sh ${{ matrix.s }} ${{ matrix.v }} "$GITHUB_WORKSPACE/t" ${{ matrix.dxp && '"$GITHUB_WORKSPACE/dxp"' || '' }}
+        run: bash trial/trial/slot.sh ${{ matrix.s }} ${{ matrix.v }} "$GITHUB_WORKSPACE/t" ${{ matrix.dxp && '"$GITHUB_WORKSPACE/dxp"' || '""' }} ${{ matrix.s == '1.5' && '6.x' || '5.x' }}
