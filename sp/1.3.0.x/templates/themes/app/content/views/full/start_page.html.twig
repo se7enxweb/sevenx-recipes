@@ -1,0 +1,14 @@
+{# content \Netgen\IbexaSiteApi\API\Values\Content #}
+{# location \Netgen\IbexaSiteApi\API\Values\Location #}
+
+{# Without the page layout: that reads the site information, which a repository without the demo does not have #}
+<!DOCTYPE html>
+<html lang="{{ app.request.locale|replace({'_': '-'}) }}">
+    <head>
+        <meta charset="UTF-8">
+        <title>{{ content.name }}</title>
+    </head>
+    <body>
+        <h1>{{ content.name }}</h1>
+    </body>
+</html>
