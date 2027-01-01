@@ -11,10 +11,12 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: {php: ['7.3', '7.4', '8.4']}
+      matrix: {php: ['7.3', '7.4', '8.0', '8.4']}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, zip, sodium, pdo_sqlite, pdo_mysql', tools: composer}
       - run: |
+          curl -sf https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/3.x/composer.json > core/legacy33.json
+          curl -sf https://raw.githubusercontent.com/se7enxweb/exponential-platform-dxp/3.3/composer.json > core/dxp33.json
           cd core; bash res.sh
