@@ -146,12 +146,6 @@
     ],
     "Ibexa\\Bundle\\TwigComponents\\IbexaTwigComponentsBundle": [
       "all"
-    ],
-    "EzSystems\\EzPlatformXmlTextFieldTypeBundle\\EzSystemsEzPlatformXmlTextFieldTypeBundle": [
-      "all"
-    ],
-    "eZ\\Bundle\\EzPublishLegacyBundle\\EzPublishLegacyBundle": [
-      "all"
     ]
   },
   "copy-from-recipe": {
@@ -163,9 +157,5 @@
     "translations/": "translations/",
     "assets/": "assets/",
     "src/": "%SRC_DIR%/"
-  },
-  "composer-scripts": {
-    "bin/install-legacy-links": "php-script",
-    "bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php": "php-script"
   }
 }
