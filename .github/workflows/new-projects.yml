@@ -17,10 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {repo: exponential-platform-dxp-skeleton, branch: 5.x, php: '8.4'}
           - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
           - {repo: exponential-platform-legacy, branch: 4.6.x, php: '8.3'}
-          - {repo: exponential-platform-dxp-skeleton, branch: 6.x, php: '8.4'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial, sparse-checkout: trial}

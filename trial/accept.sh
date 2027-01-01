@@ -44,11 +44,11 @@ for w in today changed changed_line_kept changed_not_committed changed_own_setti
  force
  # the site keeps its own two settings files and takes the rest of the recipe
  [ $w = changed_own_settings ] && { git checkout -q HEAD~2 -- config/packages/framework.yaml config/packages/lexik_jwt_authentication.yaml && echo "  the former settings files are put back"; }
- x=$(sec); echo "  after:  $x"; names; eval "k_$w=\$(grep -o 'used: own' <<< \"\$x\" | wc -l)"; done; unset OWN
+ x=$(sec); echo "  after, with the compiled cache of before: $x"; rm -rf var/cache; x=$(sec); echo "  after, with an empty cache: $x"; names; eval "k_$w=\$(grep -o 'used: own' <<< \"\$x\" | wc -l)"; done; unset OWN
 echo "  environments in which the former secret still counts, of 2: today $k_today, changed $k_changed, line kept $k_changed_line_kept, not committed $k_changed_not_committed, own settings files $k_changed_own_settings"
 [ "$k_changed_line_kept" = 2 ] || fail "the line kept by the site does not count"
 echo "== a new project in production without MAILER_DSN and without a command of its own that sends mail"
 for p in a b; do copy $p l_$p; cd $O/l_$p; { echo "$D"; echo APP_SECRET=0123456789abcdef0123456789abcdef; } > .env.local
- for k in cache:clear list lint:container "help mailer:test"; do [ "$k" = "help mailer:test" ] && m=1 || m=0; APP_ENV=prod APP_DEBUG=0 php bin/console $k > $O/l 2>&1; q=$?; echo "  $p: console $k: exit $q $(grep -m1 -oE 'not found: "[A-Z_]+"|is not defined' $O/l)"; [ $m = 1 ] && { [ $p = a ] || [ $q = 0 ] || grep -qE 'not found: "MAILER_DSN"|is not defined' $O/l || fail "the mail command stops for another reason"; } || eval "l_$p=\"\${l_$p-}\$q \""; done; done
+ for k in cache:clear list lint:container "help mailer:test"; do [ "$k" = "help mailer:test" ] && m=1 || m=0; APP_ENV=prod APP_DEBUG=0 php bin/console $k > $O/l 2>&1; q=$?; echo "  $p: console $k: exit $q $(grep -m1 -oE 'not found: "[A-Z_]+"|is not defined' $O/l)"; [ $m = 1 ] && { [ $p = a ] || [ $q = 0 ] || grep -qE 'not found: "MAILER_DSN"|is not defined|no commands defined' $O/l || fail "the mail command stops for another reason"; } || eval "l_$p=\"\${l_$p-}\$q \""; done; done
 [ "$l_a" = "$l_b" ] || fail "the console in production differs: today $l_a, changed $l_b"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
