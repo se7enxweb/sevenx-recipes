@@ -5,7 +5,7 @@ t(){ name=$1; dir=$2; shift 2; cd "$dir"; c=0; "$@" > out.txt 2>&1 || c=$?; echo
  if [ $c = 0 ]; then python3 -I -c "
 import json
 for p in (lambda d:d['packages']+d['packages-dev'])(json.load(open('composer.lock'))):
-    if 'http-cache' in p['name'] or 'client-common' in p['name'] or p['name'] in('symfony/http-kernel','se7enxweb/symfony','symfony/symfony','se7enxweb/ezplatform-kernel'): print('  ',p['name'],p['version'])"; composer audit --locked --no-ansi 2>&1 | grep -E 'advisor' | head -3
+    if 'http-cache' in p['name'] or 'client-common' in p['name'] or 'twig' in p['name'] or 'jwt' in p['name'] or p['name'] in('symfony/http-kernel','se7enxweb/symfony','symfony/symfony','se7enxweb/ezplatform-kernel'): print('  ',p['name'],p['version'])"; composer audit --locked --no-ansi 2>&1 | grep -E 'advisor' | head -3
  else sed -n '/Problem/,$p' out.txt | cut -c1-420 | head -24; fi; cd "$H"; }
 mk(){ mkdir "$1"; python3 -I - "$1" "$2" <<'P'
 import json,sys
@@ -23,14 +23,17 @@ open(p,'w').write(json.dumps(d,indent=1))
 P
 }
 U="composer update --no-install --no-plugins --no-scripts --no-ansi"
-for w in known named; do
-mk k-$w '{"se7enxweb/ezplatform-kernel":"~1.3.47"}'; own k-$w; t "kernel 1.3, our package $w" k-$w $U
-mk h-$w '{"se7enxweb/ezplatform-kernel":"~1.3.47","se7enxweb/ezplatform-http-cache":"~2.3.19"}'; own h-$w; t "kernel 1.3 and http-cache 2.3, our package $w" h-$w $U
-done
-git clone -q --depth 1 -b client-common-corrected-2.6 https://github.com/se7enxweb/ezplatform-search-extra x-named
-python3 -I - "$H/fos" <<'P'
+curl -sf https://raw.githubusercontent.com/se7enxweb/exponential-platform-dxp/3.3/composer.json > dxp33.json
+dxp(){ mkdir $1; python3 -I - "$1" "$H/fos" "$2" "$3" <<'P'
 import json,sys
-p='x-named/composer.json'; d=json.load(open(p)); d['repositories']=[{'type':'path','url':sys.argv[1],'options':{'symlink':False,'versions':{'se7enxweb/friendsofsymfony-http-cache':'2.17.1.1'}}}]
-d['require-dev']['se7enxweb/friendsofsymfony-http-cache']='~2.17.1.1'; open(p,'w').write(json.dumps(d,indent=1))
+b=json.load(open('legacy33.json')); x=json.load(open('dxp33.json')); r=x['require']; c=b['config']; c.pop('platform',None)
+r['se7enxweb/twig']='~3.11.7 || ~3.19.4'
+if sys.argv[3]!='-': r['se7enxweb/jwt']=sys.argv[3]
+if sys.argv[4]=='fos': r['se7enxweb/friendsofsymfony-http-cache']='~2.17.1.1'
+json.dump({'name':'example/project','type':'project','license':'proprietary','require':r,'conflict':x['conflict'],'config':c,'minimum-stability':'stable','prefer-stable':True,'repositories':[{'type':'path','url':sys.argv[2],'options':{'symlink':False,'versions':{'se7enxweb/friendsofsymfony-http-cache':'2.17.1.1'}}}]},open(sys.argv[1]+'/composer.json','w'),indent=1)
 P
-t "ezplatform-search-extra 2.6, our package named for the tests" x-named $U
+}
+dxp a - -; t "DXP 3.3 with Twig ~3.11.7 || ~3.19.4" a $U
+dxp b - fos; t "the same, our FOSHttpCache named" b $U
+dxp c '~3.4.6 || ~4.3.1' fos; t "the same, and JWT ~3.4.6 || ~4.3.1" c $U
+dxp d '*' fos; t "the same, any JWT" d $U
