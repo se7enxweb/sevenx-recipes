@@ -39,13 +39,15 @@ require 'vendor/autoload.php';
 use FOS\HttpCache\SymfonyCache\{CacheEvent,CacheInvalidation,PurgeListener,PurgeTagsListener,UserContextListener};
 foreach ([FOS\HttpCache\CacheInvalidator::class,FOS\HttpCache\ResponseTagger::class,PurgeTagsListener::class,UserContextListener::class] as $c) { $f=(new ReflectionClass($c))->getFileName(); echo strpos($f,'/se7enxweb/friendsofsymfony-http-cache/')?'PASS ':'FAIL ',$c,"\n"; }
 new UserContextListener(); new PurgeTagsListener(); new FOS\HttpCacheBundle\FOSHttpCacheBundle();
-class K implements CacheInvalidation { public $s; function __construct($s){$this->s=$s;} function fetch(Symfony\Component\HttpFoundation\Request $r,bool $c=false): Symfony\Component\HttpFoundation\Response {} function getStore(){return $this->s;} function handle(Symfony\Component\HttpFoundation\Request $r,int $t=1,bool $c=true){} }
+class K extends Symfony\Component\HttpKernel\HttpCache\HttpCache implements CacheInvalidation { use FOS\HttpCache\SymfonyCache\EventDispatchingHttpCache; function fetch(Symfony\Component\HttpFoundation\Request $request, $catch = false): Symfony\Component\HttpFoundation\Response { return parent::fetch($request, $catch); } }
+class App implements Symfony\Component\HttpKernel\HttpKernelInterface { public $n = 0; function handle(Symfony\Component\HttpFoundation\Request $r, $t = 1, $c = true): Symfony\Component\HttpFoundation\Response { $this->n++; return (new Symfony\Component\HttpFoundation\Response('page '.$this->n, 200, ['Cache-Tags' => 'l2']))->setPublic()->setSharedMaxAge(600); } }
 use Symfony\Component\HttpFoundation\{Request,Response};
 $s=new Toflar\Psr6HttpCacheStore\Psr6Store(['cache_directory'=>sys_get_temp_dir().'/fos'.getmypid()]);
-$r=Request::create('http://example.com/a'); $p=(new Response('page'))->setPublic()->setMaxAge(600); $p->headers->set('Cache-Tags','l2'); $p->headers->set('X-Content-Digest',''); $p->headers->remove('X-Content-Digest'); $s->write($r,$p);
-echo $s->lookup($r)?'PASS':'FAIL'," page is in the cache\n";
-$q=Request::create('http://example.com/','PURGETAGS'); $q->headers->set('X-Cache-Tags','l2'); $e=new CacheEvent(new K($s),$q); (new PurgeTagsListener())->handlePurgeTags($e);
-echo $e->getResponse()->getStatusCode()===200&&!$s->lookup($r)?'PASS':'FAIL'," page is gone after the purge by tag\n";
+$k=new K($a=new App(),$s); $k->addSubscriber(new PurgeTagsListener());
+$k->handle(Request::create('http://example.com/a')); $x=$k->handle(Request::create('http://example.com/a'))->getContent();
+echo $x==='page 1'&&$a->n===1?'PASS':'FAIL'," page comes from the cache ($x)\n";
+$q=Request::create('http://example.com/','PURGETAGS'); $q->headers->set('X-Cache-Tags','l2'); $c=$k->handle($q)->getStatusCode();
+$x=$k->handle(Request::create('http://example.com/a'))->getContent(); echo $c===200&&$x==='page 2'?'PASS':'FAIL'," page is new after the purge by tag ($c, $x)\n";
 P
 php -d error_reporting=8191 check.php > "$H/x" 2>&1; cat "$H/x" | head -30; [ "$(grep -c '^PASS' "$H/x")" = 6 ] && ! grep -qE 'FAIL|atal' "$H/x" && ok "classes and purge" || no "classes and purge"
 echo "#### a normal composer update afterwards"; run composer update --no-scripts --no-ansi; [ $c = 0 ] && ok "composer update" || { no "composer update"; tail -20 "$H/x"; }; ver; git status --short; composer audit --locked --no-ansi 2>&1 | grep advisor | head -2
