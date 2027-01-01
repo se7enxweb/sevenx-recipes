@@ -2,7 +2,7 @@
 # trial/new-projects.sh <template folder> <recipes of master> <changed recipes>
 # (a) new project with the recipes of master, (b) with the changed ones, PostgreSQL without DATABASE_CHARSET,
 # (c) an existing project whose symfony.lock lacks the two entries
-set -u; T=$1; OLD=$2; NEW=$3; O=$RUNNER_TEMP/t; mkdir -p $O; bad=0
+set -u; T=$1; OLD=$2; NEW=$3; O=$RUNNER_TEMP/t; HERE=$(cd "$(dirname "$0")"; pwd); mkdir -p $O; bad=0
 r(){ timeout 900 php "$@"; }
 c(){ composer "$@" -n --no-progress --no-ansi; }
 fail(){ echo "::error::$1"; bad=1; }
@@ -62,7 +62,7 @@ new a $OLD 81; new b $NEW 82
 echo "== versions of a and b: $(diff <(cd $O/a; composer show --locked) <(cd $O/b; composer show --locked) | grep -c '^[<>]') different"
 echo "== (1) a against b: parameters of a new project, names that are missing, who reads the names that left .env"
 hide(){ sed -E 's/[0-9a-f]{32,}/<hidden>/g;s#/t/[ab]/#/t/X/#g;s#/t/[ab]"#/t/X"#g;s#\\/t\\/[ab]#/t/X#g'; }
-for e in dev prod; do echo "  $e parameters:"; diff <(hide < $O/dump.a.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) <(hide < $O/dump.b.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) | grep '^[<>]' | cut -c1-220 | head -60; for p in a b; do echo "  $e $p missing: $(grep -A60 'are missing' $O/dump.$p.new.$e.envvars | grep -oE '^ *\* *[A-Z_]+' | tr -d ' *' | tr '\n' ' ')"; done; done
+for e in dev prod; do echo "  $e parameters:"; diff <(hide < $O/dump.a.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) <(hide < $O/dump.b.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) | grep '^[<>]' | cut -c1-220 | head -60; for p in a b; do (cd $O/$p; rm -rf var/cache; APP_ENV=$e APP_DEBUG=0 r bin/console cache:clear > /dev/null 2>&1; APP_ENV=$e APP_DEBUG=0 php $HERE/names.php > $O/names.$e.$p 2> $O/names.n; echo "  $e $p: settings $(cat $O/names.n), without a value: $(tr '\n' ' ' < $O/names.$e.$p)"; grep -qE '^[1-9][0-9]* read' $O/names.n) || fail "$e $p: no setting was read, the check says nothing"; done; x=$(comm -13 $O/names.$e.a $O/names.$e.b | tr '\n' ' '); w=; [ $e = prod ] && w='MAILER_DSN '; [ "$x" = "$w" ] || fail "$e: new project lacks: $x (expected: $w)"; done
 for n in TRUSTED_PROXIES HTTPCACHE_VARNISH_INVALIDATE_TOKEN HTTPCACHE_PURGE_TYPE HTTPCACHE_TRANSLATION_AWARE_ENABLED DATABASE_VERSION SESSION_HANDLER_ID SESSION_SAVE_PATH IBEXA_EDITION MESSENGER_TRANSPORT_DSN APP_SHARE_DIR DEFAULT_URI APP_SECRET; do echo "  $n:"; (cd $O/b; grep -rnE "\\b$n\\b" vendor config src bin public/index.php --include='*.php' --include='*.yaml' --include='*.yml' --include='*.xml' --include=console 2>/dev/null | grep -viE '/tests?/|/docs?/|phpunit|\.github' | sed -E 's/^([^:]+:[0-9]+): */    \1 /' | cut -c1-200 | head -8); done
 echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort)
 echo "== PostgreSQL 16, no DATABASE_CHARSET set by the site"; 
