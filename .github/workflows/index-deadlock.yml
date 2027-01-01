@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: se7enxweb/core
-          ref: ${{ matrix.code == 'old' && '329f7dc65789fb795de6b3ecae09be4e9252fa7b' || '9d4f8fc68953aca1feb4f3287ec672f15b0a11ba' }}
+          ref: ${{ matrix.code == 'old' && 'e9e5ea3b0c6d7ceefa002c46b69a1d23364bb5fa' || '130c70f71c560ab4fd40190c37ab026bf36809a2' }}
       - run: composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
       - uses: ./.github/actions/composer-install
         with:
@@ -65,7 +65,15 @@ jobs:
               echo 'TEST_DATABASES=Oracle-23 oci8://system:test@127.0.0.1:31521/FREEPDB1' >> "$GITHUB_ENV" ;;
           esac
       - name: The test
-        run: vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped
+        run: |
+          # Five rounds, and each of them counts
+          failed=0
+          for round in 1 2 3 4 5; do
+            echo "== round $round"
+            vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped || failed=$((failed + 1))
+          done
+          echo "RESULT: $failed of 5 rounds with a failure"
+          test "$failed" = 0
       - name: Unit tests of the word indexer
         if: ${{ !cancelled() }}
         run: vendor/bin/phpunit -c phpunit.xml --filter 'WordIndexer.*DoctrineDatabaseTest' tests/lib/Search
