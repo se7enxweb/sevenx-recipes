@@ -1,0 +1,153 @@
+name: Media demo
+
+# The whole installation of the media site demo in production, on databases it has no SQL files for. MySQL is there to
+# compare with. A trial: it uses branches that are not released.
+
+on:
+  push:
+    branches: [media-demo-trial]
+
+concurrency:
+  group: media-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: ${{ matrix.db }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [mysql, sqlserver, oracle]
+    env:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+      COMPOSER_NO_INTERACTION: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trial
+      - uses: actions/checkout@v4
+        with:
+          repository: se7enxweb/exponential-platform-nexus
+          ref: 6.x
+          path: site
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, pdo_mysql, mysqli, pdo_sqlite, sqlite3${{ matrix.db == 'sqlserver' && ', sqlsrv' || '' }}${{ matrix.db == 'oracle' && ', oci8' || '' }}
+          ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+          coverage: none
+          tools: composer
+      - name: The security check of Composer stays on
+        # setup-php switches it off
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+
+      - name: Start MySQL
+        if: matrix.db == 'mysql'
+        run: |
+          docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=nexus mysql:8.4 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+          for i in $(seq 60); do docker exec db mysqladmin ping -h 127.0.0.1 -uroot -ptest > /dev/null 2>&1 && break; sleep 2; done
+          echo 'DATABASE_URL="mysql://root:test@127.0.0.1:3306/nexus?serverVersion=8.4.0&charset=utf8mb4"' >> site/.env.local
+      - name: Start SQL Server
+        if: matrix.db == 'sqlserver'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+          sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          php --ri sqlsrv
+          docker run -d --name db -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Testdb-2022 mcr.microsoft.com/mssql/server:2022-latest
+          sql() { docker exec db /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022 -Q "$1"; }
+          for i in $(seq 60); do sql 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
+          sql 'CREATE DATABASE nexus; ALTER DATABASE nexus SET READ_COMMITTED_SNAPSHOT ON; ALTER DATABASE nexus SET ALLOW_SNAPSHOT_ISOLATION ON'
+          echo 'DATABASE_URL="sqlsrv://sa:Testdb-2022@127.0.0.1:1433/nexus?driverOptions[TrustServerCertificate]=1"' >> site/.env.local
+      - name: Start Oracle
+        if: matrix.db == 'oracle'
+        run: |
+          php --ri oci8
+          docker run -d --name db -p 1521:1521 -e ORACLE_PASSWORD=test -e APP_USER=nexus -e APP_USER_PASSWORD=nexus gvenzl/oracle-free:23-slim-faststart
+          for i in $(seq 90); do docker exec db healthcheck.sh > /dev/null 2>&1 && break; sleep 2; done
+          echo 'DATABASE_URL="oci8://nexus:nexus@127.0.0.1:1521/FREEPDB1"' >> site/.env.local
+
+      - name: Packages
+        working-directory: site
+        run: |
+          {
+            echo "APP_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')"
+            echo APP_ENV=prod
+            echo APP_DEBUG=0
+          } >> .env.local
+          composer require --no-update \
+            'se7enxweb/exponential-platform-dxp-core:dev-media-demo-portable#bf688335e18d4f5822ba3431621a2ad36d8f62c3 as 6.0.0.10' \
+            'se7enxweb/layouts-core:dev-master#9cd2240678d410278a2cb033b9b179b1526fb96a as 2.0.2' \
+            'se7enxweb/layouts-ibexa:dev-ibexa6#0dadcb0be7de0d658bc4fcdcc78908e6109b870d as 3.0.2'
+          composer update --no-progress --no-scripts --with-dependencies \
+            se7enxweb/exponential-platform-dxp-core se7enxweb/layouts-core se7enxweb/layouts-ibexa
+          composer show | grep -E '^(doctrine/dbal|se7enxweb/(doctrine-|exponential-platform-dxp|layouts|tagsbundle|synergy|legacy-bridge|exponential |information))'
+          git status --porcelain | head -n 20
+
+      - name: Is the database ready for an installation
+        working-directory: site
+        run: |
+          php bin/install-legacy-links
+          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+          php bin/console about | grep -E 'Environment|Debug'
+          php bin/console exponential:database:check --for-installation
+
+      - name: The installation as a user starts it
+        id: install
+        working-directory: site
+        run: php bin/console exponential:install exponential-media --no-interaction
+
+      - name: The data and the search index
+        working-directory: site
+        run: |
+          for table in ibexa_content ibexa_content_tree nglayouts_layout eztags ibexa_image_file ibexa_search_word ibexa_search_object_word_link; do
+            echo "$table: $(php bin/console dbal:run-sql "SELECT COUNT(*) AS n FROM $table" | grep -oE '[0-9]+' | head -n 1)"
+          done
+          php ../trial/trial/search.php "$PWD" health food running
+      - name: The stored pictures and files are the ones of the package
+        working-directory: site
+        run: |
+          source=$(ls -d vendor/*/media-site-data/netgen-media/storage | head -n 1)
+          echo "package: $(find -L "$source" -type f | wc -l) files, site: $(find -L public/var/site/storage -type f | wc -l) files"
+          diff -rq "$source" public/var/site/storage/ | head -n 20 | tee "$RUNNER_TEMP/differences"
+          ! grep -q "^Only in $source\|differ$" "$RUNNER_TEMP/differences"
+
+      - name: Project scripts
+        working-directory: site
+        run: |
+          php bin/console assets:install --symlink --relative public
+          php bin/console ezpublish:legacybundles:install_extensions --relative
+          php bin/console ngsite:symlink:project
+          php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Front-end assets for production
+        working-directory: site
+        run: |
+          corepack enable || npm install -g yarn
+          yarn install --non-interactive
+          composer run-script ibexa-assets
+          yarn build:prod
+          php bin/console cache:clear
+
+      - name: The pages
+        working-directory: site
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8081 -t public public/index.php > var/server.log 2>&1 &
+          # a server of its own that hands out files, as Apache, nginx and Velocity do
+          nohup php -S 127.0.0.1:8082 -t public > var/files.log 2>&1 &
+          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
+          bash ../trial/trial/pages.sh
+      - name: Errors in the log of production
+        if: ${{ always() }}
+        working-directory: site
+        run: |
+          ls -la var/log || true
+          grep -hE '(CRITICAL|ERROR)' var/log/*.log 2>/dev/null | cut -c1-900 | sort | uniq -c | sort -rn | head -n 20 || true
+          grep -iE 'fatal|uncaught' var/server.log | cut -c1-900 | head -n 10 || true
