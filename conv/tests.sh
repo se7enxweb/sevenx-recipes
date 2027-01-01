@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # tests.sh <line>: the new tests against the released files, then with the change
+export SYMFONY_DEPRECATIONS_HELPER='max[total]=999999' # as in the repository's own workflow
 set -u; B=$1; H=$(cd "$(dirname "$0")"; pwd); bad=0; ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }; N=$H/new/$B; Q=ezplatform-xmltext-fieldtype; G=$B; [ "$B" = n12 ] && { Q=ibexa-xmltext-fieldtype; G=3.0; }; PK=$PWD/package
 git clone -q --depth 1 -b "$G" "https://github.com/se7enxweb/$Q" package || { no clone; exit 1; }; echo "  $Q $G $(git -C package rev-parse HEAD)"
 case $B in
