@@ -1,0 +1,17 @@
+// icons.js <base> <file with the sign-in> <picture folder>: signs in, opens pages and the rich text editor; lists the icons whose file or name does not exist
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const [base, file, out] = process.argv.slice(2), who = JSON.parse(fs.readFileSync(file)), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1440, height: 1000 } }); let bad = 0;
+  p.on('pageerror', e => { bad++; console.log('FAIL script error:', e.message.slice(0, 200)); });
+  const icons = async where => { const r = await p.evaluate(async () => { const f = {}, bad = {}; let n = 0; for (const u of document.querySelectorAll('svg use')) { const h = u.getAttribute('xlink:href') || u.getAttribute('href') || ''; if (!h.includes('.svg#')) continue; n++; const [a, i] = h.split('#'); if (!(a in f)) { const r = await fetch(a); f[a] = r.ok ? await r.text() : null; } if (f[a] === null || !f[a].includes('id="' + i + '"')) bad[a.split('/').pop() + '#' + i + (f[a] === null ? ' (no such file)' : ' (no such icon)')] = 1; } return [n, Object.keys(bad)]; }); console.log(' ', where + ':', r[0], 'icons, without a picture:', r[1].length ? r[1].join(', ') : 'none'); };
+  await p.goto(base + '/admin/login'); await p.fill('[name=_username]', who.l); await p.locator('[name=_password]').pressSequentially(who.p); await Promise.all([p.waitForURL(u => !/\/login$/.test(u.pathname), { timeout: 60000 }), p.click('.ibexa-login__btn--sign-in')]);
+  for (const [n, u] of [['dashboard', '/admin/dashboard'], ['content types', '/admin/contenttypegroup/list'], ['content', '/admin/view/content/1/full/1/2']]) { const r = await p.goto(base + u, { waitUntil: 'load' }); await p.waitForTimeout(1500); if (r.status() !== 200) { bad++; console.log('FAIL', n, r.status()); } await icons(n); }
+  await p.goto(base + '/admin/content/create/nodraft/article/eng-GB/2', { waitUntil: 'load' }); const e = p.locator('.ck-editor__editable').first(); await e.waitFor({ state: 'attached', timeout: 30000 }); await e.scrollIntoViewIfNeeded(); await e.click(); await p.waitForTimeout(1500);
+  const more = p.locator('.ck-toolbar__grouped-dropdown > .ck-button:visible').first(); if (await more.count()) { await more.click(); await p.waitForTimeout(800); }
+  await icons('editor');
+  const tags = await p.evaluate(() => [...document.querySelectorAll('.ck-toolbar .ck-button')].map(k => [(k.getAttribute('data-cke-tooltip-text') || k.textContent || '').trim(), (k.querySelector('use') || { getAttribute: () => '' }).getAttribute('xlink:href') || (k.querySelector('use') || { getAttribute: () => '' }).getAttribute('href') || '', k.offsetWidth > 0]).filter(x => /video|fact|quote/i.test(x[0] + x[1])));
+  console.log('  buttons of the custom tags:'); for (const t of tags) console.log('    ', t[0], '|', t[1].split('/').pop(), '| visible', t[2]);
+  if (!tags.length) { bad++; console.log('FAIL no buttons of custom tags found; all:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.ck-toolbar .ck-button')].map(k => (k.getAttribute('data-cke-tooltip-text') || k.textContent || '').trim()))).slice(0, 900)); }
+  await p.screenshot({ path: out + '/editor.png' }); const t = p.locator('.ck-toolbar:visible').first(); if (await t.count()) await t.screenshot({ path: out + '/toolbar.png' }).catch(() => {});
+  await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.message.slice(0, 500)); process.exit(1); });
