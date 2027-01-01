@@ -56,13 +56,17 @@ jobs:
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
         run: composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential, ref: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156, path: kernel, persist-credentials: false}
       - name: The Exponential kernel of the pull request
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
         run: |
-          composer require "se7enxweb/exponential:dev-lock-group-names as dev-main" --no-progress --no-ansi > ../k.log 2>&1 || { tail -40 ../k.log; exit 1; }
-          grep -A12 '"name": "se7enxweb/exponential",' composer.lock | grep -q 47b0d94124110c1bf7075bef2ed3fbffc2fa6156 || { echo "::error::not the head of the pull request"; exit 1; }
-          echo "kernel of the pull request: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156"
+          composer config repositories.kernel '{"type":"path","url":"../kernel","options":{"symlink":false,"versions":{"se7enxweb/exponential":"dev-main"}}}'
+          composer update se7enxweb/exponential --no-progress --no-ansi > ../k.log 2>&1 || { tail -40 ../k.log; exit 1; }
+          grep -E '^  - .*se7enxweb/exponential ' ../k.log | sort -u
+          for f in kernel/private/classes/ezcontentobjectstategroup.php kernel/classes/ezcontentobject.php kernel/private/classes/views/role/policyedit.php design/standard/templates/subitems/columns/statusbadge.tpl; do cmp "../kernel/$f" "ezpublish_legacy/$f" || { echo "::error::not the kernel of the pull request: $f"; exit 1; }; done
+          echo "kernel of the pull request: $(git -C ../kernel rev-parse HEAD)"
       - name: Update and compare
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
