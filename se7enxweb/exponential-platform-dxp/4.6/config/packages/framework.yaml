@@ -4,7 +4,7 @@ parameters:
     app_secret_generated: '%env(APP_SECRET_GENERATED)%'
 
 framework:
-    secret: '%env(default:app_secret_generated:APP_SECRET)%'
+    secret: '%env(string:default:app_secret_generated:APP_SECRET)%'
     #csrf_protection: true
     http_method_override: false
 
