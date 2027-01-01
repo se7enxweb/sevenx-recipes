@@ -41,7 +41,7 @@ jobs:
           composer --version
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
-      - name: Other orders of the bundles
+      - name: A site has filled in its settings
         run: |
           set -o pipefail
-          bash trial/trial/order.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b9627e9a87488718568e61713756facaa55d8775 2>&1
+          bash trial/trial/filled.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 5173fcb7984406243f0332d34ccdb79d0ea6eb26 2>&1
