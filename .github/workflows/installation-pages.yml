@@ -1,4 +1,4 @@
-name: Update of the core over a built production container
+name: Nexus 1.2 with its GraphQL schema and the tables of the platform
 on:
   push:
     branches: [installation-pages-trial]
@@ -13,14 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {n: 'Nexus 1.3.0.21', t: exponential-platform-nexus, v: '1.3.0.21', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, l: 'v5.1.6', x: '5.1.7', w: exponential-media, a: /adminui, php: '8.4', node: '24', db: sqlite}
-          - {n: 'Legacy v5.0.3.17', t: exponential-platform-legacy, v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, l: 'v5.1.6', x: '5.1.7', w: exponential-oss, a: /admin, php: '8.4', node: '24', db: sqlite}
-          - {n: 'Legacy v5.0.3.17', t: exponential-platform-legacy, v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, l: 'v5.1.6', x: '5.1.7', w: exponential-oss, a: /admin, php: '8.4', node: '24', db: mysql}
-          - {n: 'Legacy v5.0.3.17', t: exponential-platform-legacy, v: 'v5.0.3.17', c: 8b91b5b25e253866df7acfa2292b886ece53b23e, l: 'v5.1.6', x: '5.1.7', w: exponential-oss, a: /admin, php: '8.4', node: '24', db: postgresql}
           - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: sqlite}
-          - {n: 'Legacy v4.6.23.18', t: exponential-platform-legacy, v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-oss, a: /admin, php: '8.3', node: '20', db: sqlite}
-          - {n: 'Legacy v4.6.23.18', t: exponential-platform-legacy, v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-oss, a: /admin, php: '8.3', node: '20', db: mysql}
-          - {n: 'Legacy v4.6.23.18', t: exponential-platform-legacy, v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-oss, a: /admin, php: '8.3', node: '20', db: postgresql}
+          - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: mysql}
+          - {n: 'Nexus v1.2.0.18', t: exponential-platform-nexus, v: 'v1.2.0.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-media, a: /adminui, php: '8.3', node: '18', db: postgresql}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
