@@ -1,0 +1,39 @@
+name: Both versions on record
+on:
+  push:
+    branches: [both-versions-trial]
+permissions:
+  contents: read
+env:
+  COMPOSER_ROOT_VERSION: 6.0.x-dev
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/core, ref: 6.x}
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - run: mv trial "$RUNNER_TEMP/trial"; git log -1 --format=%H
+      - run: composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+      - uses: ./.github/actions/composer-install
+        with: {php-version: '8.5'}
+      - name: The new tests without the correction
+        run: |
+          cp -r "$RUNNER_TEMP/trial/new/tests/." tests/
+          for x in "phpunit.xml tests/bundle/RepositoryInstaller/Installer/ExponentialDatabaseCheckTest.php" "phpunit-integration.xml tests/integration/RepositoryInstaller/SharedDatabase/MigrateExponentialDatabaseTest.php"; do
+            if vendor/bin/phpunit -c $x; then echo "RESULT without: passed"; else echo "RESULT without: failed"; fi
+          done
+      - name: With the correction
+        run: |
+          cp -r "$RUNNER_TEMP/trial/new/src/." src/
+          vendor/bin/phpunit -c phpunit.xml
+          vendor/bin/phpunit -c phpunit-integration.xml
+      - name: Code style
+        if: always()
+        run: composer run-script check-cs -- src/bundle/RepositoryInstaller src/lib/Persistence/Legacy/SharedDatabase tests/bundle/RepositoryInstaller tests/integration/RepositoryInstaller --path-mode=intersection
+      - name: PHPStan
+        if: always()
+        continue-on-error: true
+        run: composer run-script phpstan
