@@ -12,7 +12,7 @@ print('  places with <twig:ibexa:...> and content:',{q:f'{n[q]} in {f[q]} files'
 Y
 [ $T != nexus ] || { mkdir -p src/LegacyRoot/var/site/storage; php bin/install-legacy-links > /dev/null 2>&1; php bin/console ezpublish:legacy:assets_install --symlink --relative --force public > /dev/null 2>&1; }
 php bin/console exponential:install $W -n > "$O/x" 2>&1 && ok "database installed" || { no database; tail -6 "$O/x"; exit 1; }
-php "$H/user.php" "$O/who"; php bin/console assets:install --symlink --relative public > /dev/null 2>&1
+printf '{"l":"admin","p":"publish"}' > "$O/who"; php bin/console assets:install --symlink --relative public > /dev/null 2>&1
 yarn install --non-interactive --network-timeout 600000 > "$O/x" 2>&1 || { no "yarn install"; tail -5 "$O/x"; }; [ -e node_modules/.bin/ibexa-generate-tsconfig ] && yarn ibexa-generate-tsconfig --use-relative-paths > "$O/x" 2>&1
 yarn ibexa:build > "$O/x" 2>&1 && ok "the administration builds" || { no build; tail -12 "$O/x" | cut -c1-200; }
 F=$(command -v php-fpm$V); SC=$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;'); INI=$(php -r 'echo php_ini_loaded_file();')
