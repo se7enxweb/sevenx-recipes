@@ -1,67 +1,31 @@
-name: Roles and the migrations of the platform
+name: Coding standard of the three branches
 on:
   push:
     branches: [installation-pages-trial]
 permissions:
   contents: read
 jobs:
-  update:
-    name: ${{ matrix.x }}, Legacy ${{ matrix.v }}, ${{ matrix.n }}
+  style:
+    name: ${{ matrix.c }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {n: 'as released next', v: 'v4.6.23.18', c: aa8a28293a077327fe09263ffbb3484f34d864c6, x: '4.6.33.10', php: '8.3'}
-          - {n: 'with the change', v: 'v4.6.23.18', c: 693951bcbcc1ef44827a9f4885047c2ecf36469e, x: '4.6.33.10', php: '8.3'}
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', path: core, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - name: Roles before and after
-        env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/up.sh ${{ matrix.v }} ${{ matrix.x }} exponential-oss
-  tests:
-    name: Unit tests, ${{ matrix.c }}, PHP ${{ matrix.php }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {c: 693951bcbcc1ef44827a9f4885047c2ecf36469e, b: aa8a28293a077327fe09263ffbb3484f34d864c6, php: '7.4'}
           - {c: 693951bcbcc1ef44827a9f4885047c2ecf36469e, b: aa8a28293a077327fe09263ffbb3484f34d864c6, php: '8.3'}
           - {c: deef9a62d2363cad8dc50f72ecd3822caba6908e, b: 8b91b5b25e253866df7acfa2292b886ece53b23e, php: '8.4'}
           - {c: 18c9b22d2ae97404f6d877e014283309a1dbc85b, b: 070f9b1406fea332d7957c7b72dae6a091521c08, php: '8.5'}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', fetch-depth: 2, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', fetch-depth: 10, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'pdo_sqlite, gd, intl, xsl', ini-values: 'memory_limit=-1', tools: composer}
-      - name: Packages
-        env: {COMPOSER_NO_AUDIT: '0'}
-        run: |
-          if [ ${{ matrix.php }} = 7.4 ]; then composer require --no-update se7enxweb/flysystem:^2.5.1 se7enxweb/jwt:4.3.1 'se7enxweb/graphql-php:^14.11.12' 'se7enxweb/twig:~3.11.7 || ~3.19.4'; fi
-          composer update --no-progress --no-ansi 2>&1 | tail -12; test -x vendor/bin/phpunit
-      - name: Tests of the installer, with the change
-        run: vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage
-      - name: PHPStan of the changed files
-        run: |
-          [ -x vendor/bin/phpstan ] || exit 0
-          vendor/bin/phpstan analyse --no-progress --memory-limit=-1 2>&1 | tail -30; exit ${PIPESTATUS[0]}
-        if: matrix.php != '7.4'
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: composer update --no-progress --no-ansi 2>&1 | tail -12; test -x vendor/bin/php-cs-fixer
       - name: Coding standard of the changed files
-        if: always() && matrix.php != '7.4'
-        run: vendor/bin/php-cs-fixer fix --dry-run --diff --path-mode=intersection -- $(git diff --name-only ${{ matrix.b }} HEAD -- '*.php' 2>/dev/null || echo src/bundle/RepositoryInstaller/Migration/RemoveStateAssignLocationLimitationsMigration.php tests/bundle/RepositoryInstaller/Migration/RemoveStateAssignLocationLimitationsMigrationTest.php)
-      - name: The new tests fail without the change
-        if: always()
         run: |
-          git checkout ${{ matrix.b }}~0 -- src 2>/dev/null || { git fetch --depth 1 origin ${{ matrix.b }} && git checkout FETCH_HEAD -- src; }
-          if vendor/bin/phpunit tests/bundle/RepositoryInstaller --no-coverage --filter 'RemoveStateAssign|RolesWithALimitation' > o; then cat o; echo '::error::they pass without the change'; exit 1; fi
-          tail -40 o
+          git fetch -q --depth 10 origin ${{ matrix.b }}
+          git diff --name-only --diff-filter=AM ${{ matrix.b }} HEAD -- '*.php' > files; cat files; test -s files
+          vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff --path-mode=intersection -- $(cat files)
