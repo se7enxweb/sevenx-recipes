@@ -4,8 +4,8 @@
     3. Download the Symfony CLI at <comment>https://symfony.com/download</> to install a development web server
 
   * <fg=blue>Set</> these values in <comment>.env.local</comment> before the project runs in production (<comment>APP_ENV=prod</comment>):
-    <comment>echo "APP_SECRET=$(openssl rand -hex 32)" >> .env.local</comment> (instead of the generated one in .env)
+    <comment>echo "APP_SECRET=$(openssl rand -hex 32)" >> .env.local</comment> (replaces the generated value in .env)
     <comment>echo "MAILER_DSN=smtp://user:password@host:port" >> .env.local</comment> (your mail server)
-    Without APP_SECRET the project does not start in production, without MAILER_DSN it sends no mail.
+    Without MAILER_DSN the project sends no mail in production.
 
   * <fg=blue>Read</> the documentation at <comment>https://symfony.com/doc</>

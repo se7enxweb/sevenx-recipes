@@ -41,7 +41,8 @@
     },
     "dotenv": {
         "dev": {
-            "APP_SECRET": "%generate(secret)%"
+            "#1": "Generated for this project, used only while APP_SECRET is not set",
+            "APP_SECRET_GENERATED": "%generate(secret)%"
         }
     }
 }
