@@ -40,4 +40,4 @@ jobs:
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
       - name: New project, PostgreSQL, existing project
-        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 3f3c4f81ecaac8c25db6a42d66f9536387e0c059
+        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c b2bb899f138c04958ea7e4775c1d69a55e416508

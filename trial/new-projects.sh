@@ -66,7 +66,7 @@ for i in $(seq 30); do q -c 'select 1' > /dev/null && sleep 2 && q -c 'select 1'
 pgtest(){ # $1 project, $2 mark, $3 port; .env.local without DATABASE_CHARSET
  cd $O/$1; echo " $2: DATABASE_CHARSET in .env: $(grep -c '^DATABASE_CHARSET=' .env)"; q -c "create database $2" > /dev/null
  { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo "DATABASE_URL=\"postgresql://postgres@127.0.0.1:5432/$2?serverVersion=16&charset=utf8\""; } > .env.local
- con $1 prod cache:clear; con $1 prod exponential:install exponential-oss; grep -m2 -iE 'SQLSTATE|error' $O/$1.prod.exponential_install_exponential_oss | cut -c1-200
+ con $1 prod cache:clear; con $1 prod exponential:install exponential-oss; [ $rc = 0 ] || { grep -vE '^ *$|^\{' $O/$1.prod.exponential_install_exponential_oss | tail -25 | cut -c1-250; [ $2 != pg_changed ] || fail "PostgreSQL: the changed recipe does not install"; }
  cat $O/$1.prod.exponential_install_exponential_oss > $O/$2.install 2>/dev/null; echo "  tables $(q -d $2 -c "select count(*) from pg_tables where schemaname='public'"), content objects $(q -d $2 -c 'select count(*) from ezcontentobject' | head -1) $(q -d $2 -c 'select count(*) from ibexa_content' | head -1)"; web $1 prod $3
  docker exec pg pg_dump -U postgres -s $2 2>/dev/null | grep -vE '^(--|.(un)?restrict |$)' > $O/$2.schema; }
 grep -q '^DATABASE_CHARSET=' $O/a/.env && cp $O/a/.env $O/a.env.full
@@ -94,9 +94,8 @@ mv vendor $O/c-vendor-before; c update > $O/c.log 2>&1; echo "update exit $?; $(
 echo "files changed:"; diff $O/snap.1 $O/snap.2 | grep '^[<>]' | awk '{print "  "$1,$3}' | tee $O/changed; awk '{print "  "substr($2,3)}' $O/changed > $O/files
 con c dev cache:clear; con c prod cache:clear; dump c after; con c prod app:mail-probe
 same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/container.build_/d;/build_time/d;s/[ -]{2,}/ /g' $f $g; [ ${f##*.} = envvars ] || [ $(wc -l < $f) -gt 1000 ] || fail "nothing to compare in ${f##*before.}"; cmp -s $f $g && echo "  same: ${f##*before.} ($(wc -l < $f) lines)" || { same=0; echo "  DIFFERENT: ${f##*before.}"; diff $f $g | grep -v SECRET | cut -c1-160 | head -12; }; done
-diff <(grep -v '^APP_SECRET=' $O/env.before/.env.dev 2>/dev/null | grep '=') <(grep -v '^APP_SECRET=' .env.dev 2>/dev/null | grep '=') > /dev/null || fail ".env.dev: more than APP_SECRET"
-[ $same = 1 ] || { [ "$(ls $O/dump.c.before.* | while read f; do cmp -s $f ${f/before/after} || echo ${f##*before.}; done)" = dev.envvars ] && [ -z "$(diff $O/dump.c.before.dev.envvars $O/dump.c.after.dev.envvars | grep '^[<>]' | grep -v APP_SECRET)" ] && echo "  only the value of APP_SECRET in dev differs"; } || fail "The existing project changed"
-grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env || fail ".env of the existing project was changed"; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
+for f in .env .env.dev; do [ ! -f $O/env.before/$f ] || cmp -s $O/env.before/$f $f || fail "$f of the existing project was changed"; done; [ $same = 1 ] || fail "The existing project changed"
+grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
 cd $O; missing(){ grep -ohE 'nvironment variable not found: \\*"[A-Z_]+' "$@" | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '; }
 image(){ # $1 project, $2 mark: an image is built without a secret: composer install --no-dev with its scripts, then cache:clear, both in prod
  cp -r $O/$1 $O/img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
@@ -116,10 +115,15 @@ old e; image e existing_before; cd $O/e; upd e; image e existing_after
 old f; sed -i '/^APP_SECRET=/d' .env .env.dev; image f existing_without_secret_before; cd $O/f; upd f; image f existing_without_secret_after
 [ "$res_existing_before" = "$res_existing_after" ] || fail "an existing project behaves differently in an image"
 [ "$res_existing_without_secret_before" = "$res_existing_without_secret_after" ] || fail "an existing project without a secret behaves differently in an image"
+[ "${res_new_today%?}" = "${res_new_changed%?}" ] || fail "a new project: the image build without a secret differs"
 [ "$res_new_today" = "$res_new_changed" ] || echo "::warning::A new project built as an image without a secret: today $res_new_today, changed $res_new_changed"
 echo "== (e) the own secret of an existing project, before and after"
 own=0123456789abcdef0123456789abcdef; sec(){ for e in dev prod; do printf "$e "; APP_ENV=$e php -r 'require "vendor/autoload.php"; (new Symfony\Component\Dotenv\Dotenv())->bootEnv(".env"); echo ($_SERVER["APP_SECRET"]??"")===getenv("OWN")?"own":"OTHER";'; APP_ENV=$e php bin/console cache:clear > $O/sec 2>&1; printf " cache:clear exit $?; "; done; }
 export OWN=$own
 for w in env env_local server; do old g_$w; sed -i '/^APP_SECRET=/d' .env; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
  x1=$(sec); upd g_$w; x2=$(sec); unset APP_SECRET; echo "  $w before: $x1"; echo "  $w after:  $x2"; [ "$x1" = "$x2" ] || fail "the secret in $w"; done
+echo "== (f) an older project: no marks of the recipes in .env, no .env.dev, own secret"
+for w in env env_local server; do for v in today changed; do n=o_${w}_$v; old $n; sed -i -E '/^APP_SECRET=/d;/^###[<>] /d' .env; mv .env.dev $O/envdev.$n 2>/dev/null; [ $w = env ] && echo APP_SECRET=$own >> .env; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
+ x1=$(sec); if [ $v = today ]; then mv vendor $O/v.$n; c update > $O/$n.u 2>&1; echo "  $n: update exit $?, recipes configured $(grep -c Configuring $O/$n.u)"; else upd $n; fi; x2=$(sec); unset APP_SECRET; echo "  $w, $v recipes: before $x1 after $x2"; eval "y_${w}_$v='$x2'"
+ [ $v = today ] || [ "$x1" = "$x2" ] || { t=y_${w}_today; [ "${!t}" = "$x2" ] && echo "::warning::older project, secret in $w: outranked after the update, with today's recipes in the same way" || fail "older project: the own secret in $w is outranked, other than with today's recipes"; }; done; done
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
