@@ -6,6 +6,7 @@ run(){ echo "== $*"; c=0; "$@" > "$O/x" 2>&1 || c=$?; echo "   exit $c"; }; must
 run composer create-project se7enxweb/exponential-platform-legacy:$V p --no-progress --no-ansi; must create-project; cd p || exit 1
 { echo APP_ENV=prod; echo "APP_SECRET=$(openssl rand -hex 16)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"'; echo MESSENGER_TRANSPORT_DSN=sync://; echo MAILER_DSN=null://null; echo SEARCH_ENGINE=legacy; echo "JWT_PASSPHRASE=$(openssl rand -hex 16)"; } >> .env.local; export APP_ENV=prod APP_DEBUG=0
 [ -f bin/install-legacy-links ] && { mkdir -p src/LegacyRoot/var/site/storage; php bin/install-legacy-links > /dev/null 2>&1; }
+mkdir -p public/build; for m in public/build public/assets/build public/assets/app/build; do [ -e $m/manifest.json ] || { mkdir -p $m; echo "{}" > $m/manifest.json; }; done
 run php bin/console exponential:install $W -n; must "database installed"
 composer config repositories.core "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE/core\",\"options\":{\"symlink\":false,\"versions\":{\"$C\":\"$N\"}}}"
 run composer update $C se7enxweb/tagsbundle --with-dependencies --no-progress --no-ansi; must "composer update"; composer show $C | sed -n 's/^versions/   core/p'
