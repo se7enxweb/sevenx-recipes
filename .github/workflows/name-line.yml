@@ -41,7 +41,8 @@ jobs:
         echo "update --dry-run exit $u"; head -8 ../u.log
         test $v -ne 0; test $u -ne 0
         grep -qF 'authors[0].name : The property name is required' ../u.log
-        test "$(grep -c 'The property\|does not match\|is required' ../u.log)" = 1
+        # Composer prints its list of faults twice; the list must hold this one entry only
+        test "$(grep -hE '^ *- ' ../v.log ../u.log | sed 's/^ *//; s/ *$//' | sort -u)" = '- authors[0].name : The property name is required'
     - name: The repair step of the release note
       env:
         COMPOSER_NO_AUDIT: '0'
