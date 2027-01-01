@@ -19,12 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [mysql, sqlserver, oracle]
-        # The installer refuses a project with the Exponential kernel on SQL Server and Oracle
-        kernel: [without]
         include:
-          - db: mysql
-            kernel: with
+          - db: sqlserver
+            kernel: without
             index: corrected
     env:
       APP_ENV: prod
@@ -96,7 +93,7 @@ jobs:
           if [ '${{ matrix.kernel }}' = without ]; then python3 ../trial/trial/without-kernel.py "$PWD"; fi
           if [ '${{ matrix.index }}' = corrected ]; then
             file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
-            curl -sSfL -o "vendor/se7enxweb/exponential-platform-dxp-core/$file" "https://raw.githubusercontent.com/se7enxweb/core/bb3f3f25b9aea8d2befd88b560fb232b0b5feb51/$file"
+            curl -sSfL -o "vendor/se7enxweb/exponential-platform-dxp-core/$file" "https://raw.githubusercontent.com/se7enxweb/core/9d4f8fc68953aca1feb4f3287ec672f15b0a11ba/$file"
             echo 'REPLACED for this trial: the word indexer, by the one of the branch search-index-deadlock'
           else
             python3 ../trial/trial/log-first-error.py "$PWD" "$RUNNER_TEMP/first-errors.txt"
