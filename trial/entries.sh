@@ -27,6 +27,7 @@ diff -u $O/src/symfony.lock $O/out/symfony.lock > $O/out/symfony.lock.diff; cat 
 tar czf $O/src.tgz -C $O src
 c create-project --repository='{"type":"package","package":{"name":"t/n","version":"1.0.0","type":"project","dist":{"type":"tar","url":"file://'$O'/src.tgz"}}}' t/n $O/p 1.0.0 > $O/cp.log 2>&1; rc=$?; n=$(grep -c Configuring $O/cp.log); echo "create-project exit $rc; recipes configured: $n"; tail -2 $O/cp.log | cut -c1-200; [ $rc = 0 ] && [ $n = 0 ] || fail "create-project"
 cd $O/p || exit 6; own $O/b.env; snap . b.before
+export APP_SECRET=$(openssl rand -hex 32) # as the guide asks for; set here so that no file of the project changes
 APP_ENV=prod php bin/console cache:clear --no-warmup --no-debug > $O/cc.log 2>&1 || { fail "the container does not build"; grep -v '^ *$' $O/cc.log | head -25 | cut -c1-400; }; tail -2 $O/cc.log | cut -c1-250
 APP_ENV=prod php bin/console list --raw --no-debug > $O/list 2>&1; rc=$?; echo "console list exit $rc, $(wc -l < $O/list) lines"; [ $rc = 0 ] || { fail "console list"; cut -c1-400 $O/list | head -20; }; snap . b.x; echo "after the console:"; d b.before b.x
 cat $OLD > composer.lock; c install > $O/b.i.log 2>&1; echo "install of the older lock file exit $?; recipes configured: $(grep -c Configuring $O/b.i.log)"; snap . b.before; upd b
