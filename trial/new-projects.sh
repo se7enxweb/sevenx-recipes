@@ -13,6 +13,8 @@ e['endpoint']=json.loads(s.replace('sevenx-recipes/master/','sevenx-recipes/%s/'
 X
 }
 cp -r $T $O/a; cp -r $T $O/b; (cd $O/a; endpoint $OLD); (cd $O/b; endpoint $NEW)
+# the file of the template with its new default; an existing project (a) keeps its own
+if [ -f $O/b/config/packages/trusted_proxies.yaml ]; then curl -fsSL https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/1139e4de4838e44099431d2da1fcad52aa498f66/config/packages/trusted_proxies.yaml > $O/tp.yaml && grep -q "'127.0.0.1'" $O/tp.yaml || fail 'template file'; cp $O/tp.yaml $O/b/config/packages/trusted_proxies.yaml; fi
 why(){ grep -m1 -oE 'Environment variable not found: "[A-Z_]+"|non-existent [a-z]+ "[^"]+"|[A-Za-z\\]+Exception' $1; }
 con(){ local p=$1 e=$2; shift 2; local f=$O/$p.$e.$(echo "$*" | tr -c 'a-zA-Z0-9\n' _); APP_ENV=$e r bin/console "$@" --no-interaction > $f 2>&1; rc=$?; echo "  $e console $*: exit $rc $(why $f)"; }
 dump(){ # $1 project, $2 mark: resolved parameters, environment names with values and defaults, services
@@ -155,5 +157,18 @@ copy a ru; cd $O/ru; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data
 sed -i "s#$OLD#$NEW#" composer.json; printf '/vendor/\n/var/\n/.env.local\n/node_modules/\n/public/bundles/\n' >> .gitignore; git init -q . && git add . && git -c user.name=t -c user.email=t@example.org commit -qm t
 echo "  before: $(sec)"; for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do composer recipes:update $k --no-interaction --no-ansi > $O/ru.log 2>&1; echo "  recipes:update $k exit $?"; grep -vE '^ *$' $O/ru.log | hide | head -12 | cut -c1-220 | sed 's/^/    /'; git status --short | head -20 | sed 's/^/    /'; git diff --cached -U0 -- .env .env.dev | grep -E '^[+-][A-Z#]' | sed -E 's/=.*/=/;s/^/    /'; git -c user.name=t -c user.email=t@example.org commit -qam t; done
 echo "  after: $(sec)"; export OWN=$own
+echo "== (4) trusted proxies"
+cat > $O/tp.php <<'X'
+<?php error_reporting(0); require 'vendor/autoload.php';
+try { (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env'); $k=new App\Kernel('prod',false); $k->boot(); $c=$k->getContainer();
+ $v=$c->hasParameter('kernel.trusted_proxies')?$c->getParameter('kernel.trusted_proxies'):null; fwrite(STDOUT,null===$v||''===$v||[]===$v?'none':(is_array($v)?implode(',',$v):$v));
+} catch (\Throwable $e) { fwrite(STDOUT,'stops: '.get_class($e)); }
+X
+tp(){ APP_ENV=prod APP_DEBUG=0 php bin/console cache:clear > /dev/null 2>&1; APP_ENV=prod APP_DEBUG=0 php $O/tp.php; }
+D='DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'
+for p in a b; do copy $p tp_$p; cd $O/tp_$p; { echo "$D"; echo APP_SECRET=$own; } > .env.local; u=$(tp); echo TRUSTED_PROXIES=10.1.2.3 >> .env.local; l=$(tp); { echo "$D"; echo APP_SECRET=$own; } > .env.local; v=$(TRUSTED_PROXIES=10.4.5.6 tp); e=$(TRUSTED_PROXIES= tp)
+ echo "  new project $p: nothing set $u; own in .env.local $l; own on the server $v; empty on the server $e"; [ $p = a ] && ta="$u $l $v $e" || { [ "$u $l $v $e" = "$ta" ] || fail "trusted proxies of a new project: today $ta"; }; done
+for w in recipe_line own_line no_line; do old tpo_$w; echo APP_SECRET=$own >> .env.local; [ $w = recipe_line ] || sed -i -E '/^TRUSTED_PROXIES=/d;/^###[<>] /d' .env; [ $w = own_line ] && echo TRUSTED_PROXIES=10.1.2.3 >> .env
+ x1="$(tp), server $(TRUSTED_PROXIES=10.4.5.6 tp)"; upd tpo_$w; x2="$(tp), server $(TRUSTED_PROXIES=10.4.5.6 tp)"; echo "  existing project, $w: before $x1; after $x2"; [ "$x1" = "$x2" ] || fail "trusted proxies of an existing project"; done
 [ "$t_a" = "$t_b" ] || fail "the test environment behaves differently: today $t_a, changed $t_b"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
