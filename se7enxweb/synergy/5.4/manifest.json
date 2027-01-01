@@ -26,9 +26,7 @@
         "translations/": "translations/"
     },
     "env": {
-        "#1": "Generated for this project, used only while APP_SECRET is not set",
-        "#2": "If this block replaced your APP_SECRET line, put that line into .env.local and empty var/cache",
-        "APP_SECRET_GENERATED": "%generate(secret)%"
+        "APP_SECRET": "%generate(secret)%"
     },
     "gitignore": [
         "/.env.local",
