@@ -44,5 +44,9 @@
             "#1": "Generated for this project, used only while APP_SECRET is not set",
             "APP_SECRET_GENERATED": "%generate(secret)%"
         }
-    }
+    },
+    "post-install-output": [
+        "  * <fg=blue>Installed</> this recipe again with <comment>--force</>? If your APP_SECRET line is gone from <comment>.env.dev</>, put it into <comment>.env.local</>.",
+        "    Otherwise development uses a new secret, and web tokens issued there before are no longer valid."
+    ]
 }

@@ -41,5 +41,9 @@
     "composer-scripts": {
         "bin/console cache:clear": "php-script",
         "bin/console assets:install %PUBLIC_DIR%": "php-script"
-    }
+    },
+    "post-install-output": [
+        "  * <fg=blue>Installed</> this recipe again with <comment>--force</>? If your APP_SECRET line is gone from <comment>.env</>, put it into <comment>.env.local</>",
+        "    and empty <comment>var/cache</>. Otherwise a new secret is used, and web tokens issued before are no longer valid."
+    ]
 }
