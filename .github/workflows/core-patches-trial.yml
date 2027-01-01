@@ -1,0 +1,139 @@
+name: Changes for the platform, before their pull request
+
+on:
+    push:
+        branches:
+            - mongodb-supported-trial
+        paths:
+            - 'core-patches/**'
+            - '.github/workflows/core-patches-trial.yml'
+
+permissions:
+    contents: read
+
+concurrency:
+    group: core-patches-trial
+
+env:
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    CORE: 070f9b1406fea332d7957c7b72dae6a091521c08
+
+jobs:
+    tests:
+        name: ${{ matrix.name }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   name: SQLite
+                        # the address of the configuration files
+                        url: ''
+                    -   name: MySQL
+                        url: mysql://root:test@127.0.0.1:33306/testdb?serverVersion=8.4.0
+                    -   name: PostgreSQL
+                        url: pgsql://postgres:test@127.0.0.1:35432/testdb?serverVersion=18
+                    -   name: MongoDB
+                        url: mongodb://127.0.0.1:27017/testdb
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/core
+                    ref: ${{ env.CORE }}
+
+            -   uses: actions/checkout@v4
+                with:
+                    path: trial
+
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: 48da79707f6251265144ca419e504036a8ea2d2b
+                    path: exponential
+
+            -   name: Start the database
+                run: |
+                    wait_for() { for i in $(seq 60); do docker exec "$@" > /dev/null 2>&1 && return; sleep 2; done; docker logs "$1"; exit 1; }
+                    case '${{ matrix.name }}' in
+                        MySQL)
+                            docker run -d --name mysql -p 33306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=testdb mysql:8.4
+                            wait_for mysql mysqladmin ping -h 127.0.0.1 -uroot -ptest ;;
+                        PostgreSQL)
+                            docker run -d --name postgresql -p 35432:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb postgres:18 -c lock_timeout=60000
+                            wait_for postgresql pg_isready -h 127.0.0.1 -U postgres ;;
+                        MongoDB)
+                            docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                            wait_for replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'
+                            docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                            wait_for replica mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' ;;
+                    esac
+
+            -   name: Packages of the platform
+                run: |
+                    composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
+                    composer require --dev --no-update --no-interaction "se7enxweb/solr:6.x-dev"
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, gd
+
+            -   uses: ./.github/actions/start-solr
+
+            -   name: Address of the database
+                if: matrix.url != ''
+                run: echo 'DATABASE_URL=${{ matrix.url }}' >> "$GITHUB_ENV"
+
+            # The same tests without the change: this has to fail
+            -   name: The new tests without the change
+                run: |
+                    git apply --include='tests/*' --include='phpunit*' trial/core-patches/keywords-of-older-versions.diff
+                    if vendor/bin/phpunit -c phpunit-integration.xml --colors=never --testdox --log-junit without.xml \
+                        --filter KeywordsOfOlderVersionsTest > without.txt 2>&1; then
+                        cat without.txt; echo "::error::The tests pass without the change"; exit 1
+                    fi
+                    cat without.txt
+                    grep -qF 'Version 1' without.txt
+
+            -   name: The new tests with the change
+                if: ${{ !cancelled() }}
+                run: |
+                    git apply --include='src/*' trial/core-patches/keywords-of-older-versions.diff
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --testdox --fail-on-skipped \
+                        --filter KeywordsOfOlderVersionsTest
+
+            -   name: Other tests of keywords
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --filter Keyword
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --filter Keyword
+
+            -   name: The platform on a database of Exponential
+                if: ${{ !cancelled() && matrix.name != 'MongoDB' }}
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                run: vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped
+
+            -   name: More tests on MongoDB
+                if: ${{ !cancelled() }}
+                run: |
+                    git apply trial/core-patches/more-tests-on-mongodb.diff
+                    vendor/bin/phpunit -c phpunit.xml --colors=never --filter MongoDbCommandListenerTest
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --display-skipped \
+                        --filter 'UpdateTimestampsToUTCCommandTest|ExtraLanguagesReadingTest|ExpireUserPasswordsCommandTest|DeleteContentTranslationCommandTest'
+
+            -   name: Image criteria with Solr
+                if: ${{ !cancelled() }}
+                run: |
+                    vendor/bin/phpunit -c phpunit-integration-legacy-solr.xml --colors=never --testdox --fail-on-skipped \
+                        tests/integration/Core/Repository/SearchServiceImageTest.php
+
+            -   name: PHPStan, code style and Deptrac
+                if: ${{ !cancelled() && matrix.name == 'SQLite' }}
+                run: |
+                    failed=0
+                    composer run-script phpstan -- --no-progress || failed=1
+                    composer run-script check-cs -- --show-progress=none || failed=1
+                    composer run-script deptrac -- --no-progress || failed=1
+                    exit $failed

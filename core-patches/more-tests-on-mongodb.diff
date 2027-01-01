@@ -1,0 +1,351 @@
+diff --git a/src/bundle/Core/EventListener/MongoDbCommandListener.php b/src/bundle/Core/EventListener/MongoDbCommandListener.php
+index 71c5ad9565..51c6afa942 100644
+--- a/src/bundle/Core/EventListener/MongoDbCommandListener.php
++++ b/src/bundle/Core/EventListener/MongoDbCommandListener.php
+@@ -148,6 +148,8 @@ final class MongoDbCommandListener implements EventSubscriberInterface
+             self::DROP_DATABASE => 'A database that is no longer needed can be removed with the programs of the MongoDB server.',
+             self::CONVERT => 'The platform and Exponential use the same collections. exponential:install adds '
+                 . 'those that are missing and keeps the content. exponential:reindex builds the search index.',
++            self::REPAIR_KEYWORDS => 'It repairs SQL databases only. If a version saved in Exponential has lost its '
++                . 'keywords, edit the content and enter them again.',
+             default => 'exponential:install creates the collections and indexes that are missing and keeps the content. '
+                 . 'exponential:reindex builds the search index.',
+         };
+diff --git a/tests/bundle/Core/EventListener/MongoDbCommandListenerTest.php b/tests/bundle/Core/EventListener/MongoDbCommandListenerTest.php
+index 345eef414b..73ea84f16f 100644
+--- a/tests/bundle/Core/EventListener/MongoDbCommandListenerTest.php
++++ b/tests/bundle/Core/EventListener/MongoDbCommandListenerTest.php
+@@ -102,6 +102,7 @@ final class MongoDbCommandListenerTest extends TestCase
+             ['exponential:database:convert', []],
+             ['exponential:database:convert', ['--apply' => true]],
+             ['exponential:database:repair-keywords', []],
++            ['exponential:database:repair-keywords', ['--apply' => true]],
+         ];
+         foreach ($changes as [$command, $input]) {
+             yield $command . ' ' . implode(' ', array_keys($input)) => [
+@@ -118,6 +119,16 @@ final class MongoDbCommandListenerTest extends TestCase
+         yield 'unknown connection' => ['doctrine:database:drop', ['--connection' => 'unknown'], self::RUNS];
+     }
+ 
++    public function testTheRepairOfKeywordsHasAnAdviceOfItsOwn(): void
++    {
++        $this->runCommand('exponential:database:repair-keywords', []);
++        $output = (string)preg_replace('/[\s!]+/', ' ', $this->output->fetch());
++
++        self::assertStringContainsString('edit the content and enter them again', $output);
++        // It would bring no keywords back
++        self::assertStringNotContainsString('exponential:install', $output);
++    }
++
+     public function testNothingChangesOnSql(): void
+     {
+         foreach (self::provideCommands() as [$command, $input]) {
+diff --git a/tests/integration/Core/Command/AbstractCommandLockTestCase.php b/tests/integration/Core/Command/AbstractCommandLockTestCase.php
+index 61299ad784..0254697aae 100644
+--- a/tests/integration/Core/Command/AbstractCommandLockTestCase.php
++++ b/tests/integration/Core/Command/AbstractCommandLockTestCase.php
+@@ -89,6 +89,11 @@ abstract class AbstractCommandLockTestCase extends IbexaKernelTestCase
+         return self::getServiceByClassName(Repository::class);
+     }
+ 
++    protected function getRows(): StoredRows
++    {
++        return new StoredRows(self::getDoctrineConnection(), $this->storage);
++    }
++
+     /**
+      * Fails with "database is locked" on SQLite when the command holds the write lock.
+      */
+diff --git a/tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php b/tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php
+index 3d40fa0d66..e063825009 100644
+--- a/tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php
++++ b/tests/integration/Core/Command/UpdateTimestampsToUTCCommandTest.php
+@@ -10,14 +10,13 @@ namespace Ibexa\Tests\Integration\Core\Command;
+ 
+ use Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand;
+ use Ibexa\Core\Persistence\Legacy\Content\Gateway;
++use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
+ use PHPUnit\Framework\Attributes\CoversClass;
+-use PHPUnit\Framework\Attributes\Group;
+ use Symfony\Component\Console\Helper\HelperSet;
+ use Symfony\Component\Console\Helper\QuestionHelper;
+ use Symfony\Component\Console\Tester\CommandTester;
+ 
+ #[CoversClass(UpdateTimestampsToUTCCommand::class)]
+-#[Group('sql')]
+ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
+ {
+     // five hours behind UTC, without summer time on the dates used here
+@@ -75,8 +74,10 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
+     public function testOnlyVersionsOfTheGivenTimeAreShifted(): void
+     {
+         $this->storeDates(self::DATES);
+-        $connection = self::getDoctrineConnection();
+-        $connection->executeStatement('UPDATE ' . Gateway::CONTENT_VERSION_TABLE . ' SET modified = 1000000000');
++        $rows = $this->getRows();
++        foreach ($rows->find(Gateway::CONTENT_VERSION_TABLE) as $version) {
++            $rows->update(Gateway::CONTENT_VERSION_TABLE, ['id' => (int)$version['id']], ['modified' => 1000000000]);
++        }
+ 
+         self::assertStringContainsString('Nothing to process', $this->executeCommand(['--from' => '-1 day']));
+         self::assertStringContainsString('Nothing to process', $this->executeCommand(['--to' => '2001-09-08']));
+@@ -94,7 +95,9 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
+      */
+     private function executeCommand(array $options = []): string
+     {
+-        $command = new UpdateTimestampsToUTCCommand(self::getDoctrineConnection());
++        $gateway = self::getContainer()->get(MaintenanceGateway::class);
++        self::assertInstanceOf(MaintenanceGateway::class, $gateway);
++        $command = new UpdateTimestampsToUTCCommand(self::getDoctrineConnection(), null, $gateway);
+         $command->setHelperSet(new HelperSet([new QuestionHelper()]));
+         $tester = new CommandTester($command);
+         $tester->setInputs(['yes']);
+@@ -113,23 +116,25 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
+      */
+     private function storeDates(array $dates): void
+     {
+-        $connection = self::getDoctrineConnection();
+-        $connection->executeStatement(
+-            'UPDATE ' . Gateway::CONTENT_FIELD_TABLE . ' SET data_int = NULL WHERE ' . $this->isDate()
+-        );
+-        $keys = $connection->fetchAllAssociative(
+-            'SELECT a.id, a.version FROM ' . Gateway::CONTENT_FIELD_TABLE . ' a'
+-            . ' INNER JOIN ' . Gateway::CONTENT_VERSION_TABLE . ' v'
+-            . ' ON v.contentobject_id = a.contentobject_id AND v.version = a.version'
+-            . ' ORDER BY a.id, a.version'
+-        );
+-        self::assertGreaterThanOrEqual(count($dates), count($keys));
++        $rows = $this->getRows();
++        foreach ($this->findDateFields() as $field) {
++            $rows->update(Gateway::CONTENT_FIELD_TABLE, $this->getKey($field), ['data_int' => null]);
++        }
++        $versions = [];
++        foreach ($rows->find(Gateway::CONTENT_VERSION_TABLE) as $version) {
++            $versions[$version['contentobject_id'] . '-' . $version['version']] = true;
++        }
++        $fields = array_values(array_filter(
++            $this->sortFields($rows->find(Gateway::CONTENT_FIELD_TABLE)),
++            static fn (array $field): bool => isset($versions[$field['contentobject_id'] . '-' . $field['version']])
++        ));
++        self::assertGreaterThanOrEqual(count($dates), count($fields));
+ 
+         foreach ($dates as $i => $date) {
+-            $connection->update(
++            $rows->update(
+                 Gateway::CONTENT_FIELD_TABLE,
+-                ['data_type_string' => 'ibexa_date', 'data_int' => $date, 'sort_key_int' => $date],
+-                $keys[$i]
++                $this->getKey($fields[$i]),
++                ['data_type_string' => 'ibexa_date', 'data_int' => $date, 'sort_key_int' => $date]
+             );
+         }
+         self::assertSame($dates, $this->fetchDates());
+@@ -140,18 +145,49 @@ final class UpdateTimestampsToUTCCommandTest extends AbstractCommandLockTestCase
+      */
+     private function fetchDates(): array
+     {
+-        $query = 'SELECT data_int, sort_key_int FROM ' . Gateway::CONTENT_FIELD_TABLE
+-            . ' WHERE data_int IS NOT NULL AND ' . $this->isDate() . ' ORDER BY id, version';
+-        $rows = self::getDoctrineConnection()->fetchAllAssociative($query);
+-        $dates = array_map('intval', array_column($rows, 'data_int'));
+-        self::assertSame($dates, array_map('intval', array_column($rows, 'sort_key_int')));
++        $fields = array_filter(
++            $this->sortFields($this->findDateFields()),
++            static fn (array $field): bool => $field['data_int'] !== null
++        );
++        $dates = array_map('intval', array_column($fields, 'data_int'));
++        self::assertSame($dates, array_map('intval', array_column($fields, 'sort_key_int')));
+ 
+         return $dates;
+     }
+ 
+-    private function isDate(): string
++    /**
++     * @return list<array<string, mixed>>
++     */
++    private function findDateFields(): array
++    {
++        $rows = $this->getRows();
++
++        return [
++            ...$rows->find(Gateway::CONTENT_FIELD_TABLE, ['data_type_string' => 'ibexa_date']),
++            ...$rows->find(Gateway::CONTENT_FIELD_TABLE, ['data_type_string' => 'ibexa_datetime']),
++        ];
++    }
++
++    /**
++     * @param list<array<string, mixed>> $fields
++     *
++     * @return list<array<string, mixed>> in the order in which the command reads them
++     */
++    private function sortFields(array $fields): array
++    {
++        usort($fields, fn (array $a, array $b): int => array_values($this->getKey($a)) <=> array_values($this->getKey($b)));
++
++        return $fields;
++    }
++
++    /**
++     * @param array<string, mixed> $field
++     *
++     * @return array{id: int, version: int}
++     */
++    private function getKey(array $field): array
+     {
+-        return "data_type_string IN ('ibexa_date', 'ibexa_datetime')";
++        return ['id' => (int)$field['id'], 'version' => (int)$field['version']];
+     }
+ 
+     /**
+diff --git a/tests/integration/Core/Command/_fixtures/update_timestamps_console.php b/tests/integration/Core/Command/_fixtures/update_timestamps_console.php
+index e8f67e2b9b..a36d216dab 100644
+--- a/tests/integration/Core/Command/_fixtures/update_timestamps_console.php
++++ b/tests/integration/Core/Command/_fixtures/update_timestamps_console.php
+@@ -9,6 +9,8 @@ declare(strict_types=1);
+ use Doctrine\DBAL\Connection;
+ use Ibexa\Bundle\Core\Command\UpdateTimestampsToUTCCommand;
+ use Ibexa\Contracts\Core\Test\IbexaTestKernel;
++use Ibexa\Core\Persistence\Legacy\Maintenance\Gateway as MaintenanceGateway;
++use Psr\Container\ContainerInterface;
+ use Symfony\Component\Console\Input\ArgvInput;
+ use Symfony\Component\Console\Output\ConsoleOutput;
+ 
+@@ -25,5 +27,11 @@ $kernel->boot();
+ $connection = $kernel->getContainer()->get(IbexaTestKernel::getAliasServiceId(Connection::class));
+ assert($connection instanceof Connection);
+ 
+-$command = new UpdateTimestampsToUTCCommand($connection);
++// The gateway is private, and the container of the tests shows it
++$services = $kernel->getContainer()->get('test.service_container');
++assert($services instanceof ContainerInterface);
++$gateway = $services->get(MaintenanceGateway::class);
++assert($gateway instanceof MaintenanceGateway);
++
++$command = new UpdateTimestampsToUTCCommand($connection, null, $gateway);
+ exit($command->run(new ArgvInput(array_slice($_SERVER['argv'], 1)), new ConsoleOutput()));
+diff --git a/tests/integration/Core/Repository/ExtraLanguagesReadingTest.php b/tests/integration/Core/Repository/ExtraLanguagesReadingTest.php
+index 0bc7287ac5..2a97cbb431 100644
+--- a/tests/integration/Core/Repository/ExtraLanguagesReadingTest.php
++++ b/tests/integration/Core/Repository/ExtraLanguagesReadingTest.php
+@@ -19,7 +19,6 @@ use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+ use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+ use Ibexa\Tests\Integration\Core\RepositoryTestCase;
+-use PHPUnit\Framework\Attributes\Group;
+ use PHPUnit\Framework\Attributes\TestWith;
+ use Psr\Cache\CacheItemPoolInterface;
+ 
+@@ -27,7 +26,6 @@ use Psr\Cache\CacheItemPoolInterface;
+  * Reads what Exponential stores for languages from the 63rd on. The rows are written here as Exponential writes them,
+  * because the platform refuses to save next to them.
+  */
+-#[Group('sql')]
+ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+ {
+     private const int GSW = 1000000001;
+@@ -39,27 +37,21 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+     {
+         parent::setUp();
+ 
+-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+-        $this->contentId = (int)$connection->fetchOne(
+-            'SELECT contentobject_id FROM ibexa_content_tree WHERE node_id = ?',
+-            [self::CONTENT_TREE_ROOT_ID]
+-        );
+-        $content = $connection->fetchAssociative(
+-            'SELECT current_version, content_type_id FROM ibexa_content WHERE id = ?',
+-            [$this->contentId]
+-        );
+-        self::assertIsArray($content);
++        $rows = $this->getStoredRows();
++        $location = $rows->find('ibexa_content_tree', ['node_id' => self::CONTENT_TREE_ROOT_ID])[0];
++        $this->contentId = (int)$location['contentobject_id'];
++        $content = $rows->find('ibexa_content', ['id' => $this->contentId])[0];
+         $version = (int)$content['current_version'];
+ 
+         foreach ([[self::GSW, 'gsw-CH', 'Schwiizerdütsch'], [self::NDS, 'nds-DE', 'Plattdeutsch']] as [$id, $code, $name]) {
+-            $connection->insert(Gateway::LANGUAGE_TABLE, ['id' => $id, 'locale' => $code, 'name' => $name]);
+-            $connection->insert(Gateway::CONTENT_TABLE, [
++            $rows->insert(Gateway::LANGUAGE_TABLE, ['id' => $id, 'locale' => $code, 'name' => $name]);
++            $rows->insert(Gateway::CONTENT_TABLE, [
+                 'contentobject_id' => $this->contentId,
+                 'version' => $version,
+                 'language_id' => $id,
+                 'is_edited' => $id === self::NDS ? 1 : 0,
+             ]);
+-            $connection->insert(ContentGateway::CONTENT_NAME_TABLE, [
++            $rows->insert(ContentGateway::CONTENT_NAME_TABLE, [
+                 'contentobject_id' => $this->contentId,
+                 'content_version' => $version,
+                 'content_translation' => $code,
+@@ -67,14 +59,14 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+                 'language_id' => 0,
+                 'name' => 'Name ' . $code,
+             ]);
+-            $connection->insert(Gateway::CONTENT_TYPE_TABLE, [
++            $rows->insert(Gateway::CONTENT_TYPE_TABLE, [
+                 'contentclass_id' => (int)$content['content_type_id'],
+                 'contentclass_version' => 0,
+                 'language_id' => $id,
+                 'name' => 'Type ' . $code,
+             ]);
+             foreach ([Gateway::OBJECT_STATE, Gateway::OBJECT_STATE_GROUP] as $ownerType) {
+-                $connection->insert(Gateway::OBJECT_STATE_TABLE, [
++                $rows->insert(Gateway::OBJECT_STATE_TABLE, [
+                     'owner_type' => $ownerType,
+                     'owner_id' => $ownerType === Gateway::OBJECT_STATE ? 1 : 2,
+                     'language_id' => $id,
+@@ -82,19 +74,19 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+                 ]);
+             }
+ 
+-            $fields = $connection->fetchAllAssociative(
+-                'SELECT * FROM ibexa_content_field WHERE contentobject_id = ? AND version = ? AND language_id > 0',
+-                [$this->contentId, $version]
++            $fields = array_filter(
++                $rows->find('ibexa_content_field', ['contentobject_id' => $this->contentId, 'version' => $version]),
++                static fn (array $field): bool => (int)$field['language_id'] > 0
+             );
+             foreach ($fields as $field) {
+                 // Far from the next numbers of the sequence on PostgreSQL
+-                $field['id'] = 1000 + (int)$connection->fetchOne('SELECT MAX(id) FROM ibexa_content_field');
++                $field['id'] = 1000 + max(array_map(intval(...), array_column($rows->find('ibexa_content_field'), 'id')));
+                 $field['language_id'] = 0;
+                 $field['language_code'] = $code;
+                 if ($field['data_type_string'] === 'ibexa_string') {
+                     $field['data_text'] = 'Text ' . $code;
+                 }
+-                $connection->insert('ibexa_content_field', $field);
++                $rows->insert('ibexa_content_field', $field);
+             }
+         }
+     }
+@@ -232,14 +224,14 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+      */
+     public function testACodeInBothTablesIsOneLanguage(): void
+     {
+-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
++        $rows = $this->getStoredRows();
+         $languageService = $this->getIbexaTestCore()->getLanguageService();
+         $contentService = $this->getIbexaTestCore()->getContentService();
+         $contentInfo = $contentService->loadContentInfo($this->contentId);
+         $code = $contentInfo->mainLanguageCode;
+         $id = $languageService->loadLanguage($code)->id;
+-        $connection->insert(Gateway::LANGUAGE_TABLE, ['id' => 1000000005, 'locale' => $code, 'name' => 'Twice']);
+-        $connection->insert(Gateway::CONTENT_TABLE, [
++        $rows->insert(Gateway::LANGUAGE_TABLE, ['id' => 1000000005, 'locale' => $code, 'name' => 'Twice']);
++        $rows->insert(Gateway::CONTENT_TABLE, [
+             'contentobject_id' => $this->contentId,
+             'version' => $contentInfo->currentVersionNo,
+             'language_id' => 1000000005,
+@@ -324,9 +316,8 @@ final class ExtraLanguagesReadingTest extends RepositoryTestCase
+ 
+     private function setState(?string $state): void
+     {
+-        $connection = $this->getIbexaTestCore()->getDoctrineConnection();
+         if ($state !== null) {
+-            $connection->insert('ibexa_site_data', ['name' => ExtraLanguagesGuard::STATE_NAME, 'value' => $state]);
++            $this->getStoredRows()->insert('ibexa_site_data', ['name' => ExtraLanguagesGuard::STATE_NAME, 'value' => $state]);
+         }
+ 
+         // The kernel is new for every test, a cache on disk or in Redis is not

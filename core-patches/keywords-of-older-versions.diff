@@ -1,0 +1,358 @@
+diff --git a/phpunit-integration-legacy-solr.xml b/phpunit-integration-legacy-solr.xml
+index 96199fec91..deb56df777 100644
+--- a/phpunit-integration-legacy-solr.xml
++++ b/phpunit-integration-legacy-solr.xml
+@@ -55,6 +55,7 @@
+       <exclude>tests/integration/Core/Repository/FourByteCharactersTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
++      <exclude>tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
+       <!-- Needs the database that tests/integration/bootstrap.php creates, phpunit-integration.xml runs it -->
+       <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
+diff --git a/phpunit-integration-legacy.xml b/phpunit-integration-legacy.xml
+index 62e7936514..32452758d2 100644
+--- a/phpunit-integration-legacy.xml
++++ b/phpunit-integration-legacy.xml
+@@ -55,6 +55,7 @@
+       <exclude>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</exclude>
++      <exclude>tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</exclude>
+       <exclude>tests/integration/Core/Repository/UserService/CustomUserGroupContentTypeTest.php</exclude>
+diff --git a/phpunit-integration.xml b/phpunit-integration.xml
+index a90e46d408..c2811f07d0 100644
+--- a/phpunit-integration.xml
++++ b/phpunit-integration.xml
+@@ -48,6 +48,7 @@
+       <file>tests/integration/Core/Repository/SearchedTextWithWildcardsTest.php</file>
+       <file>tests/integration/Core/Repository/Filtering/LegacyContentFilteringTest.php</file>
+       <file>tests/integration/Core/Repository/KeywordFieldCriterionTest.php</file>
++      <file>tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php</file>
+       <file>tests/integration/Core/Repository/ExtraLanguagesGuardTest.php</file>
+       <file>tests/integration/Core/Repository/ExtraLanguagesReadingTest.php</file>
+       <file>tests/integration/Core/Doctrine/SchemaBuilderTablesSchemaListenerTest.php</file>
+diff --git a/src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php b/src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php
+index 16a7785cde..bfb3ffb00f 100644
+--- a/src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php
++++ b/src/lib/FieldType/Keyword/KeywordStorage/Gateway/DoctrineStorage.php
+@@ -46,12 +46,16 @@ class DoctrineStorage extends Gateway
+         $contentTypeId
+     ) {
+         if (empty($field->value->externalData) && !empty($field->id)) {
+-            $this->assignSharedKeywordsToOtherVersions($field->id, (int)$field->versionNo);
++            if ($this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo)) {
++                $this->deleteOldKeywordAssignments($field->id, self::ALL_VERSIONS);
++            }
+             $this->deleteFieldData($field->id, $field->versionNo);
+ 
+             return;
+         }
+ 
++        $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
++
+         $existingKeywordMap = $this->getExistingKeywords(
+             $field->value->externalData,
+             $contentTypeId
+@@ -169,23 +173,48 @@ class DoctrineStorage extends Gateway
+     }
+ 
+     /**
+-     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
++     * Gives each version but the given one links of its own to the keywords it has, as long as it has them only from
++     * links for all versions. Otherwise it would also show the keywords the given version gets.
++     *
++     * The links for all versions stay: an Exponential that knows no keywords of single versions needs them for the
++     * versions it makes.
++     *
++     * @return bool whether there are links for all versions
+      */
+     private function assignSharedKeywordsToOtherVersions(
+         int $fieldId,
+         int $versionNo
+-    ): void {
+-        $links = $this->getKeywordLinks($fieldId);
+-        if (!$this->hasSharedLinks($links)) {
+-            return;
+-        }
++    ): bool {
++        $links = $this->connection->quoteSingleIdentifier(self::KEYWORD_ATTRIBUTE_LINK_TABLE);
++        $fields = $this->connection->quoteSingleIdentifier(self::CONTENT_FIELD_TABLE);
++        $version = $this->connection->quoteSingleIdentifier('version');
+ 
+-        $linkedVersions = array_column($links, 'version');
+-        $keywordMap = array_column($links, 'id', 'keyword');
+-        foreach (array_diff($this->getOtherVersions($fieldId, $versionNo), $linkedVersions) as $otherVersionNo) {
+-            $this->assignKeywords($fieldId, $keywordMap, $otherVersionNo);
++        $query = $this->connection->createQueryBuilder();
++        $query
++            ->select('keyword_id')
++            ->from($links)
++            ->where($query->expr()->eq('objectattribute_id', ':field_id'))
++            ->andWhere($query->expr()->eq($version, ':all_versions'))
++            ->setMaxResults(1)
++            ->setParameter('field_id', $fieldId, ParameterType::INTEGER)
++            ->setParameter('all_versions', self::ALL_VERSIONS, ParameterType::INTEGER);
++        if ($query->executeQuery()->fetchOne() === false) {
++            return false;
+         }
+-        $this->deleteOldKeywordAssignments($fieldId, self::ALL_VERSIONS);
++
++        // One statement, however many versions there are
++        $this->connection->executeStatement(
++            "INSERT INTO $links (keyword_id, objectattribute_id, $version)"
++            . ' SELECT words.keyword_id, others.id, others.version_no'
++            . " FROM (SELECT DISTINCT keyword_id FROM $links WHERE objectattribute_id = ?) words"
++            . " CROSS JOIN (SELECT DISTINCT f.id, f.$version AS version_no FROM $fields f"
++            . " WHERE f.id = ? AND f.$version <> ? AND NOT EXISTS ("
++            . "SELECT 1 FROM $links l WHERE l.objectattribute_id = f.id AND l.$version = f.$version)) others",
++            [$fieldId, $fieldId, $versionNo],
++            [ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER]
++        );
++
++        return true;
+     }
+ 
+     /**
+diff --git a/src/lib/FieldType/Keyword/KeywordStorage/Gateway/MongoDbStorage.php b/src/lib/FieldType/Keyword/KeywordStorage/Gateway/MongoDbStorage.php
+index 24b04fa2c0..2e885d2e8f 100644
+--- a/src/lib/FieldType/Keyword/KeywordStorage/Gateway/MongoDbStorage.php
++++ b/src/lib/FieldType/Keyword/KeywordStorage/Gateway/MongoDbStorage.php
+@@ -43,12 +43,16 @@ final class MongoDbStorage extends Gateway
+     ): void {
+         $keywords = array_values(array_unique(array_map('strval', $field->value->externalData ?? [])));
+         if ($keywords === []) {
+-            $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
++            if ($this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo)) {
++                $this->deleteUnusedKeywords($this->deleteLinks((int)$field->id, self::ALL_VERSIONS));
++            }
+             $this->deleteFieldData((int)$field->id, (int)$field->versionNo);
+ 
+             return;
+         }
+ 
++        $this->assignSharedKeywordsToOtherVersions((int)$field->id, (int)$field->versionNo);
++
+         $ids = array_column($this->storage->findColumns(
+             self::KEYWORDS,
+             ['id', 'keyword'],
+@@ -129,14 +133,20 @@ final class MongoDbStorage extends Gateway
+     }
+ 
+     /**
+-     * Replaces the links Exponential wrote by links of each version but the given one, so that this one can be empty.
++     * Gives each version but the given one links of its own to the keywords it has, as long as it has them only from
++     * links for all versions. Otherwise it would also show the keywords the given version gets.
++     *
++     * The links for all versions stay: an Exponential that knows no keywords of single versions needs them for the
++     * versions it makes.
++     *
++     * @return bool whether there are links for all versions
+      */
+     private function assignSharedKeywordsToOtherVersions(
+         int $fieldId,
+         int $versionNo
+-    ): void {
++    ): bool {
+         if ($this->findKeywordIds($fieldId, self::ALL_VERSIONS) === []) {
+-            return;
++            return false;
+         }
+ 
+         $filter = ['objectattribute_id' => $fieldId];
+@@ -149,7 +159,8 @@ final class MongoDbStorage extends Gateway
+             }
+         }
+         $this->storage->insertAll(self::LINKS, $links);
+-        $this->deleteUnusedKeywords($this->deleteLinks($fieldId, self::ALL_VERSIONS));
++
++        return true;
+     }
+ 
+     /**
+diff --git a/tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php b/tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php
+new file mode 100644
+index 0000000000..0cb3deb67a
+--- /dev/null
++++ b/tests/integration/Core/Repository/KeywordsOfOlderVersionsTest.php
+@@ -0,0 +1,178 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Integration\Core\Repository;
++
++use Ibexa\Contracts\Core\Repository\Repository;
++use Ibexa\Contracts\Core\Repository\Values\Content\Content;
++use Ibexa\Core\FieldType\Keyword\KeywordStorage\Gateway\DoctrineStorage;
++use Ibexa\Core\FieldType\Keyword\Value;
++use Ibexa\Core\Persistence\Legacy\SharedDatabase\LostKeywords;
++use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
++use Ibexa\Tests\Integration\Core\RepositoryTestCase;
++
++/**
++ * Exponential links the keywords of a field to all its versions, with 0 as the version. The rows are written here as it
++ * writes them.
++ */
++final class KeywordsOfOlderVersionsTest extends RepositoryTestCase
++{
++    private const string LINKS = DoctrineStorage::KEYWORD_ATTRIBUTE_LINK_TABLE;
++
++    private int $contentId;
++
++    private int $fieldId;
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        $core = $this->getIbexaTestCore();
++        $contentTypeService = $core->getContentTypeService();
++        $typeCreate = $contentTypeService->newContentTypeCreateStruct('tagged');
++        $typeCreate->mainLanguageCode = 'eng-GB';
++        $typeCreate->names = ['eng-GB' => 'Tagged'];
++        $typeCreate->addFieldDefinition($contentTypeService->newFieldDefinitionCreateStruct('tags', 'ibexa_keyword'));
++        $contentTypeService->publishContentTypeDraft($contentTypeService->createContentType(
++            $typeCreate,
++            [$contentTypeService->loadContentTypeGroupByIdentifier('Content')]
++        ));
++
++        $contentService = $core->getContentService();
++        $create = $contentService->newContentCreateStruct($contentTypeService->loadContentTypeByIdentifier('tagged'), 'eng-GB');
++        $create->setField('tags', new Value(['apple', 'plum']));
++        $content = $contentService->publishVersion($contentService->createContent(
++            $create,
++            [$core->getLocationService()->newLocationCreateStruct(self::CONTENT_TREE_ROOT_ID)]
++        )->getVersionInfo());
++        $this->contentId = $content->id;
++        $field = $content->getField('tags');
++        self::assertNotNull($field);
++        $this->fieldId = (int)$field->id;
++        $this->save(['apple', 'plum']);
++        $this->save(['apple', 'plum']);
++
++        $rows = $this->getStoredRows();
++        $keywordIds = array_unique(array_column($this->findLinks(), 'keyword_id'));
++        self::assertCount(2, $keywordIds);
++        $rows->delete(self::LINKS, ['objectattribute_id' => $this->fieldId]);
++        foreach ($keywordIds as $keywordId) {
++            $rows->insert(self::LINKS, ['keyword_id' => (int)$keywordId, 'objectattribute_id' => $this->fieldId, 'version' => 0]);
++        }
++        self::assertSame(['apple', 'plum'], $this->load(1));
++    }
++
++    public function testOlderVersionsKeepTheirKeywords(): void
++    {
++        $this->save(['cherry', 'plum']);
++
++        self::assertSame(['cherry', 'plum'], $this->load(4));
++        foreach ([1, 2, 3] as $versionNo) {
++            self::assertSame(['apple', 'plum'], $this->load($versionNo), "Version $versionNo");
++        }
++        $this->assertNothingToRepair();
++    }
++
++    public function testTheNextSaveAddsOnlyItsOwnLinks(): void
++    {
++        $this->save(['cherry']);
++        // Two for all versions, two for each of the versions 1 to 3, and one for the new version
++        self::assertCount(9, $this->findLinks());
++
++        $this->save(['fig']);
++        self::assertCount(10, $this->findLinks());
++        self::assertSame(['cherry'], $this->load(4));
++        self::assertSame(['fig'], $this->load(5));
++        $this->assertNothingToRepair();
++    }
++
++    public function testAVersionWithoutKeywordsLeavesThoseOfTheOthers(): void
++    {
++        $this->save(['cherry']);
++        $this->save([]);
++
++        self::assertSame([], $this->load(5));
++        self::assertSame(['cherry'], $this->load(4));
++        self::assertSame(['apple', 'plum'], $this->load(1));
++        self::assertNotContains(0, array_map(intval(...), array_column($this->findLinks(), 'version')));
++        $this->assertNothingToRepair();
++    }
++
++    /**
++     * An Exponential that knows no keywords of single versions links nothing for a version it makes.
++     */
++    public function testAVersionWithoutLinksOfItsOwnStillHasKeywords(): void
++    {
++        $content = $this->save(['cherry']);
++        $this->getStoredRows()->delete(self::LINKS, [
++            'objectattribute_id' => $this->fieldId,
++            'version' => $content->getVersionInfo()->versionNo,
++        ]);
++
++        self::assertSame(['apple', 'plum'], $this->load(4));
++    }
++
++    public function testNothingIsLeftOfASaveThatIsTakenBack(): void
++    {
++        $before = $this->findLinks();
++        $repository = self::getServiceByClassName(Repository::class);
++        $repository->beginTransaction();
++        $this->save(['cherry']);
++        $repository->rollback();
++
++        self::assertEquals($before, $this->findLinks());
++    }
++
++    /**
++     * @param string[] $keywords
++     */
++    private function save(array $keywords): Content
++    {
++        $contentService = $this->getIbexaTestCore()->getContentService();
++        $draft = $contentService->createContentDraft($contentService->loadContentInfo($this->contentId));
++        $update = $contentService->newContentUpdateStruct();
++        $update->setField('tags', new Value($keywords));
++
++        return $contentService->publishVersion(
++            $contentService->updateContent($draft->getVersionInfo(), $update)->getVersionInfo()
++        );
++    }
++
++    /**
++     * @return string[]
++     */
++    private function load(int $versionNo): array
++    {
++        $value = $this->getIbexaTestCore()->getContentService()
++            ->loadContent($this->contentId, null, $versionNo)
++            ->getFieldValue('tags');
++        self::assertInstanceOf(Value::class, $value);
++        $keywords = $value->values;
++        sort($keywords);
++
++        return $keywords;
++    }
++
++    /**
++     * @return list<array<string, mixed>>
++     */
++    private function findLinks(): array
++    {
++        return $this->getStoredRows()->find(self::LINKS, ['objectattribute_id' => $this->fieldId]);
++    }
++
++    private function assertNothingToRepair(): void
++    {
++        $connection = $this->getRawDatabaseConnection();
++        // The command repairs SQL databases only
++        if (MongoDbDriver::getUrl($connection) !== null) {
++            return;
++        }
++        self::assertSame([], iterator_to_array((new LostKeywords($connection))->find(), false));
++    }
++}
