@@ -150,7 +150,8 @@ final readonly class PlatformCalls
             $tags = $content->getFieldValue('tags', $code)->values;
             sort($tags);
             $picture = $content->getFieldValue('picture', $code);
-            $file = $this->directory . '/var/storage/' . $picture->id;
+            // The address a page shows, below the directory both serve
+            $file = $this->directory . '/' . ltrim((string)$picture->uri, '/');
             $languages[$code] = [
                 'title' => $content->getFieldValue('title', $code)->text,
                 'tags' => $tags,

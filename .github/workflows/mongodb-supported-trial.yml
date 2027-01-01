@@ -24,10 +24,10 @@ jobs:
                         exponential: 48da79707f6251265144ca419e504036a8ea2d2b
                     -   name: Exponential with both names of the lock group
                         exponential: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156
-                    # Without the keywords of single versions: the check of older versions has to find that
+                    # It knows no keywords of single versions: after the platform has edited, it reads too many
                     -   name: Counter check with an older Exponential
                         exponential: f40865e7cea32afe2aa0c0d9d4d3e0ce47675313
-                        counter: reads the keywords of an older version
+                        counter: Exponential reads the edited item
         env:
             COMPOSER_ROOT_VERSION: 6.0.x-dev
         steps:
@@ -95,7 +95,7 @@ jobs:
                     TRIAL_REPORT_DIR: ${{ github.workspace }}/trial-report
                 continue-on-error: ${{ matrix.counter != '' }}
                 run: |
-                    mkdir -p trial-report
+                    mkdir -p trial-report public/var
                     cp -r trial/mongodb-trial tests/integration/SharedDatabase/MongoDbTrial
                     set -o pipefail
                     vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped \
@@ -107,7 +107,7 @@ jobs:
                     LOOK_FOR: ${{ matrix.counter }}
                 run: |
                     jq -e '.compared > 0' trial-report/exponential.json trial-report/platform.json
-                    jq -r '.faults[]' trial-report/exponential.json trial-report/platform.json | grep -F "$LOOK_FOR"
+                    jq -r '.faults[]' trial-report/exponential.json trial-report/platform.json | grep -F -- "$LOOK_FOR:"
 
             -   uses: actions/upload-artifact@v4
                 if: ${{ !cancelled() }}

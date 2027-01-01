@@ -135,7 +135,8 @@ final class ExponentialSide
                 ],
             ];
             if ($version === null) {
-                $this->languages([$code]);
+                // As a site in this language that shows the others where there is no translation
+                $this->languages(array_values(array_unique([$code, 'eng-US', 'eng-GB', 'ger-DE'])));
                 $own = eZContentObjectTreeNode::fetch($node->attribute('node_id'), $code, true);
                 $languages[$code] += [
                     'name' => $object->name(false, $code),

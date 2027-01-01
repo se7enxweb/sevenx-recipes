@@ -181,6 +181,10 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
             $afterFirst();
         }
 
+        // As long as only Exponential has linked keywords, all versions of a field share them: those of the draft count.
+        // With the platform each version has its own.
+        $state['languages'][$main]['tags'] = $a === ExponentialCalls::NAME ? ['plum'] : ['apple', 'pear'];
+
         // Both read the same
         $this->agree('the item', $state, $first, $second, 'read', $item);
         $this->agree('version 1 of the item', ['languages' => [
@@ -220,8 +224,9 @@ final class SharedMongoDbTest extends IbexaKernelTestCase
         }
         $this->step("$b moves", $second, [$item], '/^$/', static fn () => $second->move($item, $place));
         $state['parent'] = $place;
-        $state['languages'][$main]['path'] = 'place/item-again';
-        $state['languages'][$other]['path'] = 'place/ding';
+        // The copy is there already and has the names without a number
+        $state['languages'][$main]['path'] = 'place/item-again2';
+        $state['languages'][$other]['path'] = 'place/ding2';
         $this->agree('the moved item', $state, $first, $second, 'read', $item);
         $this->step("$b removes a translation", $second, [$item], $keyword, static fn () => $second->removeTranslation($item, $other));
         unset($state['languages'][$other]);

@@ -16,6 +16,9 @@ final class Comparison
     /** What a step may always change: counters, the words of the search, caches and notes */
     private const string FREE = '/^(ezsequence|ezsearch_.*|ibexa_.*|ezsession|ezpending_actions|ezsite_data|ezcontentbrowserecent|ezpreferences|ezuservisit)$/';
 
+    /** Where Exponential writes down what was done. Documents may be added; those that are there may not change */
+    private const string LOGS = '/^(expuser_session|expuser_audit|eznotificationevent)$/';
+
     /** What belongs to a role and its policies */
     public const string ROLES = '/^(ezrole|ezpolicy|ezpolicy_limitation|ezpolicy_limitation_value|ezuser_role)$/';
 
@@ -113,7 +116,7 @@ final class Comparison
             foreach (array_diff_key($new, $old) as $key => $fields) {
                 ++$result['added'];
                 $owner = self::ownerOf($collection, $fields, $map);
-                if (!$isFree && !in_array($owner, $owners, true)) {
+                if (!$isFree && preg_match(self::LOGS, $collection) !== 1 && !in_array($owner, $owners, true)) {
                     $result['faults'][] = "$collection $key: added, and belongs to " . self::name($owner);
                 }
                 foreach ($fields as $field => $value) {
