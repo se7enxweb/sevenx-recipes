@@ -128,4 +128,15 @@ const ibexaConfig = getIbexaConfig((Encore) => {
 });
 patchSassLoaderForLegacyImports([ibexaConfig]);
 
-module.exports = [ibexaConfig, ...customConfigs, projectConfig];
+const libsConfigsPaths = require('./var/encore/ibexa.webpack.libs.config.js');
+const libsConfigs = getWebpackConfigs(Encore, libsConfigsPaths);
+
+const richtextConfigsPaths = require('./var/encore/ibexa.webpack.richtext.config.js');
+const richtextConfigs = getWebpackConfigs(Encore, richtextConfigsPaths);
+richtextConfigs.forEach((config) => {
+    if (config && config.resolve && config.resolve.alias) {
+        config.resolve.alias['@ibexa-admin-ui'] = path.resolve(__dirname, 'vendor/se7enxweb/admin-ui');
+    }
+});
+
+module.exports = [ibexaConfig, ...libsConfigs, ...richtextConfigs, ...customConfigs, projectConfig];

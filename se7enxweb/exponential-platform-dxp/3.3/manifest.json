@@ -2,5 +2,8 @@
     "aliases": [
         "exponential-dxp",
         "exponential-platform-dxp"
-    ]
+    ],
+    "env": {
+        "APP_SECRET": "%generate(secret)%"
+    }
 }

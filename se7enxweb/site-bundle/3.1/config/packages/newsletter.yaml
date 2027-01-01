@@ -1,0 +1,3 @@
+parameters:
+    # Used only when MAILER_LITE_API_KEY is not set, e.g. in .env.local. An empty key switches the newsletter off
+    env(MAILER_LITE_API_KEY): ''

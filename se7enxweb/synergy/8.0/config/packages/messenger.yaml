@@ -1,4 +1,8 @@
 # yaml-language-server: $schema=../schema.json
+parameters:
+    # Used only when MESSENGER_TRANSPORT_DSN is not set, e.g. in .env.local
+    env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
+
 messenger:
     # Uncomment this (and the failed transport below) to send failed messages to this transport for later handling.
     # failure_transport: failed

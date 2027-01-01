@@ -25,6 +25,7 @@ the following resolution to decide which directory to serve:
 | `4.6`               | `dev-4.6`                | `1.0.x-dev`             | `1.0`              | **`1.0`**   |
 | `4.6.x-LB`         | `dev-4.6.x-LB`           | `1.2.x-dev`             | `1.2`              | **`1.2`**   |
 | `5.x` (was `master`) | `5.x-dev`               | none (numeric branch)   | `5.9999999`        | **`5.1`**   |
+| `5.0`               | `5.0.x-dev`              | none (numeric branch)   | `5.0`              | **`5.0`**   |
 | `6.0`               | `6.0.x-dev`              | none (numeric branch)   | `6.0`              | **`6.0`**   |
 | `5.x-LB`           | `dev-5.x-LB`             | `1.4.x-dev`             | `1.4`              | **`1.4`**   |
 | `6.x-LB`           | `dev-6.x-LB`             | `1.5.x-dev`             | `1.5`              | **`1.5`**   |
@@ -51,9 +52,15 @@ the following resolution to decide which directory to serve:
 > The `5.x` branch (renamed from `master`) is numeric, so its branch alias does not apply either:
 > Flex normalises `5.x-dev` to `5.9999999` and takes the highest slot at or below it, `5.1`.
 > `5.1` is a copy of `1.3` (DXP 5.x, no Legacy Bridge), so a `5.x-dev` project gets exactly what a
-> `dev-master` project got from `1.3`. Keep `1.3` and `5.1` in step. `6.0.x-dev` selects `6.0`.
+> `dev-master` project got from `1.3`. Keep `1.3`, `5.0` and `5.1` in step. `6.0.x-dev` selects `6.0`.
 >
-> The `5.0` slot is present for historical reasons / fallback. Do not delete either slot.
+> The `5.0` slot is a copy of `5.1` for the `5.0` branch of the package, which Flex normalises to `5.0`. That branch has no
+> Legacy Bridge either. Do not delete either slot.
+>
+> One setting is not in the `5.0` slot: `ibexa.orm.hide_platform_tables`, which keeps the tables of the platform out of
+> the commands of Doctrine. The `5.0` branch of the package installs a core without this setting, and a project would
+> stop with "Unrecognized option". The other slots need `se7enxweb/exponential-platform-dxp-core` from 4.6.33.10, 5.1.7
+> or 6.0.0.9 on.
 
 ### Recipe slot → what it contains
 
@@ -67,7 +74,7 @@ the following resolution to decide which directory to serve:
 | `4.6.x-dev` | Ibexa DXP 4.6 (4.6 frontend build; v4x skeleton)    | `se7enxweb/exponential-platform-dxp/4.6.x-dev/`  |
 | `2.5`       | eZ Platform 2.5 line (`v2.5.x.y`): manifest only, no files or bundles | `se7enxweb/exponential-platform-dxp/2.5/` |
 | `3.3`       | eZ Platform 3.3 line (`v3.3.x.y`): manifest only, no files or bundles | `se7enxweb/exponential-platform-dxp/3.3/` |
-| `5.0`       | Legacy / historical                                | `se7enxweb/exponential-platform-dxp/5.0/`         |
+| `5.0`       | Ibexa DXP 5.x — pure (copy of `5.1`, for the `5.0` branch) | `se7enxweb/exponential-platform-dxp/5.0/`         |
 | `5.1`       | Ibexa DXP 5.x — pure (copy of `1.3`, for the `5.x` branch) | `se7enxweb/exponential-platform-dxp/5.1/`  |
 | `6.0`       | Ibexa DXP 6.0 — upstream `ibexa/oss` 6.0 recipe, Symfony 8 | `se7enxweb/exponential-platform-dxp/6.0/`  |
 

@@ -5,9 +5,5 @@
   },
   "copy-from-recipe": {
     "config/": "%CONFIG_DIR%/"
-  },
-  "env": {
-    "SOLR_DSN": "http://localhost:8983/solr",
-    "SOLR_CORE": "collection1"
   }
 }
