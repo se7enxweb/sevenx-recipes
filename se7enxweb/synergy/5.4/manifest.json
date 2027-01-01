@@ -25,10 +25,8 @@
         "templates/": "templates/",
         "translations/": "translations/"
     },
-    "dotenv": {
-        "dev": {
-            "APP_SECRET": "%generate(secret)%"
-        }
+    "env": {
+        "APP_SECRET": "%generate(secret)%"
     },
     "gitignore": [
         "/.env.local",
