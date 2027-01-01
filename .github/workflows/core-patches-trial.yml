@@ -38,6 +38,7 @@ jobs:
                         version: PostgreSQL 18
                     -   name: MongoDB
                         url: mongodb://127.0.0.1:27017/testdb
+                        version: MongoDB 8.0
         steps:
             -   uses: actions/checkout@v4
                 with:
@@ -108,22 +109,7 @@ jobs:
                 if: ${{ !cancelled() }}
                 run: |
                     vendor/bin/phpunit -c phpunit-integration.xml --colors=never --filter Keyword
-                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --filter Keyword
-
-            -   name: The platform on a database of Exponential
-                if: ${{ !cancelled() && matrix.name != 'MongoDB' }}
-                env:
-                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
-                    EXPECTED_DATABASE: ${{ matrix.version }}
-                run: |
-                    # A database of its own: the one of the other steps has tables already
-                    case '${{ matrix.name }}' in
-                        MySQL) docker exec mysql mysql -uroot -ptest -e 'CREATE DATABASE shared' ;;
-                        PostgreSQL) docker exec postgresql createdb -U postgres shared ;;
-                    esac
-                    export DATABASE_URL="${DATABASE_URL/testdb/shared}"
-                    export DATABASE_URL="${DATABASE_URL/test-bootstrapper.db/shared.db}"
-                    vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped
+                    vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=never --display-skipped --filter Keyword
 
             -   name: More tests on MongoDB
                 if: ${{ !cancelled() }}
@@ -138,6 +124,25 @@ jobs:
                 run: |
                     vendor/bin/phpunit -c phpunit-integration-legacy-solr.xml --colors=never --testdox --fail-on-skipped \
                         tests/integration/Core/Repository/SearchServiceImageTest.php
+
+            -   name: The platform on a database of Exponential
+                if: ${{ !cancelled() }}
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                    EXPECTED_DATABASE: ${{ matrix.version }}
+                run: |
+                    # A database of its own: the one of the other steps has tables already
+                    case '${{ matrix.name }}' in
+                        MySQL) docker exec mysql mysql -uroot -ptest -e 'CREATE DATABASE shared' ;;
+                        PostgreSQL) docker exec postgresql createdb -U postgres shared ;;
+                    esac
+                    export DATABASE_URL="${DATABASE_URL/testdb/shared}"
+                    export DATABASE_URL="${DATABASE_URL/test-bootstrapper.db/shared.db}"
+                    git apply trial/core-patches/shared-database-tests.diff
+                    if [ '${{ matrix.name }}' = MongoDB ]; then
+                        set -- --filter 'PublishingExponentialDraftsTest|WithExponentialTest'
+                    fi
+                    vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --testdox --fail-on-skipped "$@"
 
     # Without the package for Solr, as in the repository of the platform
     quality:
@@ -157,6 +162,7 @@ jobs:
             -   run: |
                     git apply trial/core-patches/keywords-of-older-versions.diff
                     git apply trial/core-patches/more-tests-on-mongodb.diff
+                    git apply trial/core-patches/shared-database-tests.diff
                     composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev"
 
             -   uses: ./.github/actions/composer-install

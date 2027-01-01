@@ -1,0 +1,558 @@
+diff --git a/tests/integration/SharedDatabase/ExponentialDatabase.php b/tests/integration/SharedDatabase/ExponentialDatabase.php
+index 9c3dbc9b23..38cf4e8127 100644
+--- a/tests/integration/SharedDatabase/ExponentialDatabase.php
++++ b/tests/integration/SharedDatabase/ExponentialDatabase.php
+@@ -11,10 +11,17 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
+ use Doctrine\DBAL\Connection;
+ use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
+ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
++use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
++use Ibexa\DoctrineSchema\MongoDb\Connection as MongoDbConnection;
++use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+ use RuntimeException;
++use Symfony\Bundle\FrameworkBundle\Console\Application;
++use Symfony\Component\Console\Tester\CommandTester;
++use Symfony\Component\Filesystem\Filesystem;
++use Symfony\Component\HttpKernel\KernelInterface;
+ 
+ /**
+- * Creates the database of a new Exponential 6 installation from the SQL files the Exponential kernel ships.
++ * Creates the database of a new Exponential 6 installation from the files the Exponential kernel ships.
+  */
+ final class ExponentialDatabase
+ {
+@@ -44,6 +51,8 @@ final class ExponentialDatabase
+ 
+     private Connection $connection;
+ 
++    private string $directory;
++
+     private string $sqlDirectory;
+ 
+     public function __construct(
+@@ -51,6 +60,7 @@ final class ExponentialDatabase
+         string $exponentialDirectory
+     ) {
+         $this->connection = $connection;
++        $this->directory = $exponentialDirectory;
+         $this->sqlDirectory = $exponentialDirectory . '/kernel/sql/';
+     }
+ 
+@@ -58,6 +68,11 @@ final class ExponentialDatabase
+     {
+         $this->checkServer();
+         $this->drop();
++        if ($this->getEngine() === 'mongodb') {
++            (new ExponentialProcess($this->connection, $this->directory))->run(['install']);
++
++            return;
++        }
+         foreach (self::FILES[$this->getEngine()] as $file) {
+             $sql = file_get_contents($this->sqlDirectory . $file);
+             if ($sql === false) {
+@@ -77,6 +92,42 @@ final class ExponentialDatabase
+         }
+     }
+ 
++    /**
++     * Makes the platform ready to use the database too, with the command for it.
++     */
++    public function adopt(KernelInterface $kernel): void
++    {
++        $application = new Application($kernel);
++        if ($this->getEngine() !== 'mongodb') {
++            $tester = new CommandTester($application->find('exponential:database:adopt'));
++            $tester->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
++            self::checkSuccess($tester);
++
++            return;
++        }
++
++        // The installer asks for the directory "public" of a project
++        $tester = new CommandTester($application->find('exponential:install'));
++        $directory = (string)getcwd();
++        $project = sys_get_temp_dir() . '/' . uniqid('shared-database-project', true);
++        (new Filesystem())->mkdir($project . '/public');
++        chdir($project);
++        try {
++            $tester->execute(['type' => 'exponential-oss', '--skip-indexing' => true], ['interactive' => false]);
++        } finally {
++            chdir($directory);
++            (new Filesystem())->remove($project);
++        }
++        self::checkSuccess($tester);
++    }
++
++    private static function checkSuccess(CommandTester $tester): void
++    {
++        if ($tester->getStatusCode() !== 0) {
++            throw new RuntimeException($tester->getDisplay());
++        }
++    }
++
+     /**
+      * Rows with ids of their own leave the sequences of PostgreSQL behind. The next row would get an id that is taken.
+      *
+@@ -140,6 +191,10 @@ final class ExponentialDatabase
+     public function drop(): void
+     {
+         switch ($this->getEngine()) {
++            case 'mongodb':
++                $this->getMongoDb()->runOutsideTransaction(['dropDatabase' => 1]);
++
++                return;
+             case 'postgresql':
+                 $this->connection->executeStatement('DROP SCHEMA public CASCADE');
+                 $this->connection->executeStatement('CREATE SCHEMA public');
+@@ -203,6 +258,10 @@ final class ExponentialDatabase
+      */
+     private function getServer(): string
+     {
++        if ($this->getEngine() === 'mongodb') {
++            return 'MongoDB ' . $this->getMongoDb()->getServerVersion();
++        }
++
+         $version = (string)$this->connection->fetchOne(match ($this->getEngine()) {
+             'sqlite' => 'SELECT sqlite_version()',
+             'postgresql' => 'SHOW server_version',
+@@ -220,9 +279,16 @@ final class ExponentialDatabase
+         return $name . ' ' . (preg_match('/^\d+(\.\d+)*/', $version, $matches) === 1 ? $matches[0] : $version);
+     }
+ 
++    private function getMongoDb(): MongoDbConnection
++    {
++        return new MongoDbConnection(ConnectionSettings::fromUrl((string)MongoDbDriver::getUrl($this->connection)));
++    }
++
+     private function getEngine(): string
+     {
+-        return DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
++        return MongoDbDriver::getUrl($this->connection) !== null
++            ? 'mongodb'
++            : DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
+     }
+ 
+     /**
+diff --git a/tests/integration/SharedDatabase/ExponentialProcess.php b/tests/integration/SharedDatabase/ExponentialProcess.php
+index 6043dd8b7d..6b056ffff8 100644
+--- a/tests/integration/SharedDatabase/ExponentialProcess.php
++++ b/tests/integration/SharedDatabase/ExponentialProcess.php
+@@ -10,6 +10,8 @@ namespace Ibexa\Tests\Integration\SharedDatabase;
+ 
+ use Doctrine\DBAL\Connection;
+ use Ibexa\Contracts\DoctrineSchema\Database\Capabilities\DatabaseCapabilitiesResolver;
++use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
++use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
+ use RuntimeException;
+ use Symfony\Component\Process\Process;
+ 
+@@ -31,7 +33,17 @@ final readonly class ExponentialProcess
+     public function run(array ...$steps): array
+     {
+         $parameters = $this->connection->getParams();
+-        $engine = DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
++        $url = MongoDbDriver::getUrl($this->connection);
++        if ($url !== null) {
++            $engine = 'mongodb';
++            $parameters = [
++                'host' => parse_url($url, PHP_URL_HOST),
++                'port' => parse_url($url, PHP_URL_PORT),
++                'dbname' => ConnectionSettings::fromUrl($url)->getDatabase(),
++            ];
++        } else {
++            $engine = DatabaseCapabilitiesResolver::resolve($this->connection->getDatabasePlatform())->getName()->value;
++        }
+         if ($engine === 'postgresql') {
+             // Every installation of Exponential has it: its driver needs digest()
+             $this->connection->executeStatement('CREATE EXTENSION IF NOT EXISTS pgcrypto');
+diff --git a/tests/integration/SharedDatabase/PublishingExponentialDraftsTest.php b/tests/integration/SharedDatabase/PublishingExponentialDraftsTest.php
+index 6f927b23ba..75b452dbcb 100644
+--- a/tests/integration/SharedDatabase/PublishingExponentialDraftsTest.php
++++ b/tests/integration/SharedDatabase/PublishingExponentialDraftsTest.php
+@@ -8,15 +8,12 @@ declare(strict_types=1);
+ 
+ namespace Ibexa\Tests\Integration\SharedDatabase;
+ 
+-use Doctrine\DBAL\Connection;
+ use Ibexa\Contracts\Core\Repository\Repository;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Language;
+ use Ibexa\Core\Base\Exceptions\ContentFieldValidationException;
+ use Ibexa\Core\Repository\Values\User\UserReference;
+ use PHPUnit\Framework\Attributes\TestWith;
+-use Symfony\Bundle\FrameworkBundle\Console\Application;
+ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+-use Symfony\Component\Console\Tester\CommandTester;
+ 
+ /**
+  * One side makes the draft of a folder, the other one publishes it. A draft of Exponential has only the fields of its own
+@@ -24,6 +21,8 @@ use Symfony\Component\Console\Tester\CommandTester;
+  */
+ final class PublishingExponentialDraftsTest extends KernelTestCase
+ {
++    use StoredRowsTrait;
++
+     private string $directory;
+ 
+     private ExponentialProcess $exponential;
+@@ -41,12 +40,11 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
+         }
+ 
+         self::bootKernel();
+-        (new ExponentialDatabase($this->getConnection(), $this->directory))->create();
++        $database = new ExponentialDatabase($this->getConnection(), $this->directory);
++        $database->create();
+         $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
+         self::assertNotNull(self::$kernel);
+-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
+-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
+-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
++        $database->adopt(self::$kernel);
+         $this->exponential->run(['addLanguages', ['ger-DE', 'ita-IT']]);
+     }
+ 
+@@ -149,16 +147,16 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
+     ): array {
+         [$id] = $this->exponential->run(['create', 2, ['eng-US' => 'Hello', 'ger-DE' => 'Hallo']]);
+         [$draft] = $this->exponential->run(['draft', $id, 'ger-DE', 'Servus']);
+-        $connection = $this->getConnection();
+-        $connection->update(
+-            'ezcontentclass_attribute',
+-            ['can_translate' => 0, 'is_required' => 1, 'data_text1' => $default],
+-            ['contentclass_id' => 1, 'version' => 0, 'identifier' => 'short_name']
+-        );
+-        $connection->update(
+-            'ezcontentobject_attribute',
+-            ['data_text' => $inDraft],
+-            ['contentobject_id' => $id, 'version' => $draft, 'contentclassattribute_id' => 155]
++        $rows = $this->getStoredRows();
++        self::assertSame(1, $rows->update(
++            'ibexa_content_type_field_definition',
++            ['content_type_id' => 1, 'status' => 0, 'identifier' => 'short_name'],
++            ['can_translate' => 0, 'is_required' => 1, 'data_text1' => $default]
++        ));
++        $rows->update(
++            'ibexa_content_field',
++            ['contentobject_id' => $id, 'version' => $draft, 'content_type_field_definition_id' => 155],
++            ['data_text' => $inDraft]
+         );
+ 
+         return [$id, $draft];
+@@ -262,11 +260,14 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
+             $rows
+         ));
+         // One row for each of the five fields in each language
+-        self::assertSame(array_fill(0, count($expected), 5), array_map('intval', $this->getConnection()->fetchFirstColumn(
+-            'SELECT COUNT(*) FROM ezcontentobject_attribute WHERE contentobject_id = ? AND version ='
+-            . ' (SELECT current_version FROM ezcontentobject WHERE id = ?) GROUP BY language_code',
+-            [$id, $id]
+-        )));
++        $rows = $this->getStoredRows();
++        $fields = $rows->find('ibexa_content_field', [
++            'contentobject_id' => $id,
++            'version' => (int)$rows->find('ibexa_content', ['id' => $id])[0]['current_version'],
++        ]);
++        $counts = array_count_values(array_column($fields, 'language_code'));
++        ksort($counts);
++        self::assertSame(array_fill_keys(array_keys($expected), 5), $counts);
+     }
+ 
+     /**
+@@ -286,12 +287,4 @@ final class PublishingExponentialDraftsTest extends KernelTestCase
+ 
+         return $repository;
+     }
+-
+-    private function getConnection(): Connection
+-    {
+-        $connection = self::getContainer()->get('test.' . Connection::class);
+-        self::assertInstanceOf(Connection::class, $connection);
+-
+-        return $connection;
+-    }
+ }
+diff --git a/tests/integration/SharedDatabase/StoredRowsTrait.php b/tests/integration/SharedDatabase/StoredRowsTrait.php
+new file mode 100644
+index 0000000000..e39f78dcac
+--- /dev/null
++++ b/tests/integration/SharedDatabase/StoredRowsTrait.php
+@@ -0,0 +1,40 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Integration\SharedDatabase;
++
++use Doctrine\DBAL\Connection;
++use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
++use Ibexa\DoctrineSchema\Database\MongoDb\MongoDbDriver;
++use Ibexa\Tests\Integration\Core\StoredRows;
++
++/**
++ * The rows of a shared database by the names of the platform, in SQL and in MongoDB.
++ */
++trait StoredRowsTrait
++{
++    private function getConnection(): Connection
++    {
++        $connection = self::getContainer()->get('test.' . Connection::class);
++        self::assertInstanceOf(Connection::class, $connection);
++
++        return $connection;
++    }
++
++    private function getStoredRows(): StoredRows
++    {
++        $connection = $this->getConnection();
++        if (MongoDbDriver::getUrl($connection) === null) {
++            return new StoredRows($connection, null);
++        }
++        $storage = self::getContainer()->get('test.' . Storage::class);
++        self::assertInstanceOf(Storage::class, $storage);
++
++        return new StoredRows($connection, $storage);
++    }
++}
+diff --git a/tests/integration/SharedDatabase/TestKernel.php b/tests/integration/SharedDatabase/TestKernel.php
+index b8f9ed6e2b..c6bd03c332 100644
+--- a/tests/integration/SharedDatabase/TestKernel.php
++++ b/tests/integration/SharedDatabase/TestKernel.php
+@@ -13,6 +13,7 @@ use Ibexa\Bundle\DoctrineMigrations\IbexaDoctrineMigrationsBundle;
+ use Ibexa\Bundle\DoctrineSchema\DoctrineSchemaBundle;
+ use Ibexa\Bundle\RepositoryInstaller\IbexaRepositoryInstallerBundle;
+ use Ibexa\Contracts\Core\Test\IbexaTestKernel;
++use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+ use Symfony\Component\Config\Loader\LoaderInterface;
+ use Symfony\Component\DependencyInjection\ContainerBuilder;
+ 
+@@ -31,6 +32,13 @@ class TestKernel extends IbexaTestKernel
+         yield new IbexaRepositoryInstallerBundle();
+     }
+ 
++    protected static function getExposedServicesByClass(): iterable
++    {
++        yield from parent::getExposedServicesByClass();
++
++        yield Storage::class;
++    }
++
+     protected function loadConfiguration(LoaderInterface $loader): void
+     {
+         parent::loadConfiguration($loader);
+diff --git a/tests/integration/SharedDatabase/WithExponentialTest.php b/tests/integration/SharedDatabase/WithExponentialTest.php
+index acb9c1d1b9..0383aea953 100644
+--- a/tests/integration/SharedDatabase/WithExponentialTest.php
++++ b/tests/integration/SharedDatabase/WithExponentialTest.php
+@@ -8,13 +8,11 @@ declare(strict_types=1);
+ 
+ namespace Ibexa\Tests\Integration\SharedDatabase;
+ 
+-use Doctrine\DBAL\Connection;
+ use Ibexa\Contracts\Core\Repository\Repository;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Language;
++use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+ use Ibexa\Core\Repository\Values\User\UserReference;
+-use Symfony\Bundle\FrameworkBundle\Console\Application;
+ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+-use Symfony\Component\Console\Tester\CommandTester;
+ 
+ /**
+  * The kernel of Exponential and the platform take turns on one database with more than 62 languages. Each reads what the
+@@ -22,20 +20,22 @@ use Symfony\Component\Console\Tester\CommandTester;
+  */
+ final class WithExponentialTest extends KernelTestCase
+ {
++    use StoredRowsTrait;
++
+     private const int GSW = 1000000001;
+     private const int ITA = 1000000003;
+ 
+     /** The columns with places of languages, which have no place for the number of a further language */
+     private const array MASKS = [
+-        'ezcontentobject' => ['language_mask', 'initial_language_id'],
+-        'ezcontentobject_version' => ['language_mask', 'initial_language_id'],
+-        'ezcontentobject_attribute' => ['language_id'],
+-        'ezcontentobject_name' => ['language_id'],
+-        'ezcontentclass' => ['language_mask', 'initial_language_id'],
+-        'ezcontentclass_name' => ['language_id'],
+-        'ezcobj_state' => ['language_mask', 'default_language_id'],
+-        'ezcobj_state_language' => ['language_id'],
+-        'ezurlalias_ml' => ['lang_mask'],
++        'ibexa_content' => ['language_mask', 'initial_language_id'],
++        'ibexa_content_version' => ['language_mask', 'initial_language_id'],
++        'ibexa_content_field' => ['language_id'],
++        'ibexa_content_name' => ['language_id'],
++        'ibexa_content_type' => ['language_mask', 'initial_language_id'],
++        'ibexa_content_type_name' => ['language_id'],
++        'ibexa_object_state' => ['language_mask', 'default_language_id'],
++        'ibexa_object_state_language' => ['language_id'],
++        'ibexa_url_alias_ml' => ['lang_mask'],
+     ];
+ 
+     private string $directory;
+@@ -55,12 +55,11 @@ final class WithExponentialTest extends KernelTestCase
+         }
+ 
+         self::bootKernel();
+-        (new ExponentialDatabase($this->getConnection(), $this->directory))->create();
++        $database = new ExponentialDatabase($this->getConnection(), $this->directory);
++        $database->create();
+         $this->exponential = new ExponentialProcess($this->getConnection(), $this->directory);
+         self::assertNotNull(self::$kernel);
+-        $command = new CommandTester((new Application(self::$kernel))->find('exponential:database:adopt'));
+-        $command->execute(['--apply' => true, '--backup-exists' => true], ['interactive' => false]);
+-        self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
++        $database->adopt(self::$kernel);
+     }
+ 
+     protected function tearDown(): void
+@@ -382,22 +381,22 @@ final class WithExponentialTest extends KernelTestCase
+      */
+     private function getRows(int $id): array
+     {
++        $stored = $this->getStoredRows();
+         $rows = [];
+         foreach ([
+-            'ezcontentobject' => 'id',
+-            'ezcontentobject_version' => 'contentobject_id',
+-            'ezcontentobject_attribute' => 'contentobject_id',
+-            'ezcontentobject_name' => 'contentobject_id',
+-            'ezcontentobject_tree' => 'contentobject_id',
+-            'exp_content_translation' => 'contentobject_id',
++            'ibexa_content' => 'id',
++            'ibexa_content_version' => 'contentobject_id',
++            'ibexa_content_field' => 'contentobject_id',
++            'ibexa_content_name' => 'contentobject_id',
++            'ibexa_content_tree' => 'contentobject_id',
++            Gateway::CONTENT_TABLE => 'contentobject_id',
+         ] as $table => $column) {
+-            $rows[$table] = $this->getConnection()->fetchAllAssociative("SELECT * FROM $table WHERE $column = $id");
++            $rows[$table] = $stored->find($table, [$column => $id]);
++            self::assertNotEmpty($rows[$table], $table);
+         }
+-        foreach (['ezurlalias_ml', 'exp_urlalias'] as $table) {
+-            $rows[$table] = $this->getConnection()->fetchAllAssociative(
+-                "SELECT * FROM $table WHERE action = ?",
+-                ['eznode:' . $rows['ezcontentobject_tree'][0]['node_id']]
+-            );
++        foreach (['ibexa_url_alias_ml', Gateway::URL_ALIAS_TABLE] as $table) {
++            $rows[$table] = $stored->find($table, ['action' => 'eznode:' . $rows['ibexa_content_tree'][0]['node_id']]);
++            self::assertNotEmpty($rows[$table], $table);
+         }
+         foreach ($rows as &$ofTable) {
+             sort($ofTable);
+@@ -408,20 +407,22 @@ final class WithExponentialTest extends KernelTestCase
+ 
+     private function assertNoNumberInMasks(): void
+     {
++        $rows = $this->getStoredRows();
+         foreach (self::MASKS as $table => $columns) {
+             foreach ($columns as $column) {
+-                foreach ([self::GSW, self::ITA] as $number) {
+-                    self::assertSame(0, (int)$this->getConnection()->fetchOne(
+-                        "SELECT COUNT(*) FROM $table WHERE $column IN ($number, $number - 1)"
+-                    ), "$table.$column");
++                foreach ([self::GSW, self::GSW - 1, self::ITA, self::ITA - 1] as $number) {
++                    self::assertSame([], $rows->find($table, [$column => $number]), "$table.$column");
+                 }
+             }
+         }
+-        foreach (['ezcontentobject_attribute' => 'language_code', 'ezcontentobject_name' => 'content_translation'] as $table => $code) {
+-            self::assertSame(0, (int)$this->getConnection()->fetchOne(
+-                "SELECT COUNT(*) FROM $table WHERE (language_id = 0 AND $code NOT IN ('gsw-CH', 'ita-IT'))"
+-                . " OR (language_id <> 0 AND $code IN ('gsw-CH', 'ita-IT'))"
+-            ), $table);
++        // A row without a place belongs to one of the two languages, and no other row does
++        foreach (['ibexa_content_field' => 'language_code', 'ibexa_content_name' => 'content_translation'] as $table => $code) {
++            $withoutPlace = array_unique(array_column($rows->find($table, ['language_id' => 0]), $code));
++            self::assertSame([], array_values(array_diff($withoutPlace, ['gsw-CH', 'ita-IT'])), $table);
++            foreach (['gsw-CH', 'ita-IT'] as $extra) {
++                $places = array_map(intval(...), array_column($rows->find($table, [$code => $extra]), 'language_id'));
++                self::assertSame([], array_filter($places), "$table, $extra");
++            }
+         }
+     }
+ 
+@@ -442,12 +443,4 @@ final class WithExponentialTest extends KernelTestCase
+ 
+         return $repository;
+     }
+-
+-    private function getConnection(): Connection
+-    {
+-        $connection = self::getContainer()->get('test.' . Connection::class);
+-        self::assertInstanceOf(Connection::class, $connection);
+-
+-        return $connection;
+-    }
+ }
+diff --git a/tests/integration/SharedDatabase/_fixtures/ExponentialSteps.php b/tests/integration/SharedDatabase/_fixtures/ExponentialSteps.php
+index 41d7932c73..b807d3b594 100644
+--- a/tests/integration/SharedDatabase/_fixtures/ExponentialSteps.php
++++ b/tests/integration/SharedDatabase/_fixtures/ExponentialSteps.php
+@@ -14,6 +14,24 @@ final class ExponentialSteps
+ {
+     private const int FOLDER = 1;
+ 
++    /** The start data on MongoDB, as the setup wizard imports it. SQL databases get it from the SQL files */
++    public function install(): void
++    {
++        $schema = $data = null;
++        include 'share/db_data.dba';
++        if (!is_array($data)) {
++            throw new RuntimeException('The start data were not read');
++        }
++        $installer = new expMongoSchema([
++            'instance' => eZDB::instance(),
++            'schema' => eZDbSchema::readArray('share/db_schema.dba'),
++            'data' => $data,
++        ]);
++        if (!$installer->insertSchema(['schema' => true, 'data' => true])) {
++            throw new RuntimeException('The start data were not imported');
++        }
++    }
++
+     public function enable(bool $confirmed): string
+     {
+         return expExtraLanguageSwitch::enable(false, $confirmed);
+@@ -242,7 +260,9 @@ final class ExponentialSteps
+ // The kernel would replace the message by a general one
+ try {
+     $GLOBALS['eZCurrentAccess'] = ['name' => 'test', 'type' => 1];
+-    $class = ['sqlite' => 'eZSQLite3DB', 'mysql' => 'eZMySQLiDB', 'postgresql' => 'eZPostgreSQLDB'][$input['engine']];
++    $class = [
++        'sqlite' => 'eZSQLite3DB', 'mysql' => 'eZMySQLiDB', 'postgresql' => 'eZPostgreSQLDB', 'mongodb' => 'expMongoDB',
++    ][$input['engine']];
+     $db = new $class($input['connection'] + [
+         'server' => '', 'port' => '', 'user' => '', 'password' => '', 'use_slave_server' => false, 'slave_server' => '', 'slave_port' => '',
+         'slave_user' => '', 'slave_password' => '', 'slave_database' => '', 'socket' => false, 'charset' => 'utf-8',
+@@ -252,17 +272,22 @@ try {
+     $db->setErrorHandling(eZDB::ERROR_HANDLING_EXCEPTIONS);
+     eZDB::setInstance($db);
+     eZModule::setGlobalPathList(['kernel']);
+-    eZContentLanguage::expireCache();
+-    eZUser::setCurrentlyLoggedInUser(eZUser::fetch(14), 14, eZUser::NO_SESSION_REGENERATE);
++    $isInstallation = $input['steps'][0][0] === 'install';
++    if (!$isInstallation) {
++        eZContentLanguage::expireCache();
++        eZUser::setCurrentlyLoggedInUser(eZUser::fetch(14), 14, eZUser::NO_SESSION_REGENERATE);
++    }
+     $steps = new ExponentialSteps();
+     $answers = [];
+     foreach ($input['steps'] as $step) {
+-        if ($step[0] !== 'enable' && $step[0] !== 'pendingSince') {
++        if (!in_array($step[0], ['install', 'enable', 'pendingSince'], true)) {
+             $steps->site();
+         }
+         $answers[] = $steps->{array_shift($step)}(...$step);
+     }
+-    eZContentLanguage::expireCache();
++    if (!$isInstallation) {
++        eZContentLanguage::expireCache();
++    }
+     echo "\n=====\n", json_encode($answers, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+ } catch (Throwable $e) {
+     fwrite(STDERR, $e . "\n");
