@@ -8,20 +8,21 @@ on:
 
 jobs:
   deadlock:
-    name: ${{ matrix.db }}
+    name: ${{ matrix.code }}, ${{ matrix.db }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         db: [mysql-mariadb-postgresql, sqlserver, oracle]
+        code: [old, corrected]
     env:
       COMPOSER_ROOT_VERSION: 6.0.x-dev
     steps:
       - uses: actions/checkout@v4
         with:
           repository: se7enxweb/core
-          ref: '344a7fc1de05bb08bf2be2f9818820a1eed555e9'
+          ref: ${{ matrix.code == 'old' && 'f083e564d861b0ce0deb2ea7c89ba9d391ca24c2' || 'bb3f3f25b9aea8d2befd88b560fb232b0b5feb51' }}
       - run: composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
       - uses: ./.github/actions/composer-install
         with:
