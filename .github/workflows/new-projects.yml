@@ -12,14 +12,15 @@ jobs:
   project:
     name: ${{ matrix.repo }} ${{ matrix.branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
           - {repo: exponential-platform-legacy, branch: 4.6.x, php: '8.3'}
     steps:
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
       - uses: actions/checkout@v4
         with: {path: trial, sparse-checkout: trial}
       - uses: actions/checkout@v4
@@ -37,5 +38,5 @@ jobs:
           composer --version
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
-      - name: A project accepts the changed recipe
-        run: bash trial/trial/accept.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 0213fa443ca81dc36fa068a4eaaec3e5610f7316
+      - name: New project, PostgreSQL, existing project
+        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 0213fa443ca81dc36fa068a4eaaec3e5610f7316

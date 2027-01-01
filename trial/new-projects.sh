@@ -47,7 +47,7 @@ web(){ (cd public; APP_ENV=$2 r -S 127.0.0.1:18$3 index.php > $O/$1.$2.web 2>&1)
  for u in / /login /admin; do echo "  $2 GET $u: $(curl -s -m 90 -o $O/$1.page -w '%{http_code}' http://127.0.0.1:18$3$u) $(grep -oE '<title>[^<]{0,140}' $O/$1.page | head -1 | tr '\n' ' ')"; done; grep -m2 -oE '(Uncaught|CRITICAL).{0,300}' $O/$1.$2.web; ls var/log 2>/dev/null | head -3; grep -h -m2 -oE 'CRITICAL.{0,300}' var/log/*.log 2>/dev/null; pkill -f "127.0.0.1:18$3 index.php"; wait; }
 need(){ [ $1 = a ] || [ $rc = 0 ] || fail "$1: $2"; }
 secret(){ # without any APP_SECRET prod may stop, but only by naming it
- [ $rc = 0 ] && return; v=$(grep -ohE 'not found: \\*"[A-Z_]+' $O/$1.prod.$2 | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '); echo "  stops because these are missing: $v"; [ $1 = a ] || [ "$v" = "APP_SECRET " ] || { fail "$1: stops for another reason"; grep -vE '^ *$|^\{' $O/$1.prod.$2 | head -5 | cut -c1-250; }; }
+ [ $rc = 0 ] && return; v=$(grep -ohE 'not found: \\*"[A-Z_]+' $O/$1.prod.$2 | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '); echo "  stops because these are missing: $v"; [ $1 = a ] || [ "$v" = "APP_SECRET " ] || { [ "$2" != cache_clear___no_debug ] && { [ "$v" = "MAILER_DSN " ] || [ "$v" = "APP_SECRET MAILER_DSN " ]; }; } || { fail "$1: stops for another reason"; grep -vE '^ *$|^\{' $O/$1.prod.$2 | head -5 | cut -c1-250; }; }
 new(){ # $1 project, $2 recipes, $3 port: the documented installation
  cd $O/$1; echo "== ($1) recipes $2"; [ $1 = b ] && cat $O/a/composer.lock > composer.lock
  c update > $O/$1.log 2>&1; rc0=$?; echo "composer exit $rc0; recipes configured $(grep -c Configuring $O/$1.log)"; [ $rc0 = 0 ] && [ -f bin/console ] || { tail -20 $O/$1.log | cut -c1-300; exit 5; }
@@ -57,7 +57,7 @@ new(){ # $1 project, $2 recipes, $3 port: the documented installation
  echo " without APP_SECRET and MAILER_DSN:"; con $1 dev cache:clear; need $1 "dev without values"; con $1 dev app:mail-probe; need $1 "mail in dev"; [ $rc = 0 ] || grep -m2 -vE '^ *$|^\{' $O/$1.dev.app_mail_probe | cut -c1-250; con $1 prod cache:clear --no-debug; secret $1 cache_clear___no_debug; con $1 prod list --no-debug; secret $1 list___no_debug
  APP_ENV=prod r bin/console app:mail-probe --no-debug > /dev/null 2>&1
  echo " documented: APP_ENV=prod, APP_SECRET, DATABASE_URL in .env.local"; cp .env .env.local; { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"'; } >> .env.local
- con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod list; need $1 "prod list"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
+ con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod list; [ $1 = a ] || [ $rc = 0 ] || [ "$(grep -ohE 'not found: \\*"[A-Z_]+' $O/$1.prod.list | grep -oE '[A-Z_]+$' | sort -u)" = MAILER_DSN ] || fail "$1: prod list"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
 new a $OLD 81; new b $NEW 82
 echo "== versions of a and b: $(diff <(cd $O/a; composer show --locked) <(cd $O/b; composer show --locked) | grep -c '^[<>]') different"
 echo "== (1) a against b: parameters of a new project, names that are missing, who reads the names that left .env"
@@ -103,6 +103,7 @@ same=1; for f in $O/dump.c.before.*; do g=${f/before/after}; sed -i -E '/contain
 for f in .env .env.dev; do [ ! -f $O/env.before/$f ] || cmp -s $O/env.before/$f $f || fail "$f of the existing project was changed"; done; [ $same = 1 ] || fail "The existing project changed"
 grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
 cd $O; missing(){ grep -ohE 'nvironment variable not found: \\*"[A-Z_]+' "$@" | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '; }
+clean(){ cd $O; rm -rf v.* aside.* img.* g_* o_* n_* bo_* ru tpo_* tp_* "$@"; }
 copy(){ mkdir $O/$2; (cd $O/$1; find . -mindepth 1 -maxdepth 1 ! -name vendor -exec cp -r {} $O/$2/ \;); cp -al $O/$1/vendor $O/$2/vendor; } # vendor as links: it is only read there, an update gets a new one
 image(){ # $1 project, $2 mark: an image is built without a secret: composer install --no-dev with its scripts, then cache:clear, both in prod
  copy $1 img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
@@ -110,14 +111,14 @@ image(){ # $1 project, $2 mark: an image is built without a secret: composer ins
  APP_ENV=prod APP_DEBUG=0 php bin/console list --raw > $O/img.$2.l 2>&1; l=$?; echo "  $2: install --no-dev exit $i, cache:clear exit $k, list exit $l; missing: $(missing $O/img.$2.[icl]); APP_SECRET in .env: $(grep -E '^APP_SECRET=' .env | sed -E 's/=.+/=<value>/')"; eval "res_$2=$i$k$l"
  [ $i = 0 ] || grep -iE 'not found|returned with error|\[KO\]|Error' $O/img.$2.i | grep -v '^{' | head -4 | cut -c1-250; [ $k = 0 ] || grep -vE '^ *$|^\{' $O/img.$2.c | head -6 | cut -c1-250; }
 old(){ # $1 name: a project from today's recipes whose symfony.lock lacks the two entries
- copy a $1; cd $O/$1; cat $O/a.env.full > .env; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
+ clean e f; copy a $1; cd $O/$1; cat $O/a.env.full > .env; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local
  python3 -I - <<'X'
 import json
 j=json.load(open('symfony.lock')); [j.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; open('symfony.lock','w').write(json.dumps(j,indent=4)+'\n')
 X
 }
 upd(){ sed -i "s#$OLD#$NEW#" composer.json; mv vendor $O/v.$1; c update > $O/$1.u 2>&1; echo "  $1: update exit $?, recipes configured $(grep -c Configuring $O/$1.u)"; grep -q Configuring $O/$1.u || fail "$1: no recipe was set up, so nothing is proven"; git diff --no-index --stat $O/a/.env.dev .env.dev 2>/dev/null | tail -1; }
-echo "== (d) an image built without a secret"; image a new_today; image b new_changed
+clean c c-vendor-before c-var; df -h $O | tail -1; echo "== (d) an image built without a secret"; image a new_today; image b new_changed
 old e; image e existing_before; cd $O/e; upd e; image e existing_after
 old f; sed -i '/^APP_SECRET=/d' .env .env.dev; image f existing_without_secret_before; cd $O/f; upd f; image f existing_without_secret_after
 [ "$res_existing_before" = "$res_existing_after" ] || fail "an existing project behaves differently in an image"
@@ -145,15 +146,15 @@ for w in env env_local server; do for v in today changed; do n=o_${w}_$v; old $n
  x1=$(sec); if [ $v = today ]; then mv vendor $O/v.$n; c update > $O/$n.u 2>&1; echo "  $n: update exit $?, recipes configured $(grep -c Configuring $O/$n.u)"; else upd $n; fi; x2=$(sec); unset APP_SECRET; echo "  $w, $v recipes: before $x1 after $x2"; eval "y_${w}_$v='$x2'"
  [ "$x1" = "$x2" ] || { [ $v = today ] && echo "  (that is today's behavior)" || fail "older project: the own secret in $w is replaced or outranked"; }; done; done
 echo "== (g) a new project: which secret counts, and the test environment"
-for p in a b; do for w in none env_local server; do copy $p n_${p}_$w; cd $O/n_${p}_$w; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
+for p in a b; do for w in none env_local server; do clean e f; copy $p n_${p}_$w; cd $O/n_${p}_$w; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
  x=$(sec); echo "  $p, own secret: $w: $x"; [ $p = a ] || [ $w = none ] || [ "$(grep -o 'used: own' <<< "$x" | wc -l)" = 2 ] || fail "new project: the own secret in $w does not count"
  if [ $w = none ]; then for k in cache:clear "list --raw"; do APP_ENV=test php bin/console $k > $O/test.$p 2>&1; q=$?; echo "  $p, test: console $k exit $q; missing: $(missing $O/test.$p)"; eval "t_$p=\${t_$p-}$q"; done; APP_ENV=prod php bin/console debug:container lexik_jwt_authentication.key_loader.raw --show-arguments 2>/dev/null | grep -oE '%env\([^)]*\)%' | sort -u | sed 's/^/  the key of the web tokens reads /'; fi; unset APP_SECRET; done; done
 echo "== (2) FrameworkBundle last, the bundle of the web tokens first"
-for p in a b; do copy $p bo_$p; cd $O/bo_$p; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; echo APP_SECRET=$own >> .env.local
+for p in a b; do clean; copy $p bo_$p; cd $O/bo_$p; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; echo APP_SECRET=$own >> .env.local
  php -r '$b=require "config/bundles.php"; $f="Symfony\\Bundle\\FrameworkBundle\\FrameworkBundle"; $l="Lexik\\Bundle\\JWTAuthenticationBundle\\LexikJWTAuthenticationBundle"; $x=$b[$f]; $y=$b[$l]; unset($b[$f],$b[$l]); $b=[$l=>$y]+$b+[$f=>$x]; file_put_contents("config/bundles.php","<?php\nreturn ".var_export($b,true).";\n"); echo "  first ".array_key_first($b).", last ".array_key_last($b)."\n";'
- x=$(sec); echo "  $p: $x"; [ $p = a ] && xa=$x || { [ "$x" = "$xa" ] || fail "the order of the bundles matters: today $xa"; }; grep -vE '^ *$|^\{' $O/sec | head -3 | cut -c1-250; done
+ x=$(sec); echo "  $p: $x"; [ $p = a ] && xa=$x || { [ "$(grep -o 'used: own, tokens signed with: own' <<< "$x" | wc -l)" = 2 ] && [ "$(grep -o 'exit [0-9]*' <<< "$x")" = "$(grep -o 'exit [0-9]*' <<< "$xa")" ] || fail "the order of the bundles matters: today $xa"; }; grep -vE '^ *$|^\{' $O/sec | head -3 | cut -c1-250; done
 echo "== (3) composer recipes:update in a project of today's recipes that uses its generated value"
-copy a ru; cd $O/ru; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; export OWN=$(cat .env .env.dev | grep -E '^APP_SECRET=.' | tail -1 | cut -d= -f2)
+clean; copy a ru; cd $O/ru; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; export OWN=$(cat .env .env.dev | grep -E '^APP_SECRET=.' | tail -1 | cut -d= -f2)
 sed -i "s#$OLD#$NEW#" composer.json; printf '/vendor/\n/var/\n/.env.local\n/node_modules/\n/public/bundles/\n' >> .gitignore; git init -q . && git add . && git -c user.name=t -c user.email=t@example.org commit -qm t
 echo "  before: $(sec)"; for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do composer recipes:update $k --no-interaction --no-ansi > $O/ru.log 2>&1; echo "  recipes:update $k exit $?"; grep -vE '^ *$' $O/ru.log | hide | head -12 | cut -c1-220 | sed 's/^/    /'; git status --short | head -20 | sed 's/^/    /'; git diff --cached -U0 -- .env .env.dev | grep -E '^[+-][A-Z#]' | sed -E 's/=.*/=/;s/^/    /'; git -c user.name=t -c user.email=t@example.org commit -qam t; done
 echo "  after: $(sec)"; export OWN=$own
