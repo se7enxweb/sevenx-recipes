@@ -24,6 +24,7 @@ upd(){ for p in "${PK[@]}"; do cat composer.json > $O/cj.before; c update $p > $
 echo "PART A today"; cd $O/a; cat $OLD > composer.lock; c install > $O/a.i.log 2>&1; echo "install exit $?; recipes configured: $(grep -c Configuring $O/a.i.log)"; tail -3 $O/a.i.log | cut -c1-200; own $O/a.env; snap . a.before; upd a
 echo "PART B corrected"; python3 -I $H/mk.py $O/src/symfony.lock $O/a/symfony.lock $O/src $O/out/symfony.lock || exit 5
 diff -u $O/src/symfony.lock $O/out/symfony.lock > $O/out/symfony.lock.diff; cat $O/out/symfony.lock > $O/src/symfony.lock
+if [ -n "${NO_DISCOVERY:-}" ]; then grep -c '"php-http/discovery": true' $O/src/composer.json; sed -i 's#"php-http/discovery": true#"php-http/discovery": false#' $O/src/composer.json; (cd $O/src; composer validate --no-check-publish --no-check-all 2>&1 | head -4); fi
 tar czf $O/src.tgz -C $O src
 c create-project --repository='{"type":"package","package":{"name":"t/n","version":"1.0.0","type":"project","dist":{"type":"tar","url":"file://'$O'/src.tgz"}}}' t/n $O/p 1.0.0 > $O/cp.log 2>&1; rc=$?; n=$(grep -c Configuring $O/cp.log); echo "create-project exit $rc; recipes configured: $n"; tail -2 $O/cp.log | cut -c1-200; [ $rc = 0 ] && [ $n = 0 ] || fail "create-project"
 cd $O/p || exit 6; own $O/b.env; snap . b.before
