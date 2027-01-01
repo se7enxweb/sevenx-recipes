@@ -28,7 +28,7 @@ for name in (
     if os.path.exists(path):
         os.remove(path)
         print('removed: ' + name)
-edit('config/bundles.php', lambda s: re.sub(r'(?m)^.*EzPublishLegacyBundle::class.*\n', '', s))
+edit('config/bundles.php', lambda s: re.sub(r'(?m)^.*(EzPublishLegacyBundle|EzSystemsEzPlatformXmlTextFieldTypeBundle)::class.*\n', '', s))
 edit('config/services.yaml', lambda s: re.sub(r'(?m)^    (ibexa\.site_access\.config\.\w+\.(legacy_mode|url_alias_router)|dfs_database_\w+):.*\n', '', s))
 
 

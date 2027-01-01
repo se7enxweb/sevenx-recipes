@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   demo:
-    name: ${{ matrix.db }}, ${{ matrix.kernel }} the Exponential kernel
+    name: ${{ matrix.db }}, ${{ matrix.kernel }} the Exponential kernel${{ matrix.index == 'corrected' && ', corrected index' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -25,6 +25,7 @@ jobs:
         include:
           - db: mysql
             kernel: with
+            index: corrected
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -86,14 +87,20 @@ jobs:
             echo APP_DEBUG=0
           } >> .env.local
           composer require --no-update \
-            'se7enxweb/exponential-platform-dxp-core:dev-media-demo-portable#bf688335e18d4f5822ba3431621a2ad36d8f62c3 as 6.0.0.10' \
+            'se7enxweb/exponential-platform-dxp-core:dev-media-demo-portable#46e3db431633a83be2b08d67f1d689a5777d120f as 6.0.0.10' \
             'se7enxweb/layouts-core:dev-master#9cd2240678d410278a2cb033b9b179b1526fb96a as 2.0.2' \
             'se7enxweb/layouts-ibexa:dev-ibexa6#0dadcb0be7de0d658bc4fcdcc78908e6109b870d as 3.0.2'
           if [ '${{ matrix.kernel }}' = without ]; then composer remove --no-update se7enxweb/legacy-bridge; fi
           composer update --no-progress --no-scripts --with-dependencies \
             se7enxweb/exponential-platform-dxp-core se7enxweb/layouts-core se7enxweb/layouts-ibexa se7enxweb/legacy-bridge
           if [ '${{ matrix.kernel }}' = without ]; then python3 ../trial/trial/without-kernel.py "$PWD"; fi
-          python3 ../trial/trial/log-first-error.py "$PWD" "$RUNNER_TEMP/first-errors.txt"
+          if [ '${{ matrix.index }}' = corrected ]; then
+            file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
+            curl -sSfL -o "vendor/se7enxweb/exponential-platform-dxp-core/$file" "https://raw.githubusercontent.com/se7enxweb/core/bb3f3f25b9aea8d2befd88b560fb232b0b5feb51/$file"
+            echo 'REPLACED for this trial: the word indexer, by the one of the branch search-index-deadlock'
+          else
+            python3 ../trial/trial/log-first-error.py "$PWD" "$RUNNER_TEMP/first-errors.txt"
+          fi
           composer show | grep -E '^(doctrine/dbal|se7enxweb/(doctrine-|exponential-platform-dxp|layouts|tagsbundle|synergy|legacy-bridge|exponential |information))'
           git diff --stat -- config src
           git status --porcelain | head -n 20

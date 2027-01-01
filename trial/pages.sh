@@ -31,7 +31,7 @@ while read -r path; do
 done < "$out/links"
 echo "pages of their own: $(wc -l < "$out/own")"
 # Articles lie deeper than the pages of the menu
-awk -F/ '{print NF, $0}' "$out/own" | sort -k1,1nr -k2 | head -n 3 | cut -d' ' -f2 > "$out/three"
+grep -v '^/content/' "$out/own" | awk -F/ '{print NF, $0}' | sort -k1,1nr -k2 | head -n 3 | cut -d' ' -f2 > "$out/three"
 if [ "$(wc -l < "$out/three")" -lt 3 ]; then echo 'fewer than three pages are linked'; fail=1; fi
 while read -r path; do check "$path" '<h1'; done < "$out/three"
 pictures=0
