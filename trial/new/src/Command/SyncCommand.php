@@ -224,6 +224,11 @@ final class SyncCommand extends Command
             }
             $lines[] = '<symbol id="' . $name . '" viewBox="' . $match[1] . '" fill="currentColor">' . trim( preg_replace( '/\s*\n\s*/', '', $match[2] ) ) . '</symbol>';
         }
+        if ( $missing )
+        {
+            $output->writeln( "FAIL $file left as it is, no symbol in the kernel for: " . implode( ', ', $missing ) );
+            return false;
+        }
         $lines[] = '</svg>';
         if ( file_put_contents( $file, implode( "\n", $lines ) . "\n" ) === false
           || file_put_contents( $directory . '/LICENSE-bootstrap-icons', (string)file_get_contents( $license ) ) === false )
@@ -231,9 +236,8 @@ final class SyncCommand extends Command
             $output->writeln( "FAIL $directory could not be written" );
             return false;
         }
-        $output->writeln( ( $missing ? 'FAIL no symbol in the kernel for: ' . implode( ', ', $missing ) . '; ' : 'PASS ' )
-                          . ( count( $names ) - count( $missing ) ) . " tag icons in $file" );
-        return !$missing;
+        $output->writeln( 'PASS ' . count( $names ) . " tag icons in $file" );
+        return true;
     }
 
     /**

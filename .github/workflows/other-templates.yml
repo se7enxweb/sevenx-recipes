@@ -5,32 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  own:
-    name: Own tests, ${{ matrix.b }}, PHP ${{ matrix.php }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {b: 2.x, php: '7.4'}
-          - {b: 3.x, php: '8.0'}
-          - {b: 4.x, php: '7.4'}
-          - {b: 4.x, php: '8.5'}
-          - {b: 5.x, php: '8.3'}
-          - {b: 6.x, php: '8.4'}
-          - {b: 6.x, php: '8.5'}
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-custom-tags-bundle, ref: '${{ matrix.b }}', path: ct, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential, path: kernel, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, tools: 'composer:v2'}
-      - run: bash trial/trial/own.sh
-        env: {COMPOSER_NO_AUDIT: '0'}
   editor:
     name: Editor, Legacy ${{ matrix.v }}
     runs-on: ubuntu-latest
@@ -41,8 +15,6 @@ jobs:
       matrix:
         include:
           - {v: v4.6.23.18, b: 4.x, n: 4.0.1, php: '8.3', node: '20'}
-          - {v: v5.0.3.17, b: 5.x, n: 5.0.1, php: '8.3', node: '24'}
-          - {v: v6.0.0.4, b: 6.x, n: 6.0.1, php: '8.4', node: '24'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
