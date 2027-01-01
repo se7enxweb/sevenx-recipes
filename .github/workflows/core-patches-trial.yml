@@ -52,7 +52,7 @@ jobs:
             -   uses: actions/checkout@v4
                 with:
                     repository: se7enxweb/exponential
-                    ref: 48da79707f6251265144ca419e504036a8ea2d2b
+                    ref: 71114224dee8acfe662d087f05d8e5e5778039ea
                     path: exponential
 
             -   name: Start the database
@@ -74,7 +74,7 @@ jobs:
 
             -   name: Packages of the platform
                 run: |
-                    composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev" "se7enxweb/expcomponents-base:^1.9"
+                    composer require --no-update --no-interaction "se7enxweb/doctrine-schema:6.x-dev" "se7enxweb/doctrine-migrations:6.x-dev" "se7enxweb/expcomponents-base:^1.9" "mongodb/mongodb:^2.0"
                     composer require --dev --no-update --no-interaction "se7enxweb/solr:6.x-dev"
 
             -   uses: ./.github/actions/composer-install
@@ -140,7 +140,7 @@ jobs:
                     export DATABASE_URL="${DATABASE_URL/test-bootstrapper.db/shared.db}"
                     git apply trial/core-patches/shared-database-tests.diff
                     if [ '${{ matrix.name }}' = MongoDB ]; then
-                        set -- --filter 'PublishingExponentialDraftsTest|WithExponentialTest'
+                        set -- --filter 'ContentOfExponentialTest|ExtraLanguagesTest|ExtraLanguageUrlAliasesTest|PublishingExponentialDraftsTest|WithExponentialTest'
                     fi
                     vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --testdox --fail-on-skipped "$@"
 
