@@ -11,7 +11,7 @@ c=0; composer create-project se7enxweb/exponential-platform-nexus:$V p --no-prog
 c=0; php bin/console exponential:install exponential-media --no-interaction > "$O/inst" 2>&1 || c=$?; echo "exponential:install exit $c"; [ $c = 0 ] || tail -12 "$O/inst" | cut -c1-260
 c=0; { yarn install --network-timeout 600000 && yarn build:prod; } > "$O/y" 2>&1 || c=$?; echo "site theme built, exit $c"; [ $c = 0 ] || tail -8 "$O/y" | cut -c1-200
 php bin/console assets:install --symlink --relative public > /dev/null 2>&1
-admin(){ c=0; if [ "$V" = v1.1.0.16 ]; then yarn ez > "$O/a" 2>&1 || c=$?; else APP_ENV=prod composer ibexa-assets --no-ansi > "$O/a" 2>&1 || c=$?; fi; echo "$1: admin assets built, exit $c"; [ $c = 0 ] || { grep -iE 'error|not a function' "$O/a" | head -4 | cut -c1-200; }; }
+admin(){ c=0; if [ "$V" = v1.1.0.16 ]; then yarn ez > "$O/a" 2>&1 || c=$?; else APP_ENV=prod composer ibexa-assets --no-ansi > "$O/a" 2>&1 || c=$?; fi; echo "$1: admin assets built, exit $c"; [ $c = 0 ] || { sed 's/\x1b\[[0-9;]*m//g' "$O/a" | grep -iE -A7 'ERROR in|Module not found|not found|not a function|This dependency|Cannot|resolve' | grep -vE '^ *$|^--' | awk '!x[$0]++' | head -60 | cut -c1-260; }; }
 [ "$V" != v1.2.0.8 ] || { sed -i 's/^\( *\)"devDependencies": {/&\n        "webpack-sources": "^3.6.0",/' package.json; yarn install --network-timeout 600000 > /dev/null 2>&1; }
 admin before
 console before; page before 8090
@@ -34,6 +34,8 @@ Y
 fi
 console after
 c=0; composer install --no-progress --no-ansi > "$O/i" 2>&1 || c=$?; [ $c = 0 ] && ok "composer install with its scripts" || { no "composer install, exit $c"; tail -12 "$O/i" | cut -c1-250; }
-yarn install --network-timeout 600000 > "$O/y" 2>&1 && yarn build:prod > "$O/y" 2>&1 && ok "site theme builds after the update" || { no "site theme"; tail -6 "$O/y"; }; admin after; [ $c = 0 ] || no "admin assets after"
+yarn install --network-timeout 600000 > "$O/y" 2>&1 && yarn build:prod > "$O/y" 2>&1 && ok "site theme builds after the update" || { no "site theme"; tail -6 "$O/y"; }; admin after
+if [ $c != 0 ]; then no "admin assets after"; echo "--- files of the configuration for the assets:"; ls -l --time-style=full-iso var/encore | cut -c30-200; ls -d vendor/ibexa/* 2>/dev/null; grep -rhoE "vendor/ibexa/[a-z-]+" var/encore 2>/dev/null | sort | uniq -c; grep -n ibexa webpack.config.js ibexa.webpack.config.js ibexa.webpack.custom.config.js 2>/dev/null | head -30
+ mv var/encore var/encore.before-update; php bin/console cache:clear > /dev/null 2>&1; APP_ENV=prod composer install --no-progress --no-ansi > /dev/null 2>&1; admin "after, with var/encore moved away"; [ $c != 0 ] || ok "cured by moving var/encore"; fi
 page after 8091; grep -q 'login HTTP 200' "$O/p.after" && ok "the sign-in page of the administration opens" || { no "sign-in page"; grep -h CRITICAL var/log/prod.log | tail -2 | cut -c1-400; };  diff <(sed 's/^before//;s/,.*//' "$O/p.before") <(sed 's/^after//;s/,.*//' "$O/p.after") && ok "the pages answer as before" || no pages
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
