@@ -44,7 +44,11 @@
                 "composer-scripts": {
                     "bin\/console cache:clear": "php-script",
                     "bin\/console assets:install %PUBLIC_DIR%": "php-script"
-                }
+                },
+                "post-install-output": [
+                    "  * <fg=blue>Installed<\/> this recipe again with <comment>--force<\/>? If your APP_SECRET line is gone from <comment>.env<\/>, put it into <comment>.env.local<\/>",
+                    "    and empty <comment>var\/cache<\/>. Otherwise a new secret is used, and web tokens issued before are no longer valid."
+                ]
             },
             "files": {
                 "bin\/console": {
@@ -120,7 +124,7 @@
                     "executable": false
                 },
                 "manifest.json": {
-                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImRvdGVudiI6IHsKICAgICAgICAiZGV2IjogewogICAgICAgICAgICAiQVBQX1NFQ1JFVCI6ICIlZ2VuZXJhdGUoc2VjcmV0KSUiCiAgICAgICAgfQogICAgfSwKICAgICJnaXRpZ25vcmUiOiBbCiAgICAgICAgIi8uZW52LmxvY2FsIiwKICAgICAgICAiLy5lbnYubG9jYWwucGhwIiwKICAgICAgICAiLy5lbnYuKi5sb2NhbCIsCiAgICAgICAgIi8lQ09ORklHX0RJUiUvc2VjcmV0cy9wcm9kL3Byb2QuZGVjcnlwdC5wcml2YXRlLnBocCIsCiAgICAgICAgIi8lUFVCTElDX0RJUiUvYnVuZGxlcy8iLAogICAgICAgICIvJVZBUl9ESVIlLyIsCiAgICAgICAgIi92ZW5kb3IvIgogICAgXSwKICAgICJjb21wb3Nlci1zY3JpcHRzIjogewogICAgICAgICJiaW4vY29uc29sZSBjYWNoZTpjbGVhciI6ICJwaHAtc2NyaXB0IiwKICAgICAgICAiYmluL2NvbnNvbGUgYXNzZXRzOmluc3RhbGwgJVBVQkxJQ19ESVIlIjogInBocC1zY3JpcHQiCiAgICB9Cn0K",
+                    "contents": "ewogICAgImJ1bmRsZXMiOiB7CiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRnJhbWV3b3JrQnVuZGxlXFxGcmFtZXdvcmtCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxTZWN1cml0eUJ1bmRsZVxcU2VjdXJpdHlCdW5kbGUiOiBbCiAgICAgICAgICAgICJhbGwiCiAgICAgICAgXSwKICAgICAgICAiU3ltZm9ueVxcQnVuZGxlXFxUd2lnQnVuZGxlXFxUd2lnQnVuZGxlIjogWwogICAgICAgICAgICAiYWxsIgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcRGVidWdCdW5kbGVcXERlYnVnQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IgogICAgICAgIF0sCiAgICAgICAgIlN5bWZvbnlcXEJ1bmRsZVxcV2ViUHJvZmlsZXJCdW5kbGVcXFdlYlByb2ZpbGVyQnVuZGxlIjogWwogICAgICAgICAgICAiZGV2IiwKICAgICAgICAgICAgInRlc3QiCiAgICAgICAgXQogICAgfSwKICAgICJjb3B5LWZyb20tcmVjaXBlIjogewogICAgICAgICJiaW4vIjogIiVCSU5fRElSJS8iLAogICAgICAgICJjb25maWcvIjogIiVDT05GSUdfRElSJS8iLAogICAgICAgICJwdWJsaWMvIjogIiVQVUJMSUNfRElSJS8iLAogICAgICAgICJzcmMvIjogIiVTUkNfRElSJS8iLAogICAgICAgICJ0ZW1wbGF0ZXMvIjogInRlbXBsYXRlcy8iLAogICAgICAgICJ0cmFuc2xhdGlvbnMvIjogInRyYW5zbGF0aW9ucy8iCiAgICB9LAogICAgImVudiI6IHsKICAgICAgICAiIzEiOiAiR2VuZXJhdGVkIGZvciB0aGlzIHByb2plY3QsIHVzZWQgb25seSB3aGlsZSBBUFBfU0VDUkVUIGlzIG5vdCBzZXQiLAogICAgICAgICJBUFBfU0VDUkVUX0dFTkVSQVRFRCI6ICIlZ2VuZXJhdGUoc2VjcmV0KSUiCiAgICB9LAogICAgImdpdGlnbm9yZSI6IFsKICAgICAgICAiLy5lbnYubG9jYWwiLAogICAgICAgICIvLmVudi5sb2NhbC5waHAiLAogICAgICAgICIvLmVudi4qLmxvY2FsIiwKICAgICAgICAiLyVDT05GSUdfRElSJS9zZWNyZXRzL3Byb2QvcHJvZC5kZWNyeXB0LnByaXZhdGUucGhwIiwKICAgICAgICAiLyVQVUJMSUNfRElSJS9idW5kbGVzLyIsCiAgICAgICAgIi8lVkFSX0RJUiUvIiwKICAgICAgICAiL3ZlbmRvci8iCiAgICBdLAogICAgImNvbXBvc2VyLXNjcmlwdHMiOiB7CiAgICAgICAgImJpbi9jb25zb2xlIGNhY2hlOmNsZWFyIjogInBocC1zY3JpcHQiLAogICAgICAgICJiaW4vY29uc29sZSBhc3NldHM6aW5zdGFsbCAlUFVCTElDX0RJUiUiOiAicGhwLXNjcmlwdCIKICAgIH0sCiAgICAicG9zdC1pbnN0YWxsLW91dHB1dCI6IFsKICAgICAgICAiICAqIDxmZz1ibHVlPkluc3RhbGxlZDwvPiB0aGlzIHJlY2lwZSBhZ2FpbiB3aXRoIDxjb21tZW50Pi0tZm9yY2U8Lz4\/IElmIHlvdXIgQVBQX1NFQ1JFVCBsaW5lIGlzIGdvbmUgZnJvbSA8Y29tbWVudD4uZW52PC8+LCBwdXQgaXQgaW50byA8Y29tbWVudD4uZW52LmxvY2FsPC8+IiwKICAgICAgICAiICAgIGFuZCBlbXB0eSA8Y29tbWVudD52YXIvY2FjaGU8Lz4uIE90aGVyd2lzZSBhIG5ldyBzZWNyZXQgaXMgdXNlZCwgYW5kIHdlYiB0b2tlbnMgaXNzdWVkIGJlZm9yZSBhcmUgbm8gbG9uZ2VyIHZhbGlkLiIKICAgIF0KfQo=",
                     "executable": false
                 },
                 "post-install.txt": {
@@ -148,7 +152,7 @@
                     "executable": false
                 }
             },
-            "ref": "16b951ac77c5dcbfefad68a12d72ac14f4e308e7"
+            "ref": "e3007161d6debe1cb43d6f741f65db9da1f5c1c0"
         }
     }
 }
