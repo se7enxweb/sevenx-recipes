@@ -39,7 +39,20 @@ layouts(){ L=$(curl -s http://127.0.0.1:8200/ | grep -o 'ngl-block' | wc -l); [ 
 if [ $MODE = update ]; then
   echo "#### step 1: without the change of the Layouts package"; run composer update $ALL --with-dependencies --no-progress --no-ansi; must "composer update"; packs; changed; git commit -qm one; vers
   clear "cache:clear"; kill $s; wait $s 2>/dev/null; fpm; round "after step 1" 2-one; layouts
-  echo "#### step 2: the Layouts package of 7x"; run composer require 'se7enxweb/layouts-core:~2.0.3' --with-dependencies --no-progress --no-ansi; must "composer require"; packs; changed; vers
+  if [ $DB = sqlite ]; then echo "#### step 2a: the entry netgen/layouts-core taken out of symfony.lock first"
+    python3 -I -c "import json;d=json.load(open('symfony.lock'));d.pop('netgen/layouts-core');open('symfony.lock','w').write(json.dumps(d,indent=4)+chr(10))"; git add symfony.lock; git commit -qm entry
+    run composer require 'se7enxweb/layouts-core:~2.0.3' --with-dependencies --no-progress --no-ansi; must "composer require"; packs; changed; vers
+  else echo "#### step 2b: composer require, then the files back from git"
+    run composer require 'se7enxweb/layouts-core:~2.0.3' --with-dependencies --no-progress --no-ansi; [ $c != 0 ] && ok "composer require ends with an error, as expected" || no "composer require without an error"; vers
+    run git checkout HEAD -- config/bundles.php config/routes/netgen_layouts.yaml; must "files back from git"; changed; clear "cache:clear with the files from git"; layouts
+    echo "#### step 2c: the same error again, put right by hand"; \cp config/bundles.php "$O/good.php"; \cp config/routes/netgen_layouts.yaml "$O/good.yaml"
+    python3 -I "$H/hand.py" break; php bin/console cache:clear > "$O/x" 2>&1 && no "no error without the bundles" || { ok "HTTP 500 state again"; grep -m1 'is not registered' "$O/x"; }
+    python3 -I "$H/hand.py" repair; tail -6 config/bundles.php; cat config/routes/netgen_layouts.yaml; cmp config/routes/netgen_layouts.yaml "$O/good.yaml" && ok "route file as before"
+  fi
+  git add -A -- . ':!vendor'; git commit -qm two
   clear "cache:clear"; kill $s; wait $s 2>/dev/null; fpm; round "after step 2" 3-two; layouts
+  echo "#### step 3: a normal composer update afterwards"; run composer update --no-progress --no-ansi; must "composer update"; packs | head -60; git add -A -- . ':!vendor'; git diff --cached -- config/bundles.php config/routes symfony.lock | cut -c1-170 | head -60
+  grep -q 'TwigComponentBundle::class' config/bundles.php && [ "$(grep -cE 'NetgenLayouts(Admin)?Bundle::class' config/bundles.php)" = 2 ] && [ -f config/routes/netgen_layouts.yaml ] && ok "three bundles and the route file still there" || no "bundles or route file missing"; vers
+  clear "cache:clear"; kill $s; wait $s 2>/dev/null; fpm; round "after step 3" 4-three; layouts
 fi
 kill $s; echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
