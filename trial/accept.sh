@@ -32,16 +32,23 @@ cd $O/a; c update > $O/a.log 2>&1; echo "a, recipes of today: composer exit $?, 
 cd $O/b; cat $O/a/composer.lock > composer.lock; c update > $O/b.log 2>&1; echo "b, changed recipes: composer exit $?, recipes configured $(grep -c Configuring $O/b.log)"
 echo "== a project whose generated APP_SECRET is in use accepts a recipe again: composer recipes:install <package> --force"
 names(){ for f in .env .env.dev .env.local; do [ -f $f ] && echo "    $f: $(grep -oE '^APP_SECRET(_GENERATED)?=' $f | tr -d '=' | tr '\n' ' ')"; done; }
-force(){ for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do composer recipes:install $k --force -n --no-ansi > $O/fo.log 2>&1; q=$?; echo "  recipes:install $k --force: exit $q, configured $(grep -c Configuring $O/fo.log)"; [ $q = 0 ] && grep -q Configuring $O/fo.log || { fail "the recipe was not installed again"; grep -v '^ *$' $O/fo.log | tail -8 | cut -c1-200 | sed -E 's/[0-9a-f]{32,}/<hidden>/g'; }; done; }
-for w in today changed changed_line_kept; do copy a x_$w; cd $O/x_$w; echo "$D" > .env.local; export OWN=$(cat .env .env.dev 2>/dev/null | grep -E '^APP_SECRET=.' | tail -1 | cut -d= -f2); [ ${#OWN} -ge 32 ] || fail 'no generated secret in the project'
+G="git -c user.name=t -c user.email=t@example.org"; save(){ git add . > /dev/null 2>&1; $G commit -qm "$1" > /dev/null 2>&1; }
+force(){ for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do composer recipes:install $k --force $RESET -n --no-ansi > $O/fo.log 2>&1; q=$?; echo "  recipes:install $k --force: exit $q, configured $(grep -c Configuring $O/fo.log)"; [ $q = 0 ] && grep -q Configuring $O/fo.log || { fail "the recipe was not installed again"; grep -v '^ *$' $O/fo.log | tail -8 | cut -c1-200 | sed -E 's/[0-9a-f]{32,}/<hidden>/g'; }; echo "    settings replaced: $(git status --short -- config/packages/framework.yaml config/packages/lexik_jwt_authentication.yaml | awk '{print $2}' | tr '\n' ' ')"; [ $w = changed_not_committed ] || save force; done; }
+for w in today changed changed_line_kept changed_not_committed changed_own_settings; do copy a x_$w; cd $O/x_$w; [ -d .git ] || git init -q .
+ [ -f .gitignore ] && grep -q '^/vendor/' .gitignore || printf '/vendor/\n/var/\n/.env.local\n/node_modules/\n/public/bundles/\n' >> .gitignore
+ RESET=; [ $w = today ] && RESET=--reset; echo "$D" > .env.local; export OWN=$(cat .env .env.dev 2>/dev/null | grep -E '^APP_SECRET=.' | tail -1 | cut -d= -f2); [ ${#OWN} -ge 32 ] || fail 'no generated secret in the project'
  [ $w = today ] || sed -i "s#$OLD#$NEW#" composer.json
  echo " $w:"; echo "  before: $(sec)"; names
  [ $w = changed_line_kept ] && { echo "APP_SECRET=$OWN" >> .env.local; echo "  the line is copied to .env.local first"; }
- force; x=$(sec); echo "  after:  $x"; names; eval "k_$w=\$(grep -o 'used: own' <<< \"\$x\" | wc -l)"; done; unset OWN
-echo "  environments in which the former secret still counts, of 2: today $k_today, changed $k_changed, changed with the line kept $k_changed_line_kept"
+ [ $w = changed_not_committed ] || { save project; [ -z "$(git status --short)" ] || { fail "the project is not committed"; git status --short | head -5; }; }
+ force
+ # the site keeps its own two settings files and takes the rest of the recipe
+ [ $w = changed_own_settings ] && { git checkout -q HEAD~2 -- config/packages/framework.yaml config/packages/lexik_jwt_authentication.yaml && echo "  the former settings files are put back"; }
+ x=$(sec); echo "  after:  $x"; names; eval "k_$w=\$(grep -o 'used: own' <<< \"\$x\" | wc -l)"; done; unset OWN
+echo "  environments in which the former secret still counts, of 2: today $k_today, changed $k_changed, line kept $k_changed_line_kept, not committed $k_changed_not_committed, own settings files $k_changed_own_settings"
 [ "$k_changed_line_kept" = 2 ] || fail "the line kept by the site does not count"
 echo "== a new project in production without MAILER_DSN and without a command of its own that sends mail"
 for p in a b; do copy $p l_$p; cd $O/l_$p; { echo "$D"; echo APP_SECRET=0123456789abcdef0123456789abcdef; } > .env.local
- for k in cache:clear list lint:container "help mailer:test"; do APP_ENV=prod APP_DEBUG=0 php bin/console $k > $O/l 2>&1; q=$?; echo "  $p: console $k: exit $q $(grep -m1 -oE 'not found: "[A-Z_]+"|is not defined' $O/l)"; eval "l_$p=\"\${l_$p-}\$q \""; done; done
+ for k in cache:clear list lint:container "help mailer:test"; do [ "$k" = "help mailer:test" ] && m=1 || m=0; APP_ENV=prod APP_DEBUG=0 php bin/console $k > $O/l 2>&1; q=$?; echo "  $p: console $k: exit $q $(grep -m1 -oE 'not found: "[A-Z_]+"|is not defined' $O/l)"; [ $m = 1 ] && { [ $p = a ] || [ $q = 0 ] || grep -qE 'not found: "MAILER_DSN"|is not defined' $O/l || fail "the mail command stops for another reason"; } || eval "l_$p=\"\${l_$p-}\$q \""; done; done
 [ "$l_a" = "$l_b" ] || fail "the console in production differs: today $l_a, changed $l_b"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
