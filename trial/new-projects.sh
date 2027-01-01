@@ -58,6 +58,10 @@ new(){ # $1 project, $2 recipes, $3 port: the documented installation
  con $1 prod cache:clear; need $1 "prod cache:clear"; con $1 prod list; need $1 "prod list"; con $1 prod lint:container; con $1 prod exponential:install exponential-oss; need $1 "documented installation"; con $1 prod assets:install --symlink --relative public; con $1 prod app:mail-probe; [ $1 = b ] && { [ $rc != 0 ] && grep -q 'not found: .*MAILER_DSN' $O/b.prod.app_mail_probe || { fail "prod did not refuse the mail for want of MAILER_DSN"; tail -5 $O/b.prod.app_mail_probe | cut -c1-300; }; }; web $1 prod $3; dump $1 new; }
 new a $OLD 81; new b $NEW 82
 echo "== versions of a and b: $(diff <(cd $O/a; composer show --locked) <(cd $O/b; composer show --locked) | grep -c '^[<>]') different"
+echo "== (1) a against b: parameters of a new project, names that are missing, who reads the names that left .env"
+hide(){ sed -E 's/[0-9a-f]{32,}/<hidden>/g;s#/t/[ab]/#/t/X/#g;s#/t/[ab]"#/t/X"#g;s#\\/t\\/[ab]#/t/X#g'; }
+for e in dev prod; do echo "  $e parameters:"; diff <(hide < $O/dump.a.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) <(hide < $O/dump.b.new.$e.parametersformatjson | grep -vE 'container.build_|build_time' | sort) | grep '^[<>]' | cut -c1-220 | head -60; for p in a b; do echo "  $e $p missing: $(grep -A60 'are missing' $O/dump.$p.new.$e.envvars | grep -oE '^ *\* *[A-Z_]+' | tr -d ' *' | tr '\n' ' ')"; done; done
+for n in TRUSTED_PROXIES HTTPCACHE_VARNISH_INVALIDATE_TOKEN HTTPCACHE_PURGE_TYPE HTTPCACHE_TRANSLATION_AWARE_ENABLED DATABASE_VERSION SESSION_HANDLER_ID SESSION_SAVE_PATH IBEXA_EDITION MESSENGER_TRANSPORT_DSN APP_SHARE_DIR DEFAULT_URI APP_SECRET; do echo "  $n:"; (cd $O/b; grep -rnE "\\b$n\\b" vendor config src bin public/index.php --include='*.php' --include='*.yaml' --include='*.yml' --include='*.xml' --include=console 2>/dev/null | grep -viE '/tests?/|/docs?/|phpunit|\.github' | sed -E 's/^([^:]+:[0-9]+): */    \1 /' | cut -c1-200 | head -8); done
 echo "== a against b: files"; diff <(cd $O/a; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort) <(cd $O/b; find . \( -path ./vendor -o -path ./var -o -path ./node_modules -o -path ./public \) -prune -o -type f -print | sort)
 echo "== PostgreSQL 16, no DATABASE_CHARSET set by the site"; 
 docker run -d --rm --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 > /dev/null || fail "PostgreSQL did not start"
@@ -125,7 +129,9 @@ cat > $O/eff.php <<'X'
 error_reporting(0); ini_set('display_errors','0'); require 'vendor/autoload.php';
 try { (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env'); $v=$_SERVER['APP_SECRET']??null; $n=null===$v?'not set':($v===getenv('OWN')?'own':(''===$v?'empty':'another'));
  $k=new App\Kernel($_SERVER['APP_ENV'],false); $k->boot(); $c=$k->getContainer(); $x=$c->getParameter('kernel.secret'); $g=$_SERVER['APP_SECRET_GENERATED']??null;
- $u=$x===getenv('OWN')?'own':(null===$x||''===$x?'empty':($x===$g?'generated':'another'));
+ $w=fn($y)=>$y===getenv('OWN')?'own':(null===$y||''===$y?'empty':($y===$g?'generated':'another')); $u=$w($x);
+ if ($c->has('lexik_jwt_authentication.encoder')) { [$h,$p,$sig]=explode('.',$c->get('lexik_jwt_authentication.encoder')->encode(['username'=>'t','exp'=>time()+60])); $sig=base64_decode(strtr($sig,'-_','+/')); $f='another';
+  foreach(['own'=>getenv('OWN'),'generated'=>$g,'the same another'=>$x] as $q=>$y) if (is_string($y)&&''!==$y&&hash_equals(hash_hmac('sha256',"$h.$p",$y,true),$sig)) { $f=$q; break; } $u.=", tokens signed with: $f"; } else $u.=', tokens: not readable';
 } catch (\Throwable $e) { preg_match('/not found: "(\w+)"/',$e->getMessage(),$m); $u='stops'.($m?', names '.$m[1]:' '.get_class($e)); }
 fwrite(STDOUT,"APP_SECRET $n, used: $u");
 X
@@ -140,5 +146,14 @@ echo "== (g) a new project: which secret counts, and the test environment"
 for p in a b; do for w in none env_local server; do copy $p n_${p}_$w; cd $O/n_${p}_$w; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; [ $w = env_local ] && echo APP_SECRET=$own >> .env.local; [ $w = server ] && export APP_SECRET=$own
  x=$(sec); echo "  $p, own secret: $w: $x"; [ $p = a ] || [ $w = none ] || [ "$(grep -o 'used: own' <<< "$x" | wc -l)" = 2 ] || fail "new project: the own secret in $w does not count"
  if [ $w = none ]; then for k in cache:clear "list --raw"; do APP_ENV=test php bin/console $k > $O/test.$p 2>&1; q=$?; echo "  $p, test: console $k exit $q; missing: $(missing $O/test.$p)"; eval "t_$p=\${t_$p-}$q"; done; APP_ENV=prod php bin/console debug:container lexik_jwt_authentication.key_loader.raw --show-arguments 2>/dev/null | grep -oE '%env\([^)]*\)%' | sort -u | sed 's/^/  the key of the web tokens reads /'; fi; unset APP_SECRET; done; done
+echo "== (2) FrameworkBundle last, the bundle of the web tokens first"
+for p in a b; do copy $p bo_$p; cd $O/bo_$p; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; echo APP_SECRET=$own >> .env.local
+ php -r '$b=require "config/bundles.php"; $f="Symfony\\Bundle\\FrameworkBundle\\FrameworkBundle"; $l="Lexik\\Bundle\\JWTAuthenticationBundle\\LexikJWTAuthenticationBundle"; $x=$b[$f]; $y=$b[$l]; unset($b[$f],$b[$l]); $b=[$l=>$y]+$b+[$f=>$x]; file_put_contents("config/bundles.php","<?php\nreturn ".var_export($b,true).";\n"); echo "  first ".array_key_first($b).", last ".array_key_last($b)."\n";'
+ x=$(sec); echo "  $p: $x"; [ $p = a ] && xa=$x || { [ "$x" = "$xa" ] || fail "the order of the bundles matters: today $xa"; }; grep -vE '^ *$|^\{' $O/sec | head -3 | cut -c1-250; done
+echo "== (3) composer recipes:update in a project of today's recipes that uses its generated value"
+copy a ru; cd $O/ru; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_%kernel.environment%.db"' > .env.local; export OWN=$(cat .env .env.dev | grep -E '^APP_SECRET=.' | tail -1 | cut -d= -f2)
+sed -i "s#$OLD#$NEW#" composer.json; printf '/vendor/\n/var/\n/.env.local\n/node_modules/\n/public/bundles/\n' >> .gitignore; git init -q . && git add . && git -c user.name=t -c user.email=t@example.org commit -qm t
+echo "  before: $(sec)"; for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do composer recipes:update $k --no-interaction --no-ansi > $O/ru.log 2>&1; echo "  recipes:update $k exit $?"; grep -vE '^ *$' $O/ru.log | hide | head -12 | cut -c1-220 | sed 's/^/    /'; git status --short | head -20 | sed 's/^/    /'; git diff --cached -U0 -- .env .env.dev | grep -E '^[+-][A-Z#]' | sed -E 's/=.*/=/;s/^/    /'; git -c user.name=t -c user.email=t@example.org commit -qam t; done
+echo "  after: $(sec)"; export OWN=$own
 [ "$t_a" = "$t_b" ] || fail "the test environment behaves differently: today $t_a, changed $t_b"
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

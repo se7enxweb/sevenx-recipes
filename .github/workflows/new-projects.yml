@@ -12,7 +12,7 @@ jobs:
   project:
     name: ${{ matrix.repo }} ${{ matrix.branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -40,4 +40,4 @@ jobs:
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
       - name: New project, PostgreSQL, existing project
-        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 940ced2da3ef3cdf62fb98a86cf9cac1947c0a01
+        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c f40cfd83a98687a9fc6d70e3f6022903baddb7a9
