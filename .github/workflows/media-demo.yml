@@ -13,13 +13,18 @@ concurrency:
 
 jobs:
   demo:
-    name: ${{ matrix.db }}
+    name: ${{ matrix.db }}, ${{ matrix.kernel }} the Exponential kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         db: [mysql, sqlserver, oracle]
+        # The installer refuses a project with the Exponential kernel on SQL Server and Oracle
+        kernel: [without]
+        include:
+          - db: mysql
+            kernel: with
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -48,7 +53,7 @@ jobs:
         if: matrix.db == 'mysql'
         run: |
           docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=nexus mysql:8.4 \
-            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci --innodb-print-all-deadlocks=ON
           for i in $(seq 60); do docker exec db mysqladmin ping -h 127.0.0.1 -uroot -ptest > /dev/null 2>&1 && break; sleep 2; done
           echo 'DATABASE_URL="mysql://root:test@127.0.0.1:3306/nexus?serverVersion=8.4.0&charset=utf8mb4"' >> site/.env.local
       - name: Start SQL Server
@@ -84,23 +89,32 @@ jobs:
             'se7enxweb/exponential-platform-dxp-core:dev-media-demo-portable#bf688335e18d4f5822ba3431621a2ad36d8f62c3 as 6.0.0.10' \
             'se7enxweb/layouts-core:dev-master#9cd2240678d410278a2cb033b9b179b1526fb96a as 2.0.2' \
             'se7enxweb/layouts-ibexa:dev-ibexa6#0dadcb0be7de0d658bc4fcdcc78908e6109b870d as 3.0.2'
+          if [ '${{ matrix.kernel }}' = without ]; then composer remove --no-update se7enxweb/legacy-bridge; fi
           composer update --no-progress --no-scripts --with-dependencies \
-            se7enxweb/exponential-platform-dxp-core se7enxweb/layouts-core se7enxweb/layouts-ibexa
+            se7enxweb/exponential-platform-dxp-core se7enxweb/layouts-core se7enxweb/layouts-ibexa se7enxweb/legacy-bridge
+          if [ '${{ matrix.kernel }}' = without ]; then python3 ../trial/trial/without-kernel.py "$PWD"; fi
+          python3 ../trial/trial/log-first-error.py "$PWD" "$RUNNER_TEMP/first-errors.txt"
           composer show | grep -E '^(doctrine/dbal|se7enxweb/(doctrine-|exponential-platform-dxp|layouts|tagsbundle|synergy|legacy-bridge|exponential |information))'
+          git diff --stat -- config src
           git status --porcelain | head -n 20
 
       - name: Is the database ready for an installation
         working-directory: site
         run: |
-          php bin/install-legacy-links
-          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+          if [ '${{ matrix.kernel }}' = with ]; then
+            php bin/install-legacy-links
+            php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+          fi
           php bin/console about | grep -E 'Environment|Debug'
           php bin/console exponential:database:check --for-installation
 
       - name: The installation as a user starts it
         id: install
         working-directory: site
-        run: php bin/console exponential:install exponential-media --no-interaction
+        run: |
+          set -o pipefail
+          php bin/console exponential:install exponential-media --no-interaction | tee "$RUNNER_TEMP/install.txt"
+          test ! -e ezpublish_legacy || test '${{ matrix.kernel }}' = with
 
       - name: The data and the search index
         working-directory: site
@@ -121,9 +135,11 @@ jobs:
         working-directory: site
         run: |
           php bin/console assets:install --symlink --relative public
-          php bin/console ezpublish:legacybundles:install_extensions --relative
           php bin/console ngsite:symlink:project
-          php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+          if [ '${{ matrix.kernel }}' = with ]; then
+            php bin/console ezpublish:legacybundles:install_extensions --relative
+            php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -144,10 +160,43 @@ jobs:
           nohup php -S 127.0.0.1:8082 -t public > var/files.log 2>&1 &
           for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
           bash ../trial/trial/pages.sh
+      - name: The search index, before and after exponential:reindex
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: site
+        run: |
+          state() {
+            local n
+            n=$(php bin/console dbal:run-sql 'SELECT COUNT(DISTINCT contentobject_id) AS n FROM ibexa_search_object_word_link' | grep -oE '[0-9]+' | head -n 1)
+            echo "$1: $n content items in the index, $(cat "$RUNNER_TEMP/first-errors.txt" 2>/dev/null | wc -l) errors logged so far"
+          }
+          reindex() {
+            local code=0
+            php bin/console exponential:reindex "$@" > "$RUNNER_TEMP/reindex.txt" 2>&1 || code=$?
+            echo "exponential:reindex $*: exit code $code; $(grep -E 'of 290 content items could not' "$RUNNER_TEMP/reindex.txt" || echo 'no item reported as missing')"
+          }
+          state 'after the installation'
+          reindex; state 'after exponential:reindex'
+          reindex --processes=1; state 'with one process'
+          for round in 1 2 3 4 5; do reindex --processes=3; state "three processes, round $round"; done
+      - name: The first database errors
+        if: ${{ always() }}
+        run: |
+          echo '== by function, level and kind'
+          sed -E 's/^[0-9:]+ process [0-9]+, //; s/DOCTRINE_[0-9]+/DOCTRINE_N/; s/level ([3-9]|[0-9]{2,})/level 3+/' "$RUNNER_TEMP/first-errors.txt" 2>/dev/null | cut -c1-300 | sort | uniq -c | sort -rn | head -n 30
+          echo '== the first ones in time'
+          head -n 12 "$RUNNER_TEMP/first-errors.txt" 2>/dev/null | cut -c1-400 || true
+          if [ '${{ matrix.db }}' = mysql ]; then
+            echo "== deadlocks in the log of MySQL: $(docker logs db 2>&1 | grep -c 'Transactions deadlock detected')"
+            docker exec db mysql -uroot -ptest -e 'SHOW ENGINE INNODB STATUS\G' 2>/dev/null | sed -n '/LATEST DETECTED DEADLOCK/,/^TRANSACTIONS/p' | grep -vE '^ [0-9]+: len' | cut -c1-300 | head -n 90
+          fi
+      - name: The search index has every content item
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          ! grep -E 'could not be indexed|lacks the content items' "$RUNNER_TEMP/install.txt"
       - name: Errors in the log of production
         if: ${{ always() }}
         working-directory: site
         run: |
           ls -la var/log || true
-          grep -hE '(CRITICAL|ERROR)' var/log/*.log 2>/dev/null | cut -c1-900 | sort | uniq -c | sort -rn | head -n 20 || true
+          grep -hE '"level_name":"(CRITICAL|ERROR)' var/log/*.log 2>/dev/null | cut -c1-900 | sort | uniq -c | sort -rn | head -n 20 || true
           grep -iE 'fatal|uncaught' var/server.log | cut -c1-900 | head -n 10 || true
