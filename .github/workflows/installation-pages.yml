@@ -1,48 +1,31 @@
-name: Nexus 1.3.0.22, lock and trial
+name: Update of the core over a built production container
 on:
   push:
     branches: [installation-pages-trial]
 permissions:
   contents: read
-env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
 jobs:
-  lock:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - env: {COMPOSER_NO_AUDIT: '0'}
-        run: git config --global user.email t@example.com; git config --global user.name t; bash trial/core/nx.sh lock
-      - uses: actions/upload-artifact@v4
-        with: {name: lock, path: out}
-  trial:
-    needs: lock
-    name: ${{ matrix.m }}, ${{ matrix.db }}
+  update:
+    name: ${{ matrix.x }}, ${{ matrix.n }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {m: new, db: sqlite}
-          - {m: update, db: sqlite}
-          - {m: update, db: mysql}
+          - {n: 'Legacy v4.6.23.18', t: exponential-platform-legacy, v: 'v4.6.23.18', c: 82546988944e16e2606f3590290496a62e44266d, l: 'v4.6.33.9', x: '4.6.33.10', w: exponential-oss, a: /admin, php: '8.3', node: '20', db: sqlite}
+          - {n: 'Legacy v5.0.3.17', t: exponential-platform-legacy, v: 'v5.0.3.17', c: 0dca0b50aaf02a412acf45a0a4cc9eb17949d8b9, l: 'v5.1.6', x: '5.1.7', w: exponential-oss, a: /admin, php: '8.4', node: '24', db: sqlite}
+          - {n: 'Legacy v6.0.0.4', t: exponential-platform-legacy, v: 'v6.0.0.4', c: e615a40860c84e70790b64475379450915361bf4, l: 'v6.0.0.10', x: '6.0.0.11', w: exponential-oss, a: /admin, php: '8.5', node: '24', db: sqlite}
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-nexus, ref: 7a7c1804f263f901d2812a7fe6c1789a55caa793, path: nexus, persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: lock, path: out}
+        with: {repository: se7enxweb/core, ref: '${{ matrix.c }}', path: core, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - uses: actions/setup-node@v4
-        with: {node-version: '24'}
+        with: {node-version: '${{ matrix.node }}'}
       - name: A browser
         run: |
           corepack enable || npm install -g yarn
@@ -60,8 +43,9 @@ jobs:
             for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
-      - env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/nx.sh ${{ matrix.m }} ${{ matrix.db }}
+      - name: Update and look
+        env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/up.sh ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.l }} ${{ matrix.x }} ${{ matrix.w }} ${{ matrix.a }} ${{ matrix.db }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'pictures ${{ matrix.m }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
+        with: {name: 'pictures ${{ matrix.n }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
