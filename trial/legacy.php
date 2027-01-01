@@ -17,11 +17,13 @@ echo '  Exponential 6, limits offered for roles: ', implode( ', ', array_column(
 if ( $o['do'] === 'role' && $lockGroup )
 {
     // a role as an earlier release could make it: content/read, limited to not locked content of a section
-    $role = eZRole::fetchByName( 'Lock check role' );
+    $v = (int)$o['user']; $rn = 'Lock check role ' . $v;
+    $role = eZRole::fetchByName( $rn );
     if ( !$role )
     {
-        $role = eZRole::create( 'Lock check role' ); $role->store(); $id = (int)$lockGroup->stateByIdentifier( 'not_locked' )->attribute( 'id' );
-        $role->appendPolicy( 'content', 'read', array( 'StateGroup_' . $lockGroup->attribute( 'identifier' ) => array( $id ), 'Section' => array( 1 ) ) );
+        $role = eZRole::create( $rn ); $role->store(); $locked = (int)$lockGroup->stateByIdentifier( 'locked' )->attribute( 'id' ); $id = (int)$lockGroup->stateByIdentifier( 'not_locked' )->attribute( 'id' );
+        if ( $v ) $role->appendPolicy( 'state', 'assign', array( 'NewState' => $v === 1 ? array( $id, $locked ) : array( $locked ), 'Section' => array( 1 ) ) );
+        else $role->appendPolicy( 'content', 'read', array( 'StateGroup_' . $lockGroup->attribute( 'identifier' ) => array( $id ), 'Section' => array( 1 ) ) );
         echo 'role ', $role->attribute( 'id' ), "\n";
     }
     foreach ( eZRole::fetch( $role->attribute( 'id' ) )->policyList() as $p )
