@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# tests.sh <line>: the new tests against the released files, then with the change
+set -u; B=$1; H=$(cd "$(dirname "$0")"; pwd); bad=0; ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }; N=$H/new/$B; Q=ezplatform-xmltext-fieldtype; G=$B; [ "$B" = n12 ] && { Q=ibexa-xmltext-fieldtype; G=3.0; }; PK=$PWD/package
+git clone -q --depth 1 -b "$G" "https://github.com/se7enxweb/$Q" package || { no clone; exit 1; }; echo "  $Q $G $(git -C package rev-parse HEAD)"
+case $B in
+6.x|n12) cd package; [ "$B" = 6.x ] && composer require --dev --no-update "se7enxweb/exponential-platform-dxp:~6.0.0.1" > /dev/null 2>&1; composer update --prefer-dist --no-progress --no-scripts --no-plugins > ../c 2>&1 && ok install || { no install; tail -20 ../c; exit 1; }; D=$PK; T=$PK; DIRS=$PK;;
+*) case $B in 1.9.x) L='~2.5.0' W=1.9.9999 U='^8.5 || ^9.6'; sed -i 's#"name": "ezsystems/#"name": "se7enxweb/#' package/composer.json;; 2.x) L='~3.3.0' W=2.0.9999 U='^8.5 || ^9.6';; 4.x) L='~4.6.0' W=4.0.9999 U='^8.5 || ^9.6';; 5.x) L='~5.0.3' W=5.x-dev U='^11.5';; esac
+ composer create-project --no-install --no-scripts --no-progress "se7enxweb/exponential-platform-legacy:$L" project > c 2>&1 || { no create; tail c; exit 1; }; cd project; composer config repositories.package "{\"type\":\"path\",\"url\":\"../package\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/$Q\":\"$W\"}}}"
+ [ "$B" = 5.x ] && { jq '."autoload-dev"."psr-4" += {"EzSystems\\EzPlatformXmlTextFieldTypeBundle\\Tests\\": "../package/tests/bundle", "EzSystems\\EzPlatformXmlTextFieldType\\Tests\\": "../package/tests/lib"}' composer.json > n.json; cat n.json > composer.json; }
+ composer require --no-update "se7enxweb/$Q:$W" > /dev/null 2>&1; composer require --dev --no-update "phpunit/phpunit:$U" > /dev/null 2>&1; composer update --no-scripts --no-progress > ../c 2>&1 && ok install || { no install; tail -20 ../c; exit 1; }; T=$PK; D=$PWD/vendor/se7enxweb/$Q; [ -d "$D" ] || { no "no package"; exit 1; };;
+esac
+put(){ (cd "$N" && find . -type f ! -path './.github/*') | grep -E "$1" | while read -r f; do for t in "$T" "$D"; do mkdir -p "$t/$(dirname "$f")"; cat "$N/$f" > "$t/$f"; done; done; }
+run(){ for f in lib/FieldType/Converter/CompleteTextTest lib/FieldType/Converter/CustomTagDefinitionTest bundle/Command; do [ -e "$T/tests/$f" ] || [ -e "$T/tests/$f.php" ] || continue; p=$T/tests/$f; [ -d "$p" ] || p=$p.php; php vendor/phpunit/phpunit/phpunit --no-configuration --bootstrap vendor/autoload.php "$p" > "$RUNNER_TEMP/t" 2>&1; e=$?; echo "-- $1, $f: exit $e, $(grep -E '^(OK|Tests:|FAILURES|ERRORS)' "$RUNNER_TEMP/t" | tr '\n' ' ')"; grep -E '^[0-9]+\) |^Failed asserting|^(Error|Exception|TypeError)' "$RUNNER_TEMP/t" | cut -c1-220 | head -24; [ "$e" = 0 ] || [ "$1" = released ] || { no "$1 $f"; grep -A14 -E '^1\) ' "$RUNNER_TEMP/t" | head -40; }; [ "$1" = released ] && [ "$e" = 0 ] && [ "$f" != lib/FieldType/Converter/CompleteTextTest ] && no "green without the change: $f"; done; }
+put '^\./tests/|/MissingContent\.php$'; run released; put '.'; run changed
+echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

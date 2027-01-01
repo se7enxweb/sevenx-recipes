@@ -442,10 +442,13 @@
     </listitem>
   </xsl:template>
 
+  <!-- The editor writes the caption of a table behind it, the table takes it from there -->
+  <xsl:template match="ezxhtml5:figure[ezxhtml5:table]/ezxhtml5:figcaption"/>
+
   <xsl:template match="ezxhtml5:table">
     <xsl:variable name="tablename">
       <xsl:choose>
-        <xsl:when test="./ezxhtml5:caption">
+        <xsl:when test="./ezxhtml5:caption or normalize-space(translate(parent::ezxhtml5:figure/ezxhtml5:figcaption, '&#160;', ' ')) != ''">
           <xsl:value-of select="'table'"/>
         </xsl:when>
         <xsl:otherwise>
@@ -512,7 +515,7 @@
       </xsl:if>
       <xsl:if test="$tablename = 'table'">
         <caption>
-          <xsl:value-of select="./ezxhtml5:caption"/>
+          <xsl:value-of select="(./ezxhtml5:caption | parent::ezxhtml5:figure/ezxhtml5:figcaption)[1]"/>
         </caption>
       </xsl:if>
       <xsl:call-template name="ezattribute"/>

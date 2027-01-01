@@ -23,6 +23,7 @@ import {
     Heading,
     ListProperties,
     Table,
+    TableCaption,
     TableToolbar,
     Bold,
     Italic,
@@ -77,6 +78,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
             this.xhtmlNamespace = 'http://www.w3.org/1999/xhtml';
 
             this.editor = null;
+            this.notSupportedData = null;
             this.viewportTopOffset = config?.viewportTopOffset ?? VIEWPORT_TOP_OFFSET;
             this.hasConfiguredViewportTopOffset = config?.viewportTopOffset !== undefined;
 
@@ -85,6 +87,11 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
         }
 
         getData() {
+            // the form checks the field also when the text is not open in the editor
+            if (this.notSupportedData !== null) {
+                return this.notSupportedData;
+            }
+
             const notTrimmedData = this.editor.getData({ trim: 'none' });
             const isDataEmpty = notTrimmedData === '<p>&nbsp;</p>';
 
@@ -162,6 +169,21 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                 const key = [ezelement, ezname, element.closest('li') ? 'in a list item' : ''].join(' ');
 
                 counts[key] = (counts[key] ?? 0) + 1;
+            });
+            copy.querySelectorAll('[data-ezelement^="eztemplate"] > [data-ezelement="ezconfig"] > [data-ezelement="ezvalue"]').forEach((element) => {
+                const { ezname = '' } = element.parentNode.parentNode.dataset;
+                const key = ['value', ezname, element.dataset.ezvalueKey].join(' ');
+
+                if (element.textContent !== '') {
+                    counts[key] = (counts[key] ?? 0) + 1;
+                }
+            });
+            // The editor writes the caption behind the table
+            copy.querySelectorAll('caption, figcaption').forEach((element) => {
+                const key = ['caption', element.textContent.replace(/\s+/g, '')].join(' ');
+
+                counts[key] = (counts[key] ?? 0) + 1;
+                element.remove();
             });
             copy.querySelectorAll('[data-ezelement="ezconfig"], [data-ezelement="ezlink"]').forEach((element) => element.remove());
 
@@ -267,6 +289,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                     Alignment,
                     ListProperties,
                     Table,
+                    TableCaption,
                     TableToolbar,
                     Bold,
                     Italic,
@@ -339,7 +362,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                     ],
                 },
                 table: {
-                    contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells'],
+                    contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells', 'toggleTableCaption'],
                 },
                 translations: CKEDITOR_TRANSLATIONS,
                 language: {
@@ -364,6 +387,7 @@ const VIEWPORT_TOP_OFFSET_DISTRACTION_FREE_MODE = 0;
                     // the editor never writes back less than it was given: the stored text stays in the form as it is
                     if (!this.isContentKept(section, initialData)) {
                         this.editor = null;
+                        this.notSupportedData = section.innerHTML;
                         editor.destroy().then(() => this.showContentNotSupported(container));
 
                         return;
