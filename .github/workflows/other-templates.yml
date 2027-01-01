@@ -1,41 +1,90 @@
-name: The custom tag steps in the starters
+name: Only the migrations package is updated
 on:
   push:
     branches: [other-templates-trial]
 permissions:
   contents: read
+env:
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_MEMORY_LIMIT: '-1'
+  EXT: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
 jobs:
-  tags:
-    name: ${{ matrix.repo }} ${{ matrix.branch }}
+  lock:
+    name: Lock file, ${{ matrix.t }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      COMPOSER_NO_INTERACTION: '1'
-      COMPOSER_MEMORY_LIMIT: '-1'
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {repo: exponential-platform-dxp-starter, branch: main}
-          - {repo: exponential-platform-dxp-starter, branch: 2.x}
-          - {repo: exponential-platform-legacy-starter, branch: main}
-          - {repo: exponential-platform-nexus-starter, branch: 1.x}
-          - {repo: exponential-platform-nexus-starter, branch: 2.x}
+          - {t: legacy, repo: se7enxweb/exponential-platform-legacy, ref: d09c294e63619145e635a275434888c1370bb334, php: '8.3', on: '8.3.0 8.4.1 8.5.0'}
+          - {t: nexus, repo: se7enxweb/exponential-platform-nexus, ref: 18e3fd9053a1bc7199806ced03670f2a4c99beba, php: '8.4', on: '8.4.1 8.5.0'}
     steps:
-      - name: Room on the disk
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
       - uses: actions/checkout@v4
-        with: {path: trial, sparse-checkout: trial}
-      - uses: actions/checkout@v4
-        with: {repository: 'se7enxweb/${{ matrix.repo }}', ref: '${{ matrix.branch }}', path: p, persist-credentials: false}
+        with: {repository: '${{ matrix.repo }}', ref: '${{ matrix.ref }}', path: p, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          coverage: none
-          extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
-          ini-values: memory_limit=-1, date.timezone=UTC
-          tools: composer
-      - name: The three steps
+        with: {php-version: '${{ matrix.php }}', extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC', coverage: none, tools: composer}
+      - name: Composer calculates the lock file
         env: {COMPOSER_NO_AUDIT: '0'}
         working-directory: p
-        run: bash ../trial/trial/tags.sh
+        run: |
+          composer update se7enxweb/doctrine-migrations --no-install --no-scripts --no-progress --no-ansi
+          composer validate --no-check-publish --no-ansi
+          composer audit --locked --abandoned=ignore --no-ansi
+          git diff --stat
+          cp composer.lock ../new.lock
+          for v in ${{ matrix.on }}; do composer config platform.php $v; composer install --dry-run --no-scripts --no-progress --no-ansi > ../dry 2>&1 && echo "install on PHP $v: ok" || { echo "install on PHP $v: refused"; grep -E 'requires|Problem' ../dry | head -6; }; done
+      - uses: actions/upload-artifact@v4
+        with: {name: 'lock-${{ matrix.t }}', path: new.lock}
+  update:
+    name: ${{ matrix.t }}, ${{ matrix.mode }}, ${{ matrix.db }}
+    needs: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql, postgresql]
+        t: [legacy, nexus]
+        mode: [as-is, registered]
+        exclude:
+          - {t: legacy, mode: registered}
+    env:
+      APP_ENV: dev
+      SERVER_ENVIRONMENT: dev
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with:
+          repository: se7enxweb/exponential-platform-${{ matrix.t }}
+          ref: ${{ matrix.t == 'legacy' && 'd09c294e63619145e635a275434888c1370bb334' || '18e3fd9053a1bc7199806ced03670f2a4c99beba' }}
+          path: p
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: {name: 'lock-${{ matrix.t }}', path: lock}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: "${{ matrix.t == 'legacy' && '8.3' || '8.4' }}", extensions: '${{ env.EXT }}', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', coverage: none, tools: composer}
+      - name: Start the database
+        working-directory: p
+        run: |
+          case ${{ matrix.db }} in
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+              for i in $(seq 1 90); do docker exec db mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done
+              u='mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4' ;;
+            postgresql) docker run -d --name db -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16
+              for i in $(seq 1 60); do docker exec db psql -h127.0.0.1 -Uexponential -c 'SELECT 1' exponential >/dev/null 2>&1 && break; sleep 2; done
+              u='postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8' ;;
+            sqlite) u="sqlite://localhost/$PWD/var/data_dev.db" ;;
+          esac
+          echo "PROBE_URL=$u" >> "$GITHUB_ENV"
+          [ ${{ matrix.db }} != sqlite ] || u='sqlite:///%kernel.project_dir%/var/data_dev.db'
+          { echo "APP_ENV=dev"; echo "APP_SECRET=$(openssl rand -hex 16)"; echo "DATABASE_URL=\"$u\""; echo "MESSENGER_TRANSPORT_DSN=sync://"; echo "SEARCH_ENGINE=legacy"; } > .env.local
+      - name: The project with the packages of its lock file
+        env: {COMPOSER_NO_AUDIT: '0'}
+        working-directory: p
+        run: composer install --no-progress --no-ansi > ../i.log 2>&1 || { tail -30 ../i.log; exit 1; }
+      - name: Update and compare
+        env: {COMPOSER_NO_AUDIT: '0'}
+        working-directory: p
+        run: LOCK="$GITHUB_WORKSPACE/lock/new.lock" bash ../trial/trial/migr.sh ${{ matrix.t }} ${{ matrix.mode }}
