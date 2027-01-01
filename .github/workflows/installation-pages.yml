@@ -1,33 +1,27 @@
-name: Roles limited in state/assign, with the changed migration
+name: Nexus 1.2 and the key of the bookmarks
 on:
   push:
     branches: [installation-pages-trial]
 permissions:
   contents: read
 jobs:
-  trial:
-    name: ${{ matrix.m }} ${{ matrix.to }}, ${{ matrix.db }}
+  update:
+    name: Nexus v1.2.0.18, ${{ matrix.db }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {m: ui, db: sqlite}
-          - {m: move, db: sqlite, to: 5, php: '8.4'}
-          - {m: move, db: sqlite, to: 6, php: '8.5'}
+          - {db: sqlite}
+          - {db: mysql}
+          - {db: postgresql}
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: 931b5ebc776186be0bc78e4453e7236769abb558, path: core46, persist-credentials: false}
-      - uses: actions/checkout@v4
-        if: matrix.to == 5
-        with: {repository: se7enxweb/core, ref: 7dcc16a4e15be2dfe3997d697907323d0c8bf017, path: core5, persist-credentials: false}
-      - uses: actions/checkout@v4
-        if: matrix.to == 6
-        with: {repository: se7enxweb/core, ref: a87f1fc506cf21aa228f20645e064f3a99456bf2, path: core6, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: '931b5ebc776186be0bc78e4453e7236769abb558', path: core, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
       - name: The database server
@@ -41,26 +35,6 @@ jobs:
             for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
-      - uses: actions/setup-node@v4
-        if: matrix.m == 'ui'
-        with: {node-version: '20'}
-      - name: A browser
-        if: matrix.m == 'ui'
-        run: |
-          corepack enable || npm install -g yarn
-          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
-          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
-          npx playwright --version
-      - name: On 4.6
+      - name: Update and look
         env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/role.sh ${{ matrix.m }} ${{ matrix.db }}
-      - uses: shivammathur/setup-php@v2
-        if: matrix.m == 'move'
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - name: The same database on the next line
-        if: matrix.m == 'move'
-        env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/role.sh move2 ${{ matrix.db }} ${{ matrix.to }}
-      - uses: actions/upload-artifact@v4
-        if: always() && matrix.m == 'ui'
-        with: {name: pictures, path: '${{ runner.temp }}/o/pic'}
+        run: bash trial/core/up.sh ${{ matrix.db }}
