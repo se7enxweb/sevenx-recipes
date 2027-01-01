@@ -41,11 +41,11 @@ jobs:
         if: matrix.db != 'sqlite'
         run: |
           if [ ${{ matrix.db }} = mysql ]; then
-            docker run -d --name d -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
-            for i in $(seq 90); do docker exec d mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
+            docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
+            for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
           else
-            docker run -d --name d -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
-            for i in $(seq 90); do docker exec d psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
+            docker run -d --name database -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
+            for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
       - name: Update and look
