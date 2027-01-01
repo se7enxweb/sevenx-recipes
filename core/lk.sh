@@ -12,6 +12,8 @@ case $N in
   nexus-1.3-bridge) run composer install --no-progress --no-ansi --no-scripts; must install; P="se7enxweb/legacy-bridge" ;;
   legacy-5.x) run composer install --no-progress --no-ansi --no-scripts; must install
     P="se7enxweb/legacy-bridge $C lcobucci/jwt se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/tagsbundle se7enxweb/site-bundle" ;;
+  legacy-6.x|nexus-6.x) run composer install --no-progress --no-ansi --no-scripts; must install
+    P="se7enxweb/legacy-bridge $C lcobucci/jwt se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/tagsbundle se7enxweb/site-bundle se7enxweb/ibexa-site-api se7enxweb/layouts-core se7enxweb/doctrine-migrations se7enxweb/fieldtype-richtext" ;;
   nexus-1.2) run composer install --no-progress --no-ansi --no-scripts; must install
     P="$C se7enxweb/exponential-platform-dxp se7enxweb/tagsbundle se7enxweb/fieldtype-richtext se7enxweb/rest se7enxweb/core-persistence se7enxweb/i18n se7enxweb/richtext-datatype-bundle se7enxweb/jwt twig/twig twig/intl-extra" ;;
 esac
