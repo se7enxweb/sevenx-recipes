@@ -1,27 +1,21 @@
 name: The name line of a template
-'on':
+on:
   push:
-    branches:
-    - update-exit-trial
+    branches: [update-exit-trial]
 permissions:
   contents: read
 jobs:
-  new-project:
-    name: create-project ${{ matrix.branch }}, ${{ matrix.line }} the name line
+  published:
+    name: create-project ${{ matrix.version }} from Packagist, then the repair step
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       COMPOSER_NO_INTERACTION: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v3.3.44.23, 3.x-dev]
     steps:
-    - uses: actions/checkout@v4
-      with:
-        path: template
-        repository: se7enxweb/exponential-platform-legacy
-        ref: ${{ matrix.branch }}
-        persist-credentials: false
-    - name: The line of the change
-      if: matrix.line == 'with'
-      run: 'sed -i ''1a\    "name": "se7enxweb/exponential-platform-legacy",'' template/composer.json; head -3 template/composer.json'
     - uses: shivammathur/setup-php@v2
       with:
         php-version: '8.3'
@@ -29,46 +23,36 @@ jobs:
         ini-values: memory_limit=-1, date.timezone=UTC
         coverage: none
         tools: composer
-    - name: A new project, as the README describes
+    - name: A new project from Packagist
       env:
         COMPOSER_NO_AUDIT: '0'
-      run: "composer create-project se7enxweb/exponential-platform-legacy project 99.0.0 --no-progress \\\n  --repository='{\"type\":\"path\",\"url\":\"template\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/exponential-platform-legacy\":\"99.0.0\"}}}'\n"
-    - name: Composer accepts the composer.json of the new project
+      run: composer create-project "se7enxweb/exponential-platform-legacy:${{ matrix.version }}" project --no-progress
+    - name: The fault, and only this fault
       env:
         COMPOSER_NO_AUDIT: '0'
-      run: 'cd project
-
-        composer validate --no-check-publish
-
-        composer update --dry-run --no-progress
-
-        '
-    - name: The line put back by hand in a broken project
-      if: failure() && matrix.line == 'without'
-      env:
-        COMPOSER_NO_AUDIT: '0'
-      run: 'cd project
-
-        sed -n ''1,14p'' composer.json
-
-        python3 - <<''X''
-
-        s=open(''composer.json'').read(); a=''"authors": [\n        {\n''; assert s.count(a)==1; open(''composer.json'',''w'').write(s.replace(a,a+''            "name": "7x",\n''))
-
-        X
-
-        sed -n ''1,14p'' composer.json
-
+      run: |
+        cd project
+        sed -n '1,14p' composer.json
         set +e
-
-        composer validate --no-check-publish; echo "validate exit $?"
-
-        composer update --dry-run --no-progress > ../d.log 2>&1; echo "update --dry-run exit $?"; tail -4 ../d.log'
-    strategy:
-      fail-fast: false
-      matrix:
-        branch:
-        - 3.x
-        line:
-        - without
-        - with
+        composer validate --no-check-publish --no-ansi > ../v.log 2>&1; v=$?
+        composer update --dry-run --no-progress --no-ansi > ../u.log 2>&1; u=$?
+        set -e
+        echo "validate exit $v"; cat ../v.log
+        echo "update --dry-run exit $u"; head -8 ../u.log
+        test $v -ne 0; test $u -ne 0
+        grep -qF 'authors[0].name : The property name is required' ../u.log
+        test "$(grep -c 'The property\|does not match\|is required' ../u.log)" = 1
+    - name: The repair step of the release note
+      env:
+        COMPOSER_NO_AUDIT: '0'
+      run: |
+        cd project
+        python3 - <<'X'
+        s=open('composer.json').read()
+        a='    "authors": [\n        {\n'
+        assert s.count(a)==1
+        open('composer.json','w').write(s.replace(a,a+'            "name": "7x",\n'))
+        X
+        sed -n '1,14p' composer.json
+        composer validate --no-check-publish --no-ansi
+        composer update --dry-run --no-progress --no-ansi
