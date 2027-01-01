@@ -1,0 +1,115 @@
+name: One MongoDB for Exponential and the platform
+
+on:
+    push:
+        branches:
+            - mongodb-supported-trial
+
+permissions:
+    contents: read
+
+concurrency:
+    group: mongodb-supported-trial
+
+jobs:
+    turns:
+        name: ${{ matrix.name }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   name: Exponential main
+                        exponential: 48da79707f6251265144ca419e504036a8ea2d2b
+                    -   name: Exponential with both names of the lock group
+                        exponential: 47b0d94124110c1bf7075bef2ed3fbffc2fa6156
+                    # Without the keywords of single versions: the check of older versions has to find that
+                    -   name: Counter check with an older Exponential
+                        exponential: f40865e7cea32afe2aa0c0d9d4d3e0ce47675313
+                        counter: reads the keywords of an older version
+        env:
+            COMPOSER_ROOT_VERSION: 6.0.x-dev
+        steps:
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/core
+                    ref: 070f9b1406fea332d7957c7b72dae6a091521c08
+
+            -   uses: actions/checkout@v4
+                with:
+                    path: trial
+
+            -   uses: actions/checkout@v4
+                with:
+                    repository: se7enxweb/exponential
+                    ref: ${{ matrix.exponential }}
+                    path: exponential
+
+            -   name: Start a replica set with one member
+                run: |
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do
+                        docker exec replica mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break
+                        sleep 1
+                    done
+                    docker exec replica mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   name: Packages of the platform, and the two Exponential needs here
+                run: >-
+                    composer require --no-update --no-interaction
+                    "se7enxweb/doctrine-schema:6.x-dev"
+                    "se7enxweb/doctrine-migrations:6.x-dev"
+                    "se7enxweb/expcomponents-base:^1.9"
+                    "mongodb/mongodb:^2.0"
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pdo_sqlite, sqlite3, gd
+
+            -   name: Security check of Composer
+                env:
+                    COMPOSER_NO_AUDIT: '0'
+                run: composer audit
+
+            -   name: What is tested
+                run: |
+                    php --ri mongodb | grep -i version
+                    composer show 'se7enxweb/*' mongodb/mongodb 2>/dev/null || composer show | grep -E 'se7enxweb|mongodb'
+                    git log -1 --format='core %H'
+                    git -C exponential log -1 --format='Exponential %H'
+
+            -   name: Both work in turns
+                id: turns
+                env:
+                    EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                    DATABASE_URL: mongodb://127.0.0.1:27017/trial
+                    TRIAL_REPORT_DIR: ${{ github.workspace }}/trial-report
+                continue-on-error: ${{ matrix.counter != '' }}
+                run: |
+                    mkdir -p trial-report
+                    cp -r trial/mongodb-trial tests/integration/SharedDatabase/MongoDbTrial
+                    set -o pipefail
+                    vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never --fail-on-skipped \
+                        tests/integration/SharedDatabase/MongoDbTrial/SharedMongoDbTest.php 2>&1 | tee trial-report/output.txt
+
+            -   name: The counter check has found the difference
+                if: ${{ !cancelled() && matrix.counter != '' }}
+                env:
+                    LOOK_FOR: ${{ matrix.counter }}
+                run: |
+                    jq -e '.compared > 0' trial-report/exponential.json trial-report/platform.json
+                    jq -r '.faults[]' trial-report/exponential.json trial-report/platform.json | grep -F "$LOOK_FOR"
+
+            -   uses: actions/upload-artifact@v4
+                if: ${{ !cancelled() }}
+                with:
+                    name: report-${{ strategy.job-index }}
+                    path: trial-report
