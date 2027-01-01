@@ -18,6 +18,9 @@ jobs:
       matrix:
         include:
           - {repo: exponential-platform-legacy, branch: 4.6.x, php: '8.3'}
+          - {repo: exponential-platform-dxp-skeleton, branch: '4.6', php: '8.3'}
+          - {repo: exponential-platform-dxp-skeleton, branch: 5.x, php: '8.4'}
+          - {repo: exponential-platform-dxp-skeleton, branch: 6.x, php: '8.4'}
     steps:
       - name: Room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
@@ -39,4 +42,20 @@ jobs:
           env | grep -E '^COMPOSER_NO_' || true
       - run: composer config -g github-oauth.github.com "${{ github.token }}"
       - name: New project, PostgreSQL, existing project
-        run: bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 0213fa443ca81dc36fa068a4eaaec3e5610f7316
+        run: |
+          set -o pipefail
+          bash trial/trial/new-projects.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 7e1e063db267027db4cee0ded8365c2a3e2d26eb 2>&1 | tee "$GITHUB_WORKSPACE/new-projects.log"
+      - name: Keep the output of the first part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'new-projects-${{ strategy.job-index }}', path: new-projects.log, retention-days: 14}
+      - name: A project accepts the changed recipe
+        if: always()
+        run: |
+          set -o pipefail
+          rm -rf "$RUNNER_TEMP/t"; mkdir -p "$RUNNER_TEMP/two"
+          RUNNER_TEMP="$RUNNER_TEMP/two" bash trial/trial/accept.sh "$GITHUB_WORKSPACE/template" efc38c5af830bd17de880c103eb132ae43046e9c 7e1e063db267027db4cee0ded8365c2a3e2d26eb 2>&1 | tee "$GITHUB_WORKSPACE/accept.log"
+      - name: Keep the output of the second part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'accept-${{ strategy.job-index }}', path: accept.log, retention-days: 14}

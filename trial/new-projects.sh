@@ -69,10 +69,11 @@ echo "== PostgreSQL 16, no DATABASE_CHARSET set by the site";
 docker run -d --rm --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 > /dev/null || fail "PostgreSQL did not start"
 q(){ docker exec pg psql -U postgres -At "$@" 2>&1; }
 for i in $(seq 30); do q -c 'select 1' > /dev/null && sleep 2 && q -c 'select 1' > /dev/null && break; sleep 2; done
+df -h $O | tail -1
 pgtest(){ # $1 project, $2 mark, $3 port; .env.local without DATABASE_CHARSET
  cd $O/$1; echo " $2: DATABASE_CHARSET in .env: $(grep -c '^DATABASE_CHARSET=' .env)"; q -c "create database $2" > /dev/null
  { echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 32)"; echo "DATABASE_URL=\"postgresql://postgres@127.0.0.1:5432/$2?serverVersion=16&charset=utf8\""; } > .env.local
- con $1 prod cache:clear; con $1 prod exponential:install exponential-oss; [ $rc = 0 ] || { grep -vE '^ *$|^\{' $O/$1.prod.exponential_install_exponential_oss | tail -25 | cut -c1-250; [ $2 != pg_changed ] || fail "PostgreSQL: the changed recipe does not install"; }
+ con $1 prod cache:clear; con $1 prod exponential:install exponential-oss; [ $rc = 0 ] || { grep -vE '^ *$|^\{' $O/$1.prod.exponential_install_exponential_oss | tail -60 | cut -c1-400; [ $2 != pg_changed ] || fail "PostgreSQL: the changed recipe does not install"; }
  cat $O/$1.prod.exponential_install_exponential_oss > $O/$2.install 2>/dev/null; echo "  tables $(q -d $2 -c "select count(*) from pg_tables where schemaname='public'"), content objects $(q -d $2 -c 'select count(*) from ezcontentobject' | head -1) $(q -d $2 -c 'select count(*) from ibexa_content' | head -1)"; web $1 prod $3
  docker exec pg pg_dump -U postgres -s $2 2>/dev/null | grep -vE '^(--|.(un)?restrict |$)' > $O/$2.schema; }
 grep -q '^DATABASE_CHARSET=' $O/a/.env && cp $O/a/.env $O/a.env.full
@@ -104,7 +105,8 @@ for f in .env .env.dev; do [ ! -f $O/env.before/$f ] || cmp -s $O/env.before/$f 
 grep -q '^  \.env' $O/files && { grep '^  \.env' $O/files | sort -u; for f in .env .env.dev; do diff $O/a/$f $f | sed -E 's/=.*/=/'; done > $O/envdiff; git diff --no-index --stat $O/env.before/.env .env; cmp -s $O/env.before/.env .env; echo "  .env.dev, names only:"; diff $O/env.before/.env.dev .env.dev | grep '^[<>]' | sed -E 's/=.*/=/' | sed 's/^/  /'; }
 cd $O; missing(){ grep -ohE 'nvironment variable not found: \\*"[A-Z_]+' "$@" | grep -oE '[A-Z_]+$' | sort -u | tr '\n' ' '; }
 clean(){ cd $O; rm -rf v.* aside.* img.* g_* o_* n_* bo_* ru tpo_* tp_* "$@"; }
-copy(){ mkdir $O/$2; (cd $O/$1; find . -mindepth 1 -maxdepth 1 ! -name vendor -exec cp -r {} $O/$2/ \;); cp -al $O/$1/vendor $O/$2/vendor; } # vendor as links: it is only read there, an update gets a new one
+room(){ local m=$(df -Pm $O | awk 'NR==2{print $4}'); echo "  [disk: $m MB free, $1]"; [ $m -gt 5000 ] || { fail "too little room on the disk before: $1"; echo "RESULT red"; exit 6; }; }
+copy(){ room "copy $2"; mkdir $O/$2; (cd $O/$1; find . -mindepth 1 -maxdepth 1 ! -name vendor -exec cp -r {} $O/$2/ \;); cp -al $O/$1/vendor $O/$2/vendor; } # vendor as links: it is only read there, an update gets a new one
 image(){ # $1 project, $2 mark: an image is built without a secret: composer install --no-dev with its scripts, then cache:clear, both in prod
  copy $1 img.$2; cd $O/img.$2; mkdir $O/aside.$2; mv .env.local var $O/aside.$2/ 2>/dev/null; mkdir var; mv vendor src/Command/MailProbeCommand.php config/packages/zz_mail_probe.yaml $O/aside.$2/
  APP_ENV=prod APP_DEBUG=0 composer install --no-dev -n --no-progress --no-ansi > $O/img.$2.i 2>&1; i=$?; APP_ENV=prod APP_DEBUG=0 php bin/console cache:clear > $O/img.$2.c 2>&1; k=$?
@@ -117,7 +119,7 @@ import json
 j=json.load(open('symfony.lock')); [j.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; open('symfony.lock','w').write(json.dumps(j,indent=4)+'\n')
 X
 }
-upd(){ sed -i "s#$OLD#$NEW#" composer.json; mv vendor $O/v.$1; c update > $O/$1.u 2>&1; echo "  $1: update exit $?, recipes configured $(grep -c Configuring $O/$1.u)"; grep -q Configuring $O/$1.u || fail "$1: no recipe was set up, so nothing is proven"; git diff --no-index --stat $O/a/.env.dev .env.dev 2>/dev/null | tail -1; }
+upd(){ room "update $1"; sed -i "s#$OLD#$NEW#" composer.json; mv vendor $O/v.$1; c update > $O/$1.u 2>&1; echo "  $1: update exit $?, recipes configured $(grep -c Configuring $O/$1.u)"; grep -q Configuring $O/$1.u || fail "$1: no recipe was set up, so nothing is proven"; git diff --no-index --stat $O/a/.env.dev .env.dev 2>/dev/null | tail -1; }
 clean c c-vendor-before c-var; df -h $O | tail -1; echo "== (d) an image built without a secret"; image a new_today; image b new_changed
 old e; image e existing_before; cd $O/e; upd e; image e existing_after
 old f; sed -i '/^APP_SECRET=/d' .env .env.dev; image f existing_without_secret_before; cd $O/f; upd f; image f existing_without_secret_after
