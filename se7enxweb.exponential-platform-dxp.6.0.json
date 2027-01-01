@@ -343,7 +343,7 @@
                     "executable": false
                 },
                 "config\/packages\/lexik_jwt_authentication.yaml": {
-                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVlbnYoQVBQX1NFQ1JFVCklJwogICAgZW5jb2RlcjoKICAgICAgICBzaWduYXR1cmVfYWxnb3JpdGhtOiBIUzI1NgogICAgIyBEaXNhYmxlZCBieSBkZWZhdWx0LCBiZWNhdXNlIFBhZ2UgYnVpbGRlciB1c2UgYW4gY3VzdG9tIGV4dHJhY3RvcgogICAgdG9rZW5fZXh0cmFjdG9yczoKICAgICAgICBhdXRob3JpemF0aW9uX2hlYWRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBjb29raWU6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgcXVlcnlfcGFyYW1ldGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQoKd2hlbkBkZXY6CiAgICBwYXJhbWV0ZXJzOgogICAgICAgICMgR2VuZXJhdGVkIGJ5IENvbXBvc2VyIGluIC5lbnYuZGV2LiBJdCBjb3VudHMgb25seSB3aGlsZSBBUFBfU0VDUkVUIGlzIG5vdCBzZXQgYW55d2hlcmUKICAgICAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKICAgIGxleGlrX2p3dF9hdXRoZW50aWNhdGlvbjoKICAgICAgICBzZWNyZXRfa2V5OiAnJWVudihkZWZhdWx0OmFwcF9zZWNyZXRfZ2VuZXJhdGVkOkFQUF9TRUNSRVQpJScK",
+                    "contents": "bGV4aWtfand0X2F1dGhlbnRpY2F0aW9uOgogICAgc2VjcmV0X2tleTogJyVlbnYoQVBQX1NFQ1JFVCklJwogICAgZW5jb2RlcjoKICAgICAgICBzaWduYXR1cmVfYWxnb3JpdGhtOiBIUzI1NgogICAgIyBEaXNhYmxlZCBieSBkZWZhdWx0LCBiZWNhdXNlIFBhZ2UgYnVpbGRlciB1c2UgYW4gY3VzdG9tIGV4dHJhY3RvcgogICAgdG9rZW5fZXh0cmFjdG9yczoKICAgICAgICBhdXRob3JpemF0aW9uX2hlYWRlcjoKICAgICAgICAgICAgZW5hYmxlZDogZmFsc2UKICAgICAgICBjb29raWU6CiAgICAgICAgICAgIGVuYWJsZWQ6IGZhbHNlCiAgICAgICAgcXVlcnlfcGFyYW1ldGVyOgogICAgICAgICAgICBlbmFibGVkOiBmYWxzZQoKd2hlbkBkZXY6CiAgICBwYXJhbWV0ZXJzOgogICAgICAgICMgR2VuZXJhdGVkIGJ5IENvbXBvc2VyIGluIC5lbnYuZGV2LiBJdCBjb3VudHMgb25seSB3aGlsZSBBUFBfU0VDUkVUIGlzIG5vdCBzZXQgYW55d2hlcmUKICAgICAgICBhcHBfc2VjcmV0X2dlbmVyYXRlZDogJyVlbnYoQVBQX1NFQ1JFVF9HRU5FUkFURUQpJScKICAgIGxleGlrX2p3dF9hdXRoZW50aWNhdGlvbjoKICAgICAgICBzZWNyZXRfa2V5OiAnJWVudihzdHJpbmc6ZGVmYXVsdDphcHBfc2VjcmV0X2dlbmVyYXRlZDpBUFBfU0VDUkVUKSUnCg==",
                     "executable": false
                 },
                 "config\/packages\/mailer.yaml": {
@@ -427,7 +427,7 @@
                     "executable": false
                 }
             },
-            "ref": "df1b26204e2702b5d7b5f1df8d035eddefa4af6c"
+            "ref": "16b951ac77c5dcbfefad68a12d72ac14f4e308e7"
         }
     }
 }
