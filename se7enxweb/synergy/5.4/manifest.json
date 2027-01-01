@@ -27,6 +27,7 @@
     },
     "env": {
         "#1": "Generated for this project, used only while APP_SECRET is not set",
+        "#2": "If this block replaced your APP_SECRET line, put that line into .env.local and empty var/cache",
         "APP_SECRET_GENERATED": "%generate(secret)%"
     },
     "gitignore": [
@@ -43,7 +44,6 @@
         "bin/console assets:install %PUBLIC_DIR%": "php-script"
     },
     "post-install-output": [
-        "  * <fg=blue>Installed</> this recipe again with <comment>--force</>? If your APP_SECRET line is gone from <comment>.env</>, put it into <comment>.env.local</>",
-        "    and empty <comment>var/cache</>. Otherwise a new secret is used, and web tokens issued before are no longer valid."
+        "  * Set <comment>MAILER_DSN</> in <comment>.env.local</> before the site sends mail in production; without it, sending stops with an error."
     ]
 }

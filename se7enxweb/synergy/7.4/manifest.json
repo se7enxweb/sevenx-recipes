@@ -42,11 +42,11 @@
     "dotenv": {
         "dev": {
             "#1": "Generated for this project, used only while APP_SECRET is not set",
+            "#2": "If this block replaced your APP_SECRET line, put that line into .env.local",
             "APP_SECRET_GENERATED": "%generate(secret)%"
         }
     },
     "post-install-output": [
-        "  * <fg=blue>Installed</> this recipe again with <comment>--force</>? If your APP_SECRET line is gone from <comment>.env.dev</>, put it into <comment>.env.local</>.",
-        "    Otherwise development uses a new secret, and web tokens issued there before are no longer valid."
+        "  * Set <comment>MAILER_DSN</> in <comment>.env.local</> before the site sends mail in production; without it, sending stops with an error."
     ]
 }
