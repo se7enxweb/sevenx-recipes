@@ -36,7 +36,15 @@ for w in own_env own_env_local template; do for p in a b d; do [ -d $O/a/vendor 
  case $w in own_env) echo "APP_SECRET=$OWN" >> .env;; own_env_local) echo "APP_SECRET=$OWN" >> .env.local;; template) echo "APP_SECRET=$TPL" >> .env;; esac
  [ $w != template ] || [ -n "$TPL" ] || continue
  [ -z "${R[a]}" ] || sed -i "s#${R[a]}#${R[$p]}#g" composer.json
+ python3 - <<'X'
+import json
+d=json.load(open('composer.json')); k=[1 for q in d.get('authors',[]) if 'name' not in q]
+for q in d.get('authors',[]): q.setdefault('name','7x')
+json.dump(d,open('composer.json','w'),indent=4,ensure_ascii=False)
+if k: print('  (the name of the author was put back)')
+X
  python3 -c "
 import json; d=json.load(open('symfony.lock')); [d.pop(k,None) for k in('se7enxweb/synergy','se7enxweb/exponential-platform-dxp')]; json.dump(d,open('symfony.lock','w'),indent=4)"
  rm -rf $O/away; mv vendor $O/away; composer update -n --no-progress --no-ansi > $x.log 2>&1; i=$?; echo "== existing project, $w, $p: composer update exit $i; recipes run: $(ran $x.log)"; [ $i = 0 ] || [ -n "${told-}" ] || { told=1; echo "-- output of composer update"; grep -vE "^ *$|^  - " $x.log | tail -40 | sed -E "s/[0-9a-f]{32,}/<hidden>/g;s/(SECRET|PASSPHRASE|PASSWORD|TOKEN)=.*/\1=<hidden>/" | cut -c1-400; }; grep -q 'Configuring se7enxweb/synergy' $x.log || fail "existing $w $p: the synergy recipe did not run, nothing is proven"; state x; done; done
+if [ "$name" = se7enxweb/exponential-platform-legacy ]; then cd $O; echo "== as in the README, from Packagist, nothing changed"; for v in 3.x-dev v3.3.44.23; do rm -rf real; composer create-project se7enxweb/exponential-platform-legacy:$v real -n --no-progress --no-ansi > real.log 2>&1; echo "  $v: create-project exit $?, recipes run $(grep -c Configuring real.log)"; (cd real 2>/dev/null && { composer validate --no-check-publish --no-check-all --no-ansi 2>&1 | head -6 | sed 's/^/    validate: /'; composer update --dry-run -n --no-ansi > ../dry.log 2>&1; echo "    composer update --dry-run exit $?: $(grep -vE '^ *$' ../dry.log | head -3 | tr '\n' ' ' | cut -c1-260)"; }); done; fi
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
