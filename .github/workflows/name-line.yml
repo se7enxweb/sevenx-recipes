@@ -1,36 +1,56 @@
-name: The lock file of Nexus 1.3.0.x
+name: composer update in a new project of Nexus 1.1 and 1.2
 on:
   push:
     branches: [update-exit-trial]
 permissions:
   contents: read
 jobs:
-  lock:
+  update:
+    name: ${{ matrix.version }}, PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       COMPOSER_NO_INTERACTION: '1'
+      COMPOSER_MEMORY_LIMIT: '-1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: v1.1.0.22, php: '8.0'}
+          - {version: v1.1.0.22, php: '8.3'}
+          - {version: v1.2.0.18, php: '8.2'}
+          - {version: v1.2.0.18, php: '8.4'}
+          - {version: v1.1.0.16, php: '8.0'}
+          - {version: v1.2.0.8, php: '8.2'}
     steps:
-    - uses: actions/checkout@v4
-      with: {repository: se7enxweb/exponential-platform-nexus, ref: ea21dd29f253b43fa50725884c093447b7d35dd5, path: p, persist-credentials: false}
     - uses: shivammathur/setup-php@v2
       with:
-        php-version: '8.4'
+        php-version: ${{ matrix.php }}
         extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3
         ini-values: memory_limit=-1, date.timezone=UTC
         coverage: none
         tools: composer
-    - name: Composer calculates the lock file
-      env:
-        COMPOSER_NO_AUDIT: '0'
+    - name: A new project from Packagist
+      env: {COMPOSER_NO_AUDIT: '0'}
+      run: |
+        composer --version
+        c=0; composer create-project se7enxweb/exponential-platform-nexus:${{ matrix.version }} p --no-progress --no-ansi > c.log 2>&1 || c=$?
+        echo "create-project exit $c"; [ $c = 0 ] || grep -vE '^ *$|^  - (Downloading|Installing|Locking)' c.log | tail -25 | cut -c1-300
+        test -f p/vendor/autoload.php
+    - name: composer update, as a user types it
+      env: {COMPOSER_NO_AUDIT: '0'}
       working-directory: p
       run: |
         cp composer.lock ../before.lock
-        composer update $(printf 'se7enxweb/%s ' content-forms core-search cron design-engine fieldtype-matrix fieldtype-query graphql http-cache messenger notifications rest search solr standard-design system-info twig-components user) --minimal-changes --no-install --no-scripts --no-progress --no-ansi
-        composer validate --no-check-publish --no-ansi
-        composer audit --locked --abandoned=ignore --no-ansi
-        for v in 8.4.1 8.5.0; do composer config platform.php $v; composer install --dry-run --no-scripts --no-progress --no-ansi > ../dry 2>&1 && echo "install on PHP $v: ok" || { echo "install on PHP $v: refused"; grep -E 'requires|Problem' ../dry | head -6; }; done
-        git checkout composer.json
-        git diff --stat
-    - uses: actions/upload-artifact@v4
-      with: {name: lock, path: p/composer.lock}
+        u=0; composer update --dry-run --no-progress --no-ansi > ../u.log 2>&1 || u=$?
+        echo "update --dry-run exit $u"; grep -E 'Lock file operations|advisories' ../u.log || true
+        [ $u = 0 ] || sed -n '/Your requirements could not/,$p' ../u.log | cut -c1-420 | head -60
+        r=0; composer update --no-scripts --no-progress --no-ansi > ../r.log 2>&1 || r=$?
+        echo "update --no-scripts exit $r"; grep -E 'Lock file operations|advisories' ../r.log || true
+        grep -E '  - (Upgrading|Downgrading|Removing|Locking) ' ../r.log | grep -v Locking | cut -c1-140 | head -70 || true
+        exit $u
+    - name: The console still starts after the update
+      working-directory: p
+      run: |
+        export DATABASE_URL="sqlite:///$PWD/var/t.db" APP_SECRET=$(openssl rand -hex 32)
+        for e in dev prod; do c=0; APP_ENV=$e APP_DEBUG=0 php bin/console cache:clear > ../cc 2>&1 || c=$?; echo "$e cache:clear exit $c"; [ $c = 0 ] || { grep -vE '^ *$' ../cc | head -8 | cut -c1-300; bad=1; }; done; exit ${bad:-0}
