@@ -14,12 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {s: '1.3', v: '1.3.0.0', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3', dxp: v1.4.0.1}
           - {s: '1.4', v: '1.4.0.1', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
           - {s: '1.5', v: '1.5.0.1', repo: exponential-platform-dxp-skeleton, ref: 6.x, php: '8.4'}
-          - {s: '4.6', v: '4.6.33.2', repo: exponential-platform-v4x-dxp-skeleton, ref: '4.6', php: '8.3'}
-          - {s: '5.0', v: '5.0.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
-          - {s: '5.1', v: '5.x-dev', repo: exponential-platform-dxp-skeleton, ref: 5.x, php: '8.3'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}

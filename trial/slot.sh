@@ -8,7 +8,7 @@ v,l,f=sys.argv[1:4]; d=json.load(open(f)); d['require']['se7enxweb/exponential-p
 if l: d.setdefault('repositories',[]); d['repositories'].append({'type':'path','url':l,'options':{'symlink':False,'versions':{'se7enxweb/exponential-platform-dxp':'1.3.0.0'}}})
 d['minimum-stability']='dev'; d['prefer-stable']=True
 if v.startswith('1.'):  # these versions bring Exponential 6: the settings of the Legacy template of the same line
-    g=json.load(open(sys.argv[4])); d['extra'].update({k:x for k,x in g['extra'].items() if 'legacy' in k}); d['config'].setdefault('allow-plugins',{}).update(g['config'].get('allow-plugins',{})); print('from the Legacy template:',[k for k in g['extra'] if 'legacy' in k])
+    g=json.load(open(sys.argv[4])); d['extra'].update({k:x for k,x in g['extra'].items() if 'legacy' in k}); d['config']['allow-plugins']=g['config']['allow-plugins']; print('from the Legacy template:',[k for k in g['extra'] if 'legacy' in k])
 json.dump(d,open(f,'w'),indent=4); print('requires',{k:x for k,x in d['require'].items() if 'dxp' in k or 'synergy' in k}, d['extra']['symfony']['endpoint'])
 Y
 N=$(python3 -c "import json;print(json.load(open('$T/composer.json'))['name'])"); rm -rf $T/.git; cd "$RUNNER_TEMP"; c=0
