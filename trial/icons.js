@@ -12,7 +12,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   await icons('editor');
   const tags = await p.evaluate(() => [...document.querySelectorAll('.ck-toolbar .ck-button')].map(k => [(k.getAttribute('data-cke-tooltip-text') || k.textContent || '').trim(), (k.querySelector('use') || { getAttribute: () => '' }).getAttribute('xlink:href') || (k.querySelector('use') || { getAttribute: () => '' }).getAttribute('href') || '', k.offsetWidth > 0]).filter(x => /video|fact|quote/i.test(x[0] + x[1])));
   console.log('  buttons of the custom tags:'); for (const t of tags) console.log('    ', t[0], '|', t[1].split('/').pop(), '| visible', t[2]);
-  if (!tags.length && process.env.TAGS) { bad++; console.log('FAIL no buttons of custom tags found; all:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.ck-toolbar .ck-button')].map(k => (k.getAttribute('data-cke-tooltip-text') || k.textContent || '').trim()))).slice(0, 900)); }
+  if (!tags.length) { bad++; console.log('FAIL no buttons of custom tags found; all:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.ck-toolbar .ck-button')].map(k => (k.getAttribute('data-cke-tooltip-text') || k.textContent || '').trim()))).slice(0, 900)); }
   await p.screenshot({ path: out + '/editor.png' }); const t = p.locator('.ck-toolbar:visible').first(); if (await t.count()) await t.screenshot({ path: out + '/toolbar.png' }).catch(() => {});
   await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.message.slice(0, 500)); process.exit(1); });
