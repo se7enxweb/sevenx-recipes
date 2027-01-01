@@ -23,11 +23,11 @@ m=$(marks $F); echo "  start mark, end mark, hint, secret: $m"; [ "$m" = "1 1 1 
 echo "== an existing project installs the recipe again with --force"
 cd $O/a; use $OLD; c update > $O/a.log 2>&1; q=$?; echo "  composer exit $q, APP_SECRET lines in $F: $(grep -c '^APP_SECRET=.' $F)"; [ $q = 0 ] || fail "composer stops"
 [ -d .git ] || git init -q .; printf '\n/vendor/\n/var/\n' >> .gitignore; sed -i "s#$OLD#$NEW#" composer.json; save project; [ -z "$(git status --short)" ] && git ls-files --error-unmatch $F > /dev/null 2>&1 || fail "the project is not committed"
-c recipes:install se7enxweb/synergy --force > $O/f.log 2>&1; echo "  recipes:install --force: exit $?"; git diff -- $F > $O/diff
+composer recipes:install se7enxweb/synergy --force -n --no-ansi > $O/f.log 2>&1; echo "  recipes:install --force: exit $?"; git diff -- $F > $O/diff
 p=$(n "+$HINT" $O/diff); g=$(grep -c '^-APP_SECRET=.' $O/diff); echo "  git diff $F: hint added $p, APP_SECRET line removed $g"; [ "$p" = 1 ] || fail "the hint is not in the git diff"; [ "$g" = 1 ] || fail "the git diff does not show the removed line"
 m=$(marks $F); echo "  start mark, end mark, hint, secret: $m"; [ "$m" = "1 1 1 1" ] || fail "the block was not recognized"; xml; save force
 echo "== the same once more: the block is recognized and the generated value stays"
-x=$(grep '^APP_SECRET_GENERATED=' $F | sha256sum); c recipes:install se7enxweb/synergy --force --reset > $O/g.log 2>&1; q=$?; z=$(grep -c Configuring $O/g.log); y=$(grep '^APP_SECRET_GENERATED=' $F | sha256sum); m=$(marks $F)
+x=$(grep '^APP_SECRET_GENERATED=' $F | sha256sum); composer recipes:install se7enxweb/synergy --force --reset -n --no-ansi > $O/g.log 2>&1; q=$?; z=$(grep -c Configuring $O/g.log); y=$(grep '^APP_SECRET_GENERATED=' $F | sha256sum); m=$(marks $F)
 echo "  exit $q, configured $z, marks and lines: $m, generated value $([ "$x" = "$y" ] && echo unchanged || echo changed), $F $(git diff --quiet -- $F && echo unchanged || echo changed)"
 [ $q = 0 ] && [ "$z" -ge 1 ] && [ "$m" = "1 1 1 1" ] && [ "$x" = "$y" ] && git diff --quiet -- $F || fail "the second run changed the block"
 echo "== control: the two checks notice a missing line"
