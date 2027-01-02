@@ -1,0 +1,30 @@
+diff --git a/bin/console b/bin/console
+index d8d530e..5d9494f 100755
+--- a/bin/console
++++ b/bin/console
+@@ -4,6 +4,10 @@
+ use App\Kernel;
+ use Symfony\Bundle\FrameworkBundle\Console\Application;
+ 
++// Messages about deprecated code in packages that are loaded before the error handler
++// (php.ini with display_errors) would be sent ahead of everything else, and no session could start.
++error_reporting(error_reporting() & ~\E_DEPRECATED);
++
+ if (!is_dir(dirname(__DIR__).'/vendor')) {
+     throw new LogicException('Dependencies are missing. Try running "composer install".');
+ }
+diff --git a/public/index.php b/public/index.php
+index 435c2e9..427e172 100644
+--- a/public/index.php
++++ b/public/index.php
+@@ -4,6 +4,10 @@ use App\Kernel;
+ use Ibexa\Bundle\HttpCache\AppCache;
+ use Symfony\Component\HttpFoundation\Request;
+ 
++// Messages about deprecated code in packages that are loaded before the error handler
++// (php.ini with display_errors) would be sent ahead of everything else, and no session could start.
++error_reporting(error_reporting() & ~\E_DEPRECATED);
++
+ require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
+ 
+ return function (array $context) {

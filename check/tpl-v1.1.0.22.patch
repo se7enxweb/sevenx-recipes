@@ -1,0 +1,44 @@
+diff --git a/bin/console b/bin/console
+index 9464d38..9634ef1 100755
+--- a/bin/console
++++ b/bin/console
+@@ -4,6 +4,10 @@
+ use App\Kernel;
+ use Symfony\Bundle\FrameworkBundle\Console\Application;
+ 
++// Messages about deprecated code in packages that are loaded before the error handler
++// (php.ini with display_errors) would be sent ahead of everything else, and no session could start.
++error_reporting(error_reporting() & ~\E_DEPRECATED);
++
+ if (!is_dir(dirname(__DIR__).'/vendor')) {
+     throw new LogicException('Dependencies are missing. Try running "composer install".');
+ }
+diff --git a/composer.json b/composer.json
+index 7c9c6af..6a67e87 100644
+--- a/composer.json
++++ b/composer.json
+@@ -276,6 +276,9 @@
+         },
+         "branch-alias": {
+             "dev-1.1.0.x": "1.1.0.x-dev"
++        },
++        "runtime": {
++            "error_handler": "\\Ibexa\\Contracts\\Core\\MVC\\Symfony\\ErrorHandler\\Php82HideDeprecationsErrorHandler"
+         }
+     }
+ }
+diff --git a/public/index.php b/public/index.php
+index 2f5f3bd..0d765fd 100644
+--- a/public/index.php
++++ b/public/index.php
+@@ -4,6 +4,10 @@ use App\Kernel;
+ use EzSystems\PlatformHttpCacheBundle\AppCache;
+ use Symfony\Component\HttpFoundation\Request;
+ 
++// Messages about deprecated code in packages that are loaded before the error handler
++// (php.ini with display_errors) would be sent ahead of everything else, and no session could start.
++error_reporting(error_reporting() & ~\E_DEPRECATED);
++
+ require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
+ 
+ return function (array $context) {
