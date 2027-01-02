@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# readme.sh <version> <README of the branch>: the published version with the commands of the corrected quick start, one by one
+set -u; V=$1 R=$2; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O" "$HOME/plain"; cd "$HOME/plain" || exit 1; bad=0
+E(){ env -i HOME="$HOME" PATH="$PATH" USER=runner LANG=C.UTF-8 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 "$@" < /dev/null; }
+php -v | head -1; node -v; E composer create-project se7enxweb/exponential-platform-nexus:$V nexus > "$O/x" 2>&1; echo "create-project $V: exit $?"; grep -E '^Installing se7enxweb/exponential-platform|No security' "$O/x"; cd nexus || exit 1
+python3 -I "$H/block.py" "$R" > "$O/block"; echo "---- the commands:"; cat "$O/block"; echo ----
+while IFS= read -r l <&3; do
+  case $l in source*nvm*|symfony\ server*) echo "-- replaced: $l"; continue;; chown*) echo "-- left out (user of the web server): $l"; continue;; esac
+  c=0; E bash -c "$l" > "$O/x" 2>&1 || c=$?; echo "== $l: exit $c"; [ $c = 0 ] || { echo "::error::FAIL $l"; bad=1; sed 's/\x1b\[[0-9;]*m//g' "$O/x" | grep -v '^ *$' | tail -25 | cut -c1-250; }
+  case $l in sed*) grep -nE '^(# )?DATABASE_URL' .env.local | cut -c1-70; sed -i "s/^APP_SECRET=.*/APP_SECRET=$(openssl rand -hex 32)/" .env.local;; esac
+done 3< "$O/block"
+ls var/*.db; E php -S 127.0.0.1:8080 -t public > "$O/server" 2>&1 & sleep 3
+for p in / / /adminui/ /legacy_admin/user/login; do s=$(curl -s -L -o "$O/page" -w '%{http_code}' "http://127.0.0.1:8080$p"); echo "$p $s"; python3 -I "$H/text.py" "$O/page" | head -3 | cut -c1-300; [ "$s" = 200 ] && grep -q '</html>' "$O/page" || { echo "::error::FAIL $p $s"; bad=1; }; done
+for f in $(curl -s http://127.0.0.1:8080/ | grep -oE '(href|src)="/[^"]+\.(css|js)[^"]*"' | cut -d'"' -f2 | sort -u); do s=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$f"); [ "$s" = 200 ] || { echo "::error::FAIL $f $s"; bad=1; }; done; echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
