@@ -1,0 +1,40 @@
+name: Content types of a shared database
+on:
+  push:
+    branches: [shared-content-types-trial]
+permissions:
+  contents: read
+jobs:
+  t:
+    name: line ${{ matrix.l.b }}, ${{ matrix.db.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', COMPOSER_PROCESS_TIMEOUT: '0', DATABASE_URL: '${{ matrix.db.u }}', GH: '${{ github.token }}'}
+    strategy:
+      fail-fast: false
+      matrix:
+        l: [{b: 5.x, php: '8.4'}, {b: 6.x, php: '8.5'}]
+        db:
+          - {n: sqlite, u: 'sqlite:///%kernel.project_dir%/var/data_dev.db'}
+          - {n: mysql, u: 'mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4'}
+          - {n: postgresql, u: 'postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-legacy, ref: '${{ matrix.l.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.l.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - name: The database server
+        if: matrix.db.n != 'sqlite'
+        run: |
+          if [ ${{ matrix.db.n }} = mysql ]; then
+            docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
+            for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
+          else
+            docker run -d --name database -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
+            for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
+          fi
+          exit 1
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/t.sh ${{ matrix.l.b }}
