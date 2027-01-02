@@ -169,6 +169,7 @@ jobs:
         working-directory: site
         run: |
           php ../trial/trial/content.php "$PWD" create | tee "$RUNNER_TEMP/content.txt"
+          php ../trial/trial/content.php "$PWD" lookup
           path=$(awk '/^address/ { print $2 }' "$RUNNER_TEMP/content.txt")
           page() { curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$1"; }
           expect() { # path, status, text or nothing
