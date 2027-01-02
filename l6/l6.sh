@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # l6.sh legacy|nexus sqlite|mariadb early|final: the lock of the next version, and a new project made with it
 # early: core, media-site-data and site-installer-bundle come from their branches under the coming version numbers
-set -u; T=$1 B=$2 M=$3; H=$(cd "$(dirname "$0")"; pwd); W=$GITHUB_WORKSPACE; O=$RUNNER_TEMP/o; mkdir -p "$O" "$W/out" "$HOME/plain"; bad=0
+set -u; export COMPOSER_NO_AUDIT=0; T=$1 B=$2 M=$3; H=$(cd "$(dirname "$0")"; pwd); W=$GITHUB_WORKSPACE; O=$RUNNER_TEMP/o; mkdir -p "$O" "$W/out" "$HOME/plain"; bad=0
 [ $T = legacy ] && { V=6.0.0.5; I=exponential-oss; A=/admin; } || { V=6.0.0.6; I=exponential-media; A=/adminui; }; N=exponential-platform-$T
 ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }
 run(){ c=0; /usr/bin/time -f '   peak %M KB' "$@" > "$O/x" 2>&1 < /dev/null || c=$?; echo "== $(echo "$*" | cut -c1-150): exit $c, $(grep '   peak' "$O/x")"; }
@@ -35,7 +35,10 @@ echo "#### the search index"; idx(){ php "$H/index.php" "$U" | cut -c1-200; }; i
 for a in "" "" "--processes=1"; do run php bin/console exponential:reindex $a; idx; done
 echo "#### pages"; php -S 127.0.0.1:8080 -t public > "$O/server" 2>&1 & S=$!; sleep 3
 for p in / $A/login /legacy_site/ /legacy_admin/user/login; do s=$(curl -s -L -o "$O/page" -w '%{http_code}' "http://127.0.0.1:8080$p"); [ "$s" = 200 ] && ok "$p 200, $(stat -c %s "$O/page") bytes" || { no "$p $s"; grep -oE '<title>[^<]*' "$O/page" | head -1; }; done
-for p in / /legacy_site/; do echo "   Google on $p: $(curl -sL "http://127.0.0.1:8080$p" | grep -ciE 'googletagmanager|google-analytics|gtag')"; done; kill $S
+for p in / /legacy_site/; do echo "   Google on $p: $(curl -sL "http://127.0.0.1:8080$p" | grep -ciE 'googletagmanager|google-analytics|gtag')"; done
+curl -sL http://127.0.0.1:8080/legacy_site/ | grep -iE 'googletagmanager|google-analytics|gtag' | sed -E 's/(G|GTM|UA)-[A-Z0-9-]{5,}/<id>/g' | cut -c1-300; grep -rn '^Urchin=' ezpublish_legacy/settings ezpublish_legacy/extension/*/settings 2>/dev/null | sed -E 's/Urchin=.+/Urchin=<a value>/' | head -12
+grep -rnE 'googletagmanager|google-analytics|gtag' ezpublish_legacy/design ezpublish_legacy/extension/*/design ezpublish_legacy/extension/*/autoloads ezpublish_legacy/extension/*/settings ezpublish_legacy/settings 2>/dev/null | sed -E 's/(G|GTM|UA)-[A-Z0-9-]{5,}/<id>/g' | cut -c1-210 | head -30
+NODE_PATH=$RUNNER_TEMP/pw/node_modules node "$H/outside.js" http://127.0.0.1:8080 / $A/login /legacy_site/ /legacy_admin/user/login; kill $S
 echo "#### both systems, one database"; mkdir -p tests/sqlite; cp "$H"/sqlite/*.php tests/sqlite/
 for s in legacy_editing legacy_classes; do run php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/sqlite/$s.php --run=main; grep -E '^(PASS|FAIL)|FAIL' "$O/x" | head -12 | cut -c1-200; grep -q '^PASS' "$O/x" && ok $s || { no $s; tail -15 "$O/x" | cut -c1-300; }; done
 php bin/console cache:pool:clear --all > /dev/null 2>&1; run php tests/sqlite/edit_content.php existing main; [ $c = 0 ] && ok "the platform edits it" || { no "the platform edits it"; tail -15 "$O/x" | cut -c1-300; }

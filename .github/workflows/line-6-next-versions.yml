@@ -6,21 +6,21 @@ permissions:
   contents: read
 jobs:
   next:
-    name: ${{ matrix.t }} ${{ matrix.b }}
+    name: ${{ matrix.m }} ${{ matrix.t }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         t: [legacy, nexus]
-        b: [sqlite, mariadb]
+        m: [new, update]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
         with: {repository: 'se7enxweb/exponential-platform-${{ matrix.t }}', ref: 6.x, path: src, persist-credentials: false}
       - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: 61b888824dcb43fd63b19267bfdca00c5dce4260, path: core, persist-credentials: false}
+        with: {repository: se7enxweb/core, ref: 8af2866770dd61e861be2b3fc5dbe87e02de9aa3, path: core, persist-credentials: false}
       - uses: actions/checkout@v4
         with: {repository: se7enxweb/media-site-data, ref: 9e1053a3b0650233951b053ddb3c8e0a1e232aff, path: msd, persist-credentials: false}
       - uses: actions/checkout@v4
@@ -32,11 +32,12 @@ jobs:
       - run: |
           corepack enable || npm install -g yarn
           composer config -g github-oauth.github.com "${{ github.token }}"
-          if [ ${{ matrix.b }} = mariadb ]; then
+          if true; then
             docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
             for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
           fi
-          bash trial/l6/l6.sh ${{ matrix.t }} ${{ matrix.b }} early
+          mkdir -p "$RUNNER_TEMP/pw"; (cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null && npm install playwright > /dev/null 2>&1 && npx playwright install --with-deps chromium > /dev/null 2>&1) || echo no browser
+          [ ${{ matrix.m }} = new ] && f=l6 || f=up6; bash trial/l6/$f.sh ${{ matrix.t }} mariadb early
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'lock ${{ matrix.t }} ${{ matrix.b }}', path: out, if-no-files-found: ignore}
+        with: {name: 'lock ${{ matrix.m }} ${{ matrix.t }}', path: out, if-no-files-found: ignore}
