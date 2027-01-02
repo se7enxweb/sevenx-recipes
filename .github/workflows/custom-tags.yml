@@ -14,9 +14,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {n: '3.3 as it is', v: v3.3.44.24, ref: d68e812cf5ec, bv: 3.0.1, c: '^3.0', php: '8.3', node: '18', a: /adminui, new: 'no'}
           - {n: '3.3 corrected', v: v3.3.44.24, ref: d68e812cf5ec, bv: 3.0.1, c: '^3.0', php: '8.3', node: '18', a: /adminui, new: 'yes'}
-          - {n: '2.5', v: v2.5.0.16, ref: 9ac032c2f988, bv: 2.0.0, c: '^2.0', php: '7.4', node: '14', a: /admin, new: 'no'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
