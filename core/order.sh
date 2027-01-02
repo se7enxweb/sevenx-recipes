@@ -45,6 +45,7 @@ echo "-- content published by the platform"; php "$H/index.php" "$U"; logs
 idx(){ c=0; n="$*"; yes yes 2>/dev/null | php bin/console exponential:reindex "$@" > "$O/r" 2>&1 || c=$?; echo "reindex $n: exit $c, $(grep -oE 'using .*process(es)?' "$O/r" | head -1), not indexed: $(grep -E 'not indexed' "$O/r" | sed 's/.*: //' | tr ',' '\n' | grep -c .)"; php "$H/index.php" "$U" | cut -c1-260; logs; }
 iso(){ docker exec db mariadb -uroot -proot -h127.0.0.1 -e "SET GLOBAL innodb_snapshot_isolation=$1; SELECT 'innodb_snapshot_isolation', @@GLOBAL.innodb_snapshot_isolation" | tail -1; }
 keep(){ php "$H/index.php" "$U" list > "$O/$1.list"; }
+two(){ echo "-- $1, $2 editors at the same time, 25 items each"; at=$(( $(date +%s) + 12 )); files=; for e in $(seq $2); do php "$H/editor.php" "$1-$e" 25 $at > "$O/$1-$e" 2> "$O/$1-$e.err" & files="$files $O/$1-$e"; done; wait $(jobs -p | grep -v "^$SRV$"); php "$H/editors.php" "$U" $files; for e in $(seq $2); do [ -s "$O/$1-$e" ] || no "editor $1-$e gave no output"; done; for e in $(seq $2); do head -c 700 "$O/$1-$e.err"; done; logs; }
 if [ -z "${EDITORS:-}" ]; then
 echo "#### one process"; idx --processes=1; keep one; idx --processes=1 --iteration-count=3
 echo "#### several processes"; for i in 1 2 3; do idx; done; idx --iteration-count=3
@@ -53,7 +54,6 @@ echo "#### one process again"; idx --processes=1; keep again; [ $c = 0 ] || no "
 cmp "$O/off1.list" "$O/offn.list" && ok "variable OFF: several processes give the same index as one" || no "variable OFF: several processes, not the same index"
 wc -l "$O"/*.list | head -4; cmp "$O/one.list" "$O/off1.list" && cmp "$O/again.list" "$O/off1.list" && ok "one process: the same items and words as without snapshot isolation" || no "one process: not the same index"
 echo "#### the items without an entry"; php "$H/index.php" "$U" types
-two(){ echo "-- $1, $2 editors at the same time, 25 items each"; at=$(( $(date +%s) + 12 )); files=; for e in $(seq $2); do php "$H/editor.php" "$1-$e" 25 $at > "$O/$1-$e" 2> "$O/$1-$e.err" & files="$files $O/$1-$e"; done; wait $(jobs -p | grep -v "^$SRV$"); php "$H/editors.php" "$U" $files; for e in $(seq $2); do head -c 700 "$O/$1-$e.err"; done; logs; }
 fi
 echo "#### editors publish different content"; iso ON; two one 1; two on 2; two onb 2; two four 4; echo "#### the same items after a reindex in one process"; idx --processes=1; for w in one:1 on:2 onb:2 four:4; do files=; for e in $(seq ${w#*:}); do files="$files $O/${w%:*}-$e"; done; echo "-- ${w%:*}"; php "$H/editors.php" "$U" $files; done; iso OFF; two off 2; two offfour 4; iso ON
 [ "${EDITORS:-}" ] && { echo "RESULT end"; exit $bad; }
