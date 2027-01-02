@@ -424,7 +424,7 @@
                     "executable": false
                 },
                 "public/index.php": {
-                    "contents": "PD9waHAKCnVzZSBBcHBcS2VybmVsOwoKcmVxdWlyZV9vbmNlIGRpcm5hbWUoX19ESVJfXykuJy92ZW5kb3IvYXV0b2xvYWRfcnVudGltZS5waHAnOwoKcmV0dXJuIHN0YXRpYyBmdW5jdGlvbiAoYXJyYXkgJGNvbnRleHQpIHsKICAgIHJldHVybiBuZXcgS2VybmVsKCRjb250ZXh0WydBUFBfRU5WJ10sIChib29sKSAkY29udGV4dFsnQVBQX0RFQlVHJ10pOwp9Owo=",
+                    "contents": "PD9waHAKCnVzZSBBcHBcS2VybmVsOwoKLy8gTWVzc2FnZXMgb2YgUEhQIGFib3V0IHBhY2thZ2VzIHRoYXQgYXJlIGxvYWRlZCBiZWZvcmUgdGhlIGVycm9yIGhhbmRsZXIgZ28gdG8gdGhlIGxvZyBvZiBQSFAsCi8vIG5vdCBpbnRvIHRoZSBwYWdlIG9yIHRoZSBvdXRwdXQ6IHRoZXJlIHRoZXkgd291bGQgY29tZSBmaXJzdCwgYW5kIG5vIHNlc3Npb24gY291bGQgc3RhcnQuCmluaV9zZXQoJ2Rpc3BsYXlfZXJyb3JzJywgJzAnKTsKCnJlcXVpcmVfb25jZSBkaXJuYW1lKF9fRElSX18pLicvdmVuZG9yL2F1dG9sb2FkX3J1bnRpbWUucGhwJzsKCnJldHVybiBzdGF0aWMgZnVuY3Rpb24gKGFycmF5ICRjb250ZXh0KSB7CiAgICByZXR1cm4gbmV3IEtlcm5lbCgkY29udGV4dFsnQVBQX0VOViddLCAoYm9vbCkgJGNvbnRleHRbJ0FQUF9ERUJVRyddKTsKfTsK",
                     "executable": false
                 },
                 "public/index_cluster.php": {
@@ -768,7 +768,7 @@
                     "executable": false
                 }
             },
-            "ref": "16b951ac77c5dcbfefad68a12d72ac14f4e308e7"
+            "ref": "52db17239375851d04ff4b49a2cbf08c805bb58c"
         }
     }
 }
