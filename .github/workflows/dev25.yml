@@ -1,0 +1,28 @@
+name: New projects of Nexus 2.5 in development
+on:
+  push:
+    branches: [nexus-2.5-development-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: ${{ matrix.t }} ${{ matrix.v }}, PHP 8.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {t: exponential-platform-nexus, v: v2.5.0.99, b: master, w: cjw-exponential-media}
+          - {t: exponential-platform-nexus, v: 1.0.0.99, b: 1.0.0.x, w: netgen-media}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: corepack enable || npm install -g yarn
+      - run: bash trial/core/im.sh ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.w }} ${{ matrix.b }}
