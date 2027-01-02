@@ -28,9 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { line: '5', php: '8.5', fix: 6633a112ddcdc5f40c0a2dacff01435819c8c7bd, base: a9f39323f48ce28be2e14edc8c4ca450e3487aa7, version: 5.1.x-dev }
-          - { line: '4.6', php: '7.4', fix: 7aad584e2b763421687084c84a1b2646be0a0b39, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
-          - { line: '4.6', php: '8.4', fix: 7aad584e2b763421687084c84a1b2646be0a0b39, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
+          - { line: '5', php: '8.5', fix: fd12f4d7c62135dbe40f48118b7029ecdbf08844, base: a9f39323f48ce28be2e14edc8c4ca450e3487aa7, version: 5.1.x-dev }
+          - { line: '4.6', php: '8.4', fix: 76440513692fbd625a26cbc6bd7dbc4e49b7d886, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
     env:
       COMPOSER_ROOT_VERSION: ${{ matrix.version }}
     steps:
@@ -70,8 +69,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: v1.3.0.22, core: 'dev-main#6633a112ddcdc5f40c0a2dacff01435819c8c7bd' }
-          - { project: v1.2.0.18, core: '4.6.x-dev#7aad584e2b763421687084c84a1b2646be0a0b39' }
+          - { project: v1.3.0.22, core: 'dev-main#fd12f4d7c62135dbe40f48118b7029ecdbf08844', also: '' }
+          - { project: v1.2.0.18, core: '4.6.x-dev#76440513692fbd625a26cbc6bd7dbc4e49b7d886', also: 'se7enxweb/tagsbundle:^5.3.5' }
     steps:
       - uses: actions/checkout@v4
         with: { path: trial }
@@ -94,13 +93,13 @@ jobs:
           composer config -g github-oauth.github.com "${{ github.token }}"
           composer create-project --no-progress se7enxweb/exponential-platform-nexus site ${{ matrix.project }} > create.txt 2>&1 || { tail -n 40 create.txt | cut -c1-300; exit 1; }
           cd site
-          { echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; echo APP_ENV=prod; echo APP_DEBUG=0; } >> .env.local
+          { echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 16)"; } >> .env.local
           name=se7enxweb/exponential-platform-dxp-core
           version=$(composer show $name --format=json | jq -r '.versions[0]' | sed 's/^v//'); echo "released core $version"
-          composer require --no-progress --no-scripts --with-dependencies "$name:${{ matrix.core }} as $version" 2>&1 | tail -n 15
+          composer require --no-progress --no-scripts -W "$name:${{ matrix.core }} as $version" ${{ matrix.also }} 2>&1 | grep -vE "Downloading|Deprec" | tail -n 40 | cut -c1-200
           composer show $name | grep -E '^(versions|source)' | tee ../core.txt; core='${{ matrix.core }}'; grep -q "${core#*#}" ../core.txt
           composer show doctrine/dbal | grep -E '^versions'
-          php bin/console cache:clear
+          php bin/console cache:clear 2>&1 | grep -v Deprecated | tail -n 5 | cut -c1-300
       - name: The installation as a user starts it
         id: install
         working-directory: site
