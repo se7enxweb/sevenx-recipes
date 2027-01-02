@@ -47,4 +47,5 @@ leg legacy_editing --run=new && leg legacy_classes --run=new && plat new && ok "
 "${E[@]}" php -S 127.0.0.1:8080 -t public public/index.php > "$O/server.log" 2>&1 &
 sleep 3; for u in / /adminui/login /legacy_admin/user/login; do c=$(curl -sL -m 180 -o "$O/page" -w '%{http_code}' "http://127.0.0.1:8080$u"); [ "$c" = 200 ] && ok "$u $c" || { no "$u $c"; head -c 600 "$O/page"; }; done
 "${E[@]}" php tests/DualKernel/admin_pages.php http://127.0.0.1:8080 /adminui /dashboard || no "pages of the administration"
+echo "#### the installed versions"; composer show --no-ansi 2>/dev/null | grep -E "^(se7enxweb|lcobucci|twig|symfony/symfony)" | tr -s " " | cut -d" " -f1-3
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

@@ -29,4 +29,5 @@ fi
 plain php bin/console cache:clear
 # an existing project of line 1.2 does not have the bundle of this command, and its database needs no change
 if [[ $M$V = updatev1.2.* ]]; then echo '   no migration in the note'; else plain php bin/console ibexa:doctrine:migrations:migrate --no-interaction; fi
+echo "#### the installed versions"; composer show --no-ansi 2>/dev/null | grep -E "^(se7enxweb|lcobucci|twig|symfony/symfony)" | tr -s " " | cut -d" " -f1-3
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad

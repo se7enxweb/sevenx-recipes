@@ -1,32 +1,22 @@
-name: The update commands of the next notes
+name: The update command of the next note of Nexus 1.2
 on:
   push:
-    branches: [nexus-1.3.0.23-update]
+    branches: [nexus-1.2.0.19-update]
 permissions:
   contents: read
 jobs:
-  note:
-    name: update of 1.3.0.22, ${{ matrix.db }}, ${{ matrix.mem }}
+  nexus12:
+    name: update of 1.2.0.18
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {db: sqlite, mem: 128M}
-          - {db: mariadb, mem: 2G}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'opcache.jit=disable', tools: composer}
+        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
       - uses: actions/setup-node@v4
-        with: {node-version: '24'}
-      - name: Yarn, and the database server
-        run: |
+        with: {node-version: '18'}
+      - run: |
           corepack enable || npm install -g yarn
-          command -v sqlite3
-          [ ${{ matrix.db }} = mariadb ] || exit 0
-          docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=nexus mariadb:10.11 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
-          for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done; exit 1
-      - run: bash trial/core/note.sh ${{ matrix.db }} ${{ matrix.mem }}
+          f=$(php --ini | sed -n 's/^Loaded Configuration File: *//p' | tr -d '"'); sudo sed -i 's/^;* *memory_limit *=.*/memory_limit = 2G/' "$f"
+          bash trial/core/plain.sh update exponential-platform-nexus v1.2.0.18 - exponential-media 'se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/core-persistence se7enxweb/fieldtype-richtext se7enxweb/richtext-datatype-bundle se7enxweb/i18n se7enxweb/rest se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/bcwebsitestatistics se7enxweb/synergy se7enxweb/jwt se7enxweb/exponential-velocity se7enxweb/eztags'
