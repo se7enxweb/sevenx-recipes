@@ -1,0 +1,44 @@
+diff --git a/.github/workflows/sqlite-shared.yaml b/.github/workflows/sqlite-shared.yaml
+index 7e2d816..1ee77a8 100644
+--- a/.github/workflows/sqlite-shared.yaml
++++ b/.github/workflows/sqlite-shared.yaml
+@@ -62,9 +62,10 @@ jobs:
+                   cat > ../exponential.sh <<'SH'
+                   # exponential.sh <run>: Exponential creates and edits, then the platform edits the same content
+                   php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/sqlite/legacy_editing.php --run="$1" 2>&1 | tee ../exponential.txt
++                  php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/sqlite/legacy_classes.php --run="$1" 2>&1 | tee ../classes.txt
+                   php bin/console cache:pool:clear --all > /dev/null
+                   sqlite3 var/data_dev.db "SELECT 'ids', (SELECT COUNT(*) FROM ibexa_content_field WHERE id IS NULL), (SELECT COUNT(*) FROM ibexa_content_type WHERE id IS NULL)"
+-                  grep -q '^PASS' ../exponential.txt && php tests/sqlite/edit_content.php existing "$1"
++                  grep -q '^PASS' ../exponential.txt && grep -q '^PASS' ../classes.txt && php tests/sqlite/edit_content.php existing "$1"
+                   SH
+                   cat > ../install.sh <<'SH'
+                   set -e
+diff --git a/composer.json b/composer.json
+index b6e6086..cb1b29b 100644
+--- a/composer.json
++++ b/composer.json
+@@ -16,7 +16,8 @@
+         "ext-xsl": "*",
+         "nyholm/psr7": "^1.0",
+         "se7enxweb/exponential-platform-dxp": "^1.5.0.0",
+-        "se7enxweb/exponential-platform-dxp-core": "^6.0.0.4",
++        "se7enxweb/exponential-platform-dxp-core": "^6.0.0.12",
++        "se7enxweb/fieldtype-richtext": "^6.0.0.4",
+         "se7enxweb/synergy": "~8.2.5",
+         "se7enxweb/doctrine-migrations": "^6.0.0.2",
+         "se7enxweb/design-system-twig": "^6.0.0.2",
+diff --git a/symfony.lock b/symfony.lock
+index 2afa10a..b7ceaa4 100644
+--- a/symfony.lock
++++ b/symfony.lock
+@@ -515,6 +515,9 @@
+     "se7enxweb/enhanced-selection-bundle": {
+         "version": "7.0.0"
+     },
++    "se7enxweb/exponential-platform-custom-tags-bundle": {
++        "version": "v6.0.0"
++    },
+     "se7enxweb/exponential-platform-dxp": {
+         "version": "1.4",
+         "recipe": {

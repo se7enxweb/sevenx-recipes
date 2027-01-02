@@ -1,0 +1,42 @@
+name: The next versions of line 6
+on:
+  push:
+    branches: [line-6-next-versions-trial]
+permissions:
+  contents: read
+jobs:
+  next:
+    name: ${{ matrix.t }} ${{ matrix.b }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        t: [legacy, nexus]
+        b: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/exponential-platform-${{ matrix.t }}', ref: 6.x, path: src, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/core, ref: 61b888824dcb43fd63b19267bfdca00c5dce4260, path: core, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/media-site-data, ref: 9e1053a3b0650233951b053ddb3c8e0a1e232aff, path: msd, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/site-installer-bundle, ref: 31f0a7642a01466a38ff2e283bde696ef596882a, path: sib, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.5', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: |
+          corepack enable || npm install -g yarn
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          if [ ${{ matrix.b }} = mariadb ]; then
+            docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
+            for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
+          fi
+          bash trial/l6/l6.sh ${{ matrix.t }} ${{ matrix.b }} early
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'lock ${{ matrix.t }} ${{ matrix.b }}', path: out, if-no-files-found: ignore}
