@@ -1,0 +1,38 @@
+name: Times of the administration in new projects of Platform 6
+on:
+  push:
+    branches: [platform-6-times-trial]
+permissions:
+  contents: read
+jobs:
+  editor:
+    name: ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {n: 'dev', e: dev, t: 'yes', o: 0}
+          - {n: 'dev without the custom tags', e: dev, t: 'no', o: 0}
+          - {n: 'dev with opcache', e: dev, t: 'yes', o: 1}
+          - {n: 'prod with opcache', e: prod, t: 'yes', o: 1}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.5', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, opcache, pcntl', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: A browser
+        run: |
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          echo "NODE24=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: bash trial/trial/times.sh ${{ matrix.e }} ${{ matrix.t }} ${{ matrix.o }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic'}
