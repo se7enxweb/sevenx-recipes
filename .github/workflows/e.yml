@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{t: nexus, l: new, n: '18'}, {t: nexus13, l: new, n: '22'}]
+        j: [{t: core46, l: dev, n: '18'}]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
@@ -31,4 +31,4 @@ jobs:
           corepack enable || npm install -g yarn
           docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=exponential mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
           for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
-          bash trial/core/order.sh ${{ matrix.j.t }} ${{ matrix.j.l }}
+          bash trial/core/c46.sh

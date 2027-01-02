@@ -1,0 +1,544 @@
+diff --git a/src/bundle/Core/Command/ReindexCommand.php b/src/bundle/Core/Command/ReindexCommand.php
+index 0b27373..b649543 100644
+--- a/src/bundle/Core/Command/ReindexCommand.php
++++ b/src/bundle/Core/Command/ReindexCommand.php
+@@ -24,6 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
+ use Symfony\Component\Console\Style\SymfonyStyle;
+ use Symfony\Component\Process\PhpExecutableFinder;
+ use Symfony\Component\Process\Process;
++use Symfony\Contracts\Service\ResetInterface;
+ use Throwable;
+ 
+ use function count;
+@@ -44,6 +45,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+     /** After so many errors without a single success, the search engine is at fault and not the content. */
+     private const MAX_ERRORS_AT_START = 3;
+ 
++    /** In debug mode, the list of queries is emptied after so many items. */
++    private const ITEMS_PER_LIST_OF_QUERIES = 10;
++
+     /** @var Indexer|IncrementalIndexer */
+     private $searchIndexer;
+ 
+@@ -73,6 +77,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+ 
+     private ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy;
+ 
++    /** Has the list of queries, null outside debug mode. */
++    private ?ResetInterface $queryCollector;
++
+     public function __construct(
+         Indexer $searchIndexer,
+         Handler $locationHandler,
+@@ -83,7 +90,8 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+         bool $isDebug,
+         string $projectDir,
+         ContentIdListGeneratorStrategyInterface $contentIdListGeneratorStrategy,
+-        ?string $phpPath = null
++        ?string $phpPath = null,
++        ?ResetInterface $queryCollector = null
+     ) {
+         $this->gateway = $gateway;
+         $this->searchIndexer = $searchIndexer;
+@@ -95,6 +103,7 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+         $this->isDebug = $isDebug;
+         $this->projectDir = $projectDir;
+         $this->contentIdListGeneratorStrategy = $contentIdListGeneratorStrategy;
++        $this->queryCollector = $isDebug ? $queryCollector : null;
+ 
+         parent::__construct();
+     }
+@@ -351,6 +360,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+     /**
+      * One faulty item must not keep the others of its portion out of the index.
+      *
++     * In debug mode, Doctrine keeps every query with its parameters for the profiler. With a few hundred items this list
++     * takes very much memory, so it is emptied on the way.
++     *
+      * @param int[] $contentIds
+      *
+      * @return int[] the items that could not be indexed
+@@ -365,7 +377,17 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+         $indexer = $this->searchIndexer;
+         $contentIds = array_values($contentIds);
+         try {
+-            $indexer->updateSearchIndex($contentIds, $commit);
++            if ($this->queryCollector === null) {
++                $indexer->updateSearchIndex($contentIds, $commit);
++            } else {
++                foreach (array_chunk($contentIds, self::ITEMS_PER_LIST_OF_QUERIES) as $someContentIds) {
++                    $indexer->updateSearchIndex($someContentIds, false);
++                    $this->queryCollector->reset();
++                }
++                if ($commit) {
++                    $indexer->updateSearchIndex([], true);
++                }
++            }
+ 
+             return $indexer->takeFailedContentIds();
+         } catch (Throwable $e) {
+@@ -394,6 +416,9 @@ class ReindexCommand extends Command implements BackwardCompatibleCommand
+                 ]);
+                 $failedContentIds[] = $contentId;
+             }
++            if ($this->queryCollector !== null) {
++                $this->queryCollector->reset();
++            }
+         }
+         if ($commit) {
+             $indexer->updateSearchIndex([], true);
+diff --git a/src/bundle/Core/Resources/config/commands.yml b/src/bundle/Core/Resources/config/commands.yml
+index 236b4f3..ba4b290 100644
+--- a/src/bundle/Core/Resources/config/commands.yml
++++ b/src/bundle/Core/Resources/config/commands.yml
+@@ -43,6 +43,7 @@ services:
+             $projectDir: '%kernel.project_dir%'
+             $isDebug: '%kernel.debug%'
+             $contentIdListGeneratorStrategy: '@Ibexa\Bundle\Core\Command\Indexer\ContentIdList\ContentTypeInputGeneratorStrategy'
++            $queryCollector: '@?data_collector.doctrine'
+         tags:
+             - { name: console.command }
+ 
+diff --git a/tests/bundle/Core/Command/ReindexCommandListOfQueriesTest.php b/tests/bundle/Core/Command/ReindexCommandListOfQueriesTest.php
+new file mode 100644
+index 0000000..fc2485b
+--- /dev/null
++++ b/tests/bundle/Core/Command/ReindexCommandListOfQueriesTest.php
+@@ -0,0 +1,193 @@
++<?php
++
++/**
++ * @copyright Copyright (C) Ibexa AS. All rights reserved.
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace Ibexa\Tests\Bundle\Core\Command;
++
++use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\Logging\DebugStack;
++use Doctrine\Persistence\ManagerRegistry;
++use Ibexa\Bundle\Core\Command\Indexer\ContentIdListGeneratorStrategyInterface;
++use Ibexa\Bundle\Core\Command\ReindexCommand;
++use Ibexa\Contracts\Core\Persistence\Content\Location\Handler as LocationHandler;
++use Ibexa\Contracts\Core\Persistence\Handler as PersistenceHandler;
++use Ibexa\Contracts\Core\Search\Content\IndexerGateway;
++use Ibexa\Contracts\Core\Search\Handler as SearchHandler;
++use Ibexa\Core\Search\Common\IncrementalIndexer;
++use PHPUnit\Framework\TestCase;
++use Psr\Log\NullLogger;
++use Symfony\Bridge\Doctrine\DataCollector\DoctrineDataCollector;
++use Symfony\Component\Console\Application;
++use Symfony\Component\Console\Input\InputOption;
++use Symfony\Component\Console\Tester\ApplicationTester;
++
++/**
++ * In debug mode, the list of queries must not grow with the number of content items.
++ *
++ * @covers \Ibexa\Bundle\Core\Command\ReindexCommand
++ */
++final class ReindexCommandListOfQueriesTest extends TestCase
++{
++    private const ITEMS = 120;
++
++    /**
++     * @return iterable<string, array{int|null}>
++     */
++    public static function provideBrokenItems(): iterable
++    {
++        yield 'all items can be indexed' => [null];
++        yield 'one item ends its portion, which is then indexed one by one' => [17];
++    }
++
++    /**
++     * @dataProvider provideBrokenItems
++     */
++    public function testListOfQueriesStaysShort(?int $brokenItem): void
++    {
++        $queries = new DebugStack();
++        $indexer = $this->createIndexer($queries, $brokenItem);
++        $this->reindex($indexer, $queries);
++
++        self::assertLessThanOrEqual(10, $indexer->longestList);
++        self::assertSame([], $queries->queries);
++    }
++
++    /**
++     * @dataProvider provideBrokenItems
++     */
++    public function testIndexIsTheSameWithAndWithoutTheList(?int $brokenItem): void
++    {
++        $queries = new DebugStack();
++        $withList = $this->createIndexer($queries, $brokenItem);
++        $withListTester = $this->reindex($withList, $queries);
++
++        $withoutList = $this->createIndexer(new DebugStack(), $brokenItem);
++        $withoutListTester = $this->reindex($withoutList, null);
++
++        self::assertSame($withoutList->index, $withList->index);
++        self::assertCount($brokenItem === null ? self::ITEMS : self::ITEMS - 1, $withList->index);
++        self::assertSame($withoutList->commits, $withList->commits);
++        self::assertSame($withoutListTester->getStatusCode(), $withListTester->getStatusCode());
++    }
++
++    public function testListIsKeptOutsideDebugMode(): void
++    {
++        $queries = new DebugStack();
++        $indexer = $this->createIndexer($queries, null);
++        $this->reindex($indexer, $queries, false);
++
++        self::assertCount(self::ITEMS, $queries->queries);
++    }
++
++    /**
++     * @return IncrementalIndexer&object{index: array<int, true>, commits: int, longestList: int}
++     */
++    private function createIndexer(
++        DebugStack $queries,
++        ?int $brokenItem
++    ): IncrementalIndexer {
++        return new class(new NullLogger(), $this->createStub(PersistenceHandler::class), $this->createStub(Connection::class), $this->createStub(SearchHandler::class), $queries, $brokenItem) extends IncrementalIndexer {
++            /** @var array<int, true> */
++            public array $index = [];
++
++            public int $commits = 0;
++
++            public int $longestList = 0;
++
++            private DebugStack $queries;
++
++            private ?int $brokenItem;
++
++            public function __construct(
++                NullLogger $logger,
++                PersistenceHandler $persistenceHandler,
++                Connection $connection,
++                SearchHandler $searchHandler,
++                DebugStack $queries,
++                ?int $brokenItem
++            ) {
++                $this->queries = $queries;
++                $this->brokenItem = $brokenItem;
++                parent::__construct($logger, $persistenceHandler, $connection, $searchHandler);
++            }
++
++            /**
++             * @param int[] $contentIds
++             * @param bool $commit
++             */
++            public function updateSearchIndex(
++                array $contentIds,
++                $commit
++            ): void {
++                foreach ($contentIds as $contentId) {
++                    $this->queries->startQuery('SELECT ' . $contentId);
++                    $this->queries->stopQuery();
++                    $this->longestList = max($this->longestList, count($this->queries->queries));
++                    if ($contentId === $this->brokenItem) {
++                        throw new \RuntimeException('Broken');
++                    }
++                    $this->index[$contentId] = true;
++                }
++                $this->commits += $commit ? 1 : 0;
++            }
++
++            public function purge(): void
++            {
++                $this->index = [];
++            }
++
++            public function getName(): string
++            {
++                return 'Counting';
++            }
++        };
++    }
++
++    private function reindex(
++        IncrementalIndexer $indexer,
++        ?DebugStack $queries,
++        bool $isDebug = true
++    ): ApplicationTester {
++        $gateway = $this->createStub(IndexerGateway::class);
++        $gateway->method('countAllContent')->willReturn(self::ITEMS);
++        $gateway->method('getAllContent')->willReturnCallback(
++            static function (int $portion): \Generator {
++                yield from array_chunk(range(1, self::ITEMS), max(1, $portion));
++            }
++        );
++        $collector = null;
++        if ($queries !== null) {
++            $collector = new DoctrineDataCollector($this->createStub(ManagerRegistry::class));
++            $collector->addLogger('default', $queries);
++        }
++
++        $application = new Application();
++        $application->setAutoExit(false);
++        $application->setCatchExceptions(false);
++        $application->getDefinition()->addOption(new InputOption('siteaccess', null, InputOption::VALUE_OPTIONAL));
++        $application->add(new ReindexCommand(
++            $indexer,
++            $this->createStub(LocationHandler::class),
++            $gateway,
++            new NullLogger(),
++            'site',
++            'dev',
++            $isDebug,
++            sys_get_temp_dir(),
++            $this->createStub(ContentIdListGeneratorStrategyInterface::class),
++            null,
++            $collector
++        ));
++        $tester = new ApplicationTester($application);
++        $tester->run(
++            ['command' => 'exponential:reindex', '--processes' => '1', '--iteration-count' => '50'],
++            ['interactive' => false]
++        );
++
++        return $tester;
++    }
++}
+diff --git a/src/bundle/Core/EventListener/SharedDatabaseCommandListener.php b/src/bundle/Core/EventListener/SharedDatabaseCommandListener.php
+index 0ecfa21..8eed246 100644
+--- a/src/bundle/Core/EventListener/SharedDatabaseCommandListener.php
++++ b/src/bundle/Core/EventListener/SharedDatabaseCommandListener.php
+@@ -9,6 +9,7 @@ declare(strict_types=1);
+ namespace Ibexa\Bundle\Core\EventListener;
+ 
+ use Doctrine\DBAL\Connection;
++use Doctrine\DBAL\DriverManager;
+ use Doctrine\ORM\EntityManagerInterface;
+ use Ibexa\Bundle\Core\Doctrine\CommandConnection;
+ use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+@@ -23,11 +24,12 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+ use Throwable;
+ 
+ /**
+- * Stops the commands of Doctrine that remove the tables they do not know, on a database Exponential uses too.
++ * Stops the commands of Doctrine that remove tables of Exponential, on a database Exponential uses too.
+  *
+- * They compare all tables of a database with those the platform or the entities of the project describe, and drop the
+- * others or write a migration that does. On a shared database the others are the tables of Exponential and its
+- * extensions. "schema_filter" makes no difference here: it is not known which tables the project left out.
++ * "doctrine:database:drop" removes the whole database. The others compare all tables of a database with those the
++ * platform or the entities of the project describe, and drop the others or write a migration that does. On a shared
++ * database the others are the tables of Exponential and its extensions. "schema_filter" makes no difference here: it is
++ * not known which tables the project left out.
+  *
+  * Every other database of the project can be used as before.
+  */
+@@ -38,6 +40,7 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
+         self::UPDATE,
+         'doctrine:migrations:diff',
+         self::PLATFORM_DIFF,
++        self::DROP_DATABASE,
+     ];
+ 
+     /** Without --complete it only changes the tables the entities describe. */
+@@ -45,6 +48,8 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
+ 
+     private const PLATFORM_DIFF = 'ibexa:doctrine:migrations:diff';
+ 
++    private const DROP_DATABASE = 'doctrine:database:drop';
++
+     private const CONTENT_TABLE = 'ezcontentobject';
+     private const SITE_DATA_TABLE = 'ezsite_data';
+ 
+@@ -92,7 +97,11 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
+                     return;
+                 }
+             }
+-            if (!$this->isShared((new CommandConnection($this->locator, $this->parameters))->get($name, $input))) {
++            $connection = (new CommandConnection($this->locator, $this->parameters))->get($name, $input);
++            if ($name === self::DROP_DATABASE && $this->isFileMissing($connection)) {
++                return;
++            }
++            if (!$this->isShared($connection)) {
+                 return;
+             }
+             $reason = $this->containsExponential()
+@@ -105,15 +114,71 @@ final class SharedDatabaseCommandListener implements EventSubscriberInterface
+                 );
+             }
+         } catch (Throwable $e) {
++            if ($name === self::DROP_DATABASE && isset($connection) && $this->isDatabaseMissing($connection)) {
++                return;
++            }
+             $reason = 'It could not be found out whether Exponential uses this database too: ' . $e->getMessage();
+         }
+ 
+         $event->disableCommand();
+-        (new SymfonyStyle($input, $event->getOutput()))->error([
+-            sprintf('"%s" was not run. %s', $name, $reason),
+-            'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
+-            'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
+-        ]);
++        (new SymfonyStyle($input, $event->getOutput()))->error(array_merge(
++            [sprintf('"%s" was not run. %s', $name, $reason)],
++            $name === self::DROP_DATABASE ? [
++                'The command removes the whole database, with the content of Exponential and its extensions.',
++                'A database that is no longer needed can be removed with the programs of the database server.',
++            ] : [
++                'The command removes tables or columns that Exponential and its extensions use, or writes a migration that does.',
++                'Write the migration by hand: "doctrine:migrations:generate" creates an empty one.',
++            ]
++        ));
++    }
++
++    /**
++     * SQLite would create the file of a database that does not exist, only to be asked.
++     */
++    private function isFileMissing(Connection $connection): bool
++    {
++        $path = $this->getDatabaseParameters($connection)['path'] ?? null;
++
++        return is_string($path) && $path !== '' && !file_exists($path);
++    }
++
++    /**
++     * True only when the server says so. A server that does not answer may still have the database.
++     */
++    private function isDatabaseMissing(Connection $connection): bool
++    {
++        $params = $this->getDatabaseParameters($connection);
++        $name = $params['dbname'] ?? null;
++        if (!is_string($name) || $name === '') {
++            return false;
++        }
++
++        // As the command does it: the server is asked without the name of the database
++        unset($params['dbname'], $params['url']);
++        if (strpos((string)($params['driver'] ?? ''), 'pgsql') !== false) {
++            $params['dbname'] = $params['default_dbname'] ?? 'postgres';
++        }
++
++        try {
++            $server = DriverManager::getConnection($params, $connection->getConfiguration());
++            $names = $server->getSchemaManager()->listDatabases();
++            $server->close();
++        } catch (Throwable $e) {
++            return false;
++        }
++
++        return !in_array(strtolower($name), array_map('strtolower', $names), true);
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function getDatabaseParameters(Connection $connection): array
++    {
++        $params = $connection->getParams();
++
++        return $params['primary'] ?? $params['master'] ?? $params;
+     }
+ 
+     /**
+diff --git a/tests/bundle/Core/EventListener/SharedDatabaseCommandListenerTest.php b/tests/bundle/Core/EventListener/SharedDatabaseCommandListenerTest.php
+index 7ad4e73..3750528 100644
+--- a/tests/bundle/Core/EventListener/SharedDatabaseCommandListenerTest.php
++++ b/tests/bundle/Core/EventListener/SharedDatabaseCommandListenerTest.php
+@@ -95,6 +95,11 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+         yield 'full drop' => ['doctrine:schema:drop', ['--full-database' => true], [], false];
+         yield 'drop' => ['doctrine:schema:drop', ['--force' => true], [], false];
+         yield 'drop, own' => ['doctrine:schema:drop', ['--force' => true, '--em' => 'own'], [], true];
++        $database = 'doctrine:database:drop';
++        yield 'drop the database' => [$database, ['--force' => true], [], false];
++        yield 'drop the database, by name' => [$database, ['--force' => true, '--connection' => 'default'], [], false];
++        yield 'drop the database, only shown' => [$database, [], [], false];
++        yield 'drop the database, own' => [$database, ['--force' => true, '--connection' => 'own'], [], true];
+         yield 'generate' => ['doctrine:migrations:generate', [], [], true];
+         yield 'migrate' => ['doctrine:migrations:migrate', [], [], true];
+     }
+@@ -106,7 +111,8 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+      */
+     public function testDatabasesExponentialDoesNotUse(array $sql): void
+     {
+-        foreach (['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff'] as $command) {
++        $commands = ['doctrine:migrations:diff', 'ibexa:doctrine:migrations:diff', 'doctrine:database:drop'];
++        foreach ($commands as $command) {
+             self::assertTrue($this->runs($command, [], $sql), $this->output->fetch());
+         }
+     }
+@@ -190,6 +196,28 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+         ];
+     }
+ 
++    public function testDroppingADatabaseThatDoesNotExistIsNotRefused(): void
++    {
++        self::assertTrue($this->runs('doctrine:database:drop', ['--connection' => 'broken'], self::EXPONENTIAL));
++    }
++
++    public function testDroppingTheDatabaseOfASilentServerIsRefused(): void
++    {
++        self::assertFalse($this->runs('doctrine:database:drop', ['--connection' => 'silent'], []));
++        self::assertStringContainsString('could not be found out', $this->getMessage());
++    }
++
++    public function testMessageAboutTheWholeDatabase(): void
++    {
++        $this->runs('doctrine:database:drop', ['--force' => true], self::EXPONENTIAL);
++
++        $message = $this->getMessage();
++        self::assertStringContainsString('"doctrine:database:drop" was not run', $message);
++        self::assertStringContainsString('Exponential uses this database too', $message);
++        self::assertStringContainsString('removes the whole database', $message);
++        self::assertStringNotContainsString('doctrine:migrations:generate', $message);
++    }
++
+     public function testMessageNamesReasonAndWayOut(): void
+     {
+         $this->runs('doctrine:schema:update', ['--complete' => true], self::EXPONENTIAL);
+@@ -251,6 +279,9 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+         $connections = [
+             'default' => $default,
+             'own' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
++            'silent' => DriverManager::getConnection([
++                'driver' => 'pdo_mysql', 'host' => '127.0.0.1', 'port' => 1, 'dbname' => 'site', 'serverVersion' => '8.0.36',
++            ]),
+             'broken' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => '/missing/directory/file.db']),
+         ];
+ 
+@@ -261,6 +292,7 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+             $command->addOption('configuration', null, InputOption::VALUE_REQUIRED);
+         } else {
+             $command->addOption('force', null, InputOption::VALUE_NONE);
++            $command->addOption('connection', null, InputOption::VALUE_REQUIRED);
+             $command->addOption('complete', null, InputOption::VALUE_NONE);
+             $command->addOption('full-database', null, InputOption::VALUE_NONE);
+         }
+@@ -320,4 +352,9 @@ final class SharedDatabaseCommandListenerTest extends TestCase
+ 
+         return $registry;
+     }
++
++    private function getMessage(): string
++    {
++        return (string)preg_replace('/\s+/', ' ', $this->output->fetch());
++    }
+ }
+diff --git a/tests/integration/SharedDatabase/SharedDatabaseCommandsTest.php b/tests/integration/SharedDatabase/SharedDatabaseCommandsTest.php
+index 32ce0f7..e04e568 100644
+--- a/tests/integration/SharedDatabase/SharedDatabaseCommandsTest.php
++++ b/tests/integration/SharedDatabase/SharedDatabaseCommandsTest.php
+@@ -101,7 +101,10 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
+         self::assertSame(ConsoleCommandEvent::RETURN_CODE_DISABLED, $tester->getStatusCode(), $tester->getDisplay());
+         $display = (string)preg_replace('/\s+/', ' ', $tester->getDisplay());
+         self::assertStringContainsString('Exponential uses this database too', $display);
+-        self::assertStringContainsString('doctrine:migrations:generate', $display);
++        self::assertStringContainsString(
++            $input['command'] === 'doctrine:database:drop' ? 'removes the whole database' : 'doctrine:migrations:generate',
++            $display
++        );
+         self::assertSame($tables, $this->connection->getSchemaManager()->listTableNames());
+     }
+ 
+@@ -126,6 +129,8 @@ final class SharedDatabaseCommandsTest extends KernelTestCase
+             ['command' => 'doctrine:schema:update', '--force' => true, '--em' => 'site'],
+         ];
+         yield 'drop' => [['command' => 'doctrine:schema:drop', '--force' => true]];
++        // Without --force the command would only say what it is going to do
++        yield 'drop of the database' => [['command' => 'doctrine:database:drop']];
+         yield 'full drop' => [['command' => 'doctrine:schema:drop', '--full-database' => true, '--force' => true]];
+     }
+ 
