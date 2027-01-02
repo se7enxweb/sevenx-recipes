@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: se7enxweb/exponential-platform-nexus, ref: 'readme-steps-${{ matrix.b }}', path: src, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: composer}
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: 'composer, symfony-cli'}
       - uses: actions/setup-node@v4
         with: {node-version: '${{ matrix.node }}'}
       - run: |
