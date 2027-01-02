@@ -1,0 +1,53 @@
+name: Nexus 1.2.0.20
+on:
+  push:
+    branches: [nexus-1.2.0.20-trial]
+permissions:
+  contents: read
+env: {COMPOSER_NO_AUDIT: '0'}
+jobs:
+  lock:
+    name: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: first-page-in-development-1.2.0.x, path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=-1, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: 'composer:v2'}
+      - run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          bash trial/n12/lock.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: lock, path: out}
+  run:
+    name: ${{ matrix.n }}
+    needs: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: new clone sqlite 8.4, php: '8.4', c: new.sh clone 2G sqlite}
+          - {n: new create sqlite 8.5, php: '8.5', c: new.sh create 2G sqlite}
+          - {n: new create 128M sqlite 8.4, php: '8.4', c: new.sh create 128M sqlite}
+          - {n: new create mariadb 8.4, php: '8.4', c: new.sh create 2G mariadb}
+          - {n: update sqlite 8.4, php: '8.4', c: up.sh sqlite}
+          - {n: update mariadb 8.4, php: '8.4', c: up.sh mariadb}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: first-page-in-development-1.2.0.x, path: src, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: lock, path: lock}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, ini-values: 'date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli', tools: 'composer:v2'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '18'}
+      - run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          bash trial/n12/${{ matrix.c }}

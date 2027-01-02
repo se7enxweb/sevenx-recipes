@@ -1,0 +1,58 @@
+diff --git a/bin/console b/bin/console
+index d8d530e..eaf5d6f 100755
+--- a/bin/console
++++ b/bin/console
+@@ -4,6 +4,10 @@
+ use App\Kernel;
+ use Symfony\Bundle\FrameworkBundle\Console\Application;
+ 
++// Messages of PHP about packages that are loaded before the error handler go to the log of PHP,
++// not into the page or the output: there they would come first, and no session could start.
++ini_set('display_errors', '0');
++
+ if (!is_dir(dirname(__DIR__).'/vendor')) {
+     throw new LogicException('Dependencies are missing. Try running "composer install".');
+ }
+diff --git a/public/index.php b/public/index.php
+index 435c2e9..8eb0a4d 100644
+--- a/public/index.php
++++ b/public/index.php
+@@ -4,6 +4,10 @@ use App\Kernel;
+ use Ibexa\Bundle\HttpCache\AppCache;
+ use Symfony\Component\HttpFoundation\Request;
+ 
++// Messages of PHP about packages that are loaded before the error handler go to the log of PHP,
++// not into the page or the output: there they would come first, and no session could start.
++ini_set('display_errors', '0');
++
+ require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
+ 
+ return function (array $context) {
+diff --git a/src/Kernel.php b/src/Kernel.php
+index 8346f34..bf14026 100644
+--- a/src/Kernel.php
++++ b/src/Kernel.php
+@@ -16,6 +16,7 @@ use Symfony\Component\HttpKernel\Kernel as BaseKernel;
+ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+ 
+ use function error_reporting;
++use function ini_set;
+ use function preg_match;
+ 
+ use const E_ALL;
+@@ -32,6 +33,15 @@ final class Kernel extends BaseKernel
+         configureRoutes as private configureKernelRoutes;
+     }
+ 
++    public function __construct(string $environment, bool $debug)
++    {
++        parent::__construct($environment, $debug);
++
++        // Messages of PHP go to its log, not into the page: PHP 8.4 with OPcache prints those about deprecated code
++        // without calling the error handler, and no session could start. The debug toolbar shows all others.
++        ini_set('display_errors', '0');
++    }
++
+     public function build(ContainerBuilder $container): void
+     {
+         $container->addCompilerPass(new CompilerPass\XslRegisterPass());
