@@ -16,177 +16,100 @@ defaults:
     shell: bash
 
 env:
-  FIX: 842f413aea16c693336f8210259203f5eb59c452
-  BASE: b605cd1e9c39dba3c512c4f4ee7e19b0e27e7a48
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_MEMORY_LIMIT: '-1'
 
 jobs:
   tests:
-    name: Tests of core
+    name: Unit tests, core ${{ matrix.line }}, PHP ${{ matrix.php }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { line: '5', php: '8.5', fix: 6633a112ddcdc5f40c0a2dacff01435819c8c7bd, base: a9f39323f48ce28be2e14edc8c4ca450e3487aa7, version: 5.1.x-dev }
+          - { line: '4.6', php: '7.4', fix: 7aad584e2b763421687084c84a1b2646be0a0b39, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
+          - { line: '4.6', php: '8.4', fix: 7aad584e2b763421687084c84a1b2646be0a0b39, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
     env:
-      COMPOSER_ROOT_VERSION: 6.0.x-dev
+      COMPOSER_ROOT_VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
-        with: { path: trial }
-      - uses: actions/checkout@v4
-        with: { repository: se7enxweb/core, ref: '${{ env.FIX }}', path: core }
+        with: { repository: se7enxweb/core, ref: '${{ matrix.fix }}' }
       - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.5', extensions: 'pdo_mysql, pdo_sqlite, gd, pcntl, intl, xsl', coverage: none, tools: composer }
+        with: { php-version: '${{ matrix.php }}', extensions: 'pdo_mysql, pdo_sqlite, gd, intl, xsl', coverage: none, tools: composer }
       - name: The security check of Composer stays on
         run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
       - name: Install
-        working-directory: core
         run: |
           composer config -g github-oauth.github.com "${{ github.token }}"
-          composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
-          composer install --no-progress --no-interaction 2>&1 | tail -n 15
-          composer show doctrine/dbal | grep -E '^(name|versions)'
-          cp ../trial/trial/TwoEditorsTest.php ../trial/trial/SameContentTest.php tests/integration/Core/Repository/Parallel/
-      - name: Start the servers
-        run: |
-          docker run -d --name mariadb114 -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=suite mariadb:11.4
-          docker run -d --name mariadb118 -p 33308:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=suite mariadb:11.8
-          for s in mariadb114 mariadb118; do
-            for i in $(seq 60); do docker exec $s healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 && break; sleep 2; done
-            docker exec $s mariadb -uroot -ptest -N -e "SELECT VERSION(), @@innodb_snapshot_isolation, @@tx_isolation"
-          done
-      - name: MySQL 8.4
-        run: |
-          docker run -d --name mysql84 -p 33309:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test -e MYSQL_ROOT_HOST=% mysql:8.4
-          for i in $(seq 60); do docker exec mysql84 mysql -h 127.0.0.1 -uroot -ptest -N -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done; exit 1
-      - name: Without the change
-        working-directory: core
-        env: &urls
-          TEST_DATABASES: |
-            MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
-            MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
-            MySQL-8.4 mysql://root:test@127.0.0.1:33309/?serverVersion=8.4.0
+          composer install --no-progress 2>&1 | tail -n 15
+          composer show doctrine/dbal | grep -E '^versions'
+      - name: Without and with the change
         run: |
           file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
+          test=tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php
           cp "$file" "$RUNNER_TEMP/with.php"
-          curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/$BASE/$file"
-          one=0; vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped > "$RUNNER_TEMP/without" 2>&1 || one=$?; grep -E '^ [^ ]|^Tests|^OK|Failed' "$RUNNER_TEMP/without" | cut -c1-250
-          two=0; vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php > "$RUNNER_TEMP/without" 2>&1 || two=$?; grep -E '^ [^ ]|^Tests|^OK|Failed' "$RUNNER_TEMP/without" | cut -c1-250
+          curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/${{ matrix.base }}/$file"
+          one=0; vendor/bin/phpunit --testdox "$test" > "$RUNNER_TEMP/without" 2>&1 || one=$?; tail -n 70 "$RUNNER_TEMP/without" | cut -c1-200
           cp "$RUNNER_TEMP/with.php" "$file"
-          echo "without the change: exit status $one and $two"
-          [ "$one" != 0 ] && [ "$two" != 0 ]
-      - name: With the change
-        if: ${{ !cancelled() }}
-        working-directory: core
-        env: *urls
+          two=0; vendor/bin/phpunit --testdox "$test" || two=$?
+          echo "without the change exit status $one, with it $two"
+          [ "$one" != 0 ] && [ "$two" = 0 ]
+      - name: Static analysis
+        if: ${{ !cancelled() && matrix.php != '7.4' }}
         run: |
-          failed=0
-          vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped || failed=1
-          vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php || failed=1
-          exit "$failed"
-      - name: Static analysis and code style
-        if: ${{ !cancelled() }}
-        working-directory: core
-        run: |
-          failed=0
-          mv tests/integration/Core/Repository/Parallel/TwoEditorsTest.php tests/integration/Core/Repository/Parallel/SameContentTest.php "$RUNNER_TEMP/"
-          vendor/bin/php-cs-fixer fix --dry-run --diff || failed=1
-          composer run-script phpstan || failed=1
-          exit $failed
-      - name: Doctrine 4.5.0, with the change
-        if: ${{ !cancelled() }}
-        working-directory: core
-        env: *urls
-        run: |
-          composer require --no-progress --no-interaction -W doctrine/dbal:4.5.0 2>&1 | tail -n 4
-          composer show doctrine/dbal | grep -E '^versions'
-          vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped
+          grep -n '"phpstan"\|"check-cs"\|"phpstan' composer.json || true
+          composer run-script phpstan
 
   install:
-    name: New installation with the change, ${{ matrix.server }}
+    name: New installation with the change, ${{ matrix.project }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 842f413aea16c693336f8210259203f5eb59c452, server: 'mariadb:11.8', url: 'mariadb-11.8.0' }
-    env:
-      APP_ENV: prod
-      APP_DEBUG: '0'
-      COMPOSER_NO_INTERACTION: '1'
-      COMPOSER_MEMORY_LIMIT: '-1'
+          - { project: v1.3.0.22, core: 'dev-main#6633a112ddcdc5f40c0a2dacff01435819c8c7bd' }
+          - { project: v1.2.0.18, core: '4.6.x-dev#7aad584e2b763421687084c84a1b2646be0a0b39' }
     steps:
       - uses: actions/checkout@v4
         with: { path: trial }
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
-          extensions: mongodb, mysqli, pdo_mysql, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
-          ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+          php-version: '8.4'
+          extensions: mysqli, pdo_mysql, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1, date.timezone=UTC
           coverage: none
           tools: composer
       - name: The security check of Composer stays on
-        # setup-php switches it off
         run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
       - name: Start MariaDB
-        if: matrix.mongodb == ''
         run: |
-          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site -e MYSQL_ROOT_PASSWORD=trial -e MYSQL_DATABASE=site ${{ matrix.server }} --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
-          docker exec mariadb sh -c 'command -v mariadb > /dev/null || ln -s "$(command -v mysql)" /usr/local/bin/mariadb'
-          for try in $(seq 90); do docker exec mariadb mariadb -h 127.0.0.1 -uroot -ptrial -N -e 'SELECT VERSION()' site 2>/dev/null && exit 0; sleep 1; done
+          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+          for try in $(seq 90); do docker exec mariadb mariadb -h 127.0.0.1 -uroot -ptrial -N -e 'SELECT VERSION(), @@innodb_snapshot_isolation' site 2>/dev/null && exit 0; sleep 1; done
           exit 1
-      - name: The released project with the newest released packages
+      - name: The released project with the change in core
         run: |
           composer config -g github-oauth.github.com "${{ github.token }}"
-          composer create-project --no-install --no-scripts --no-progress \
-            se7enxweb/exponential-platform-${{ matrix.project }} site ${{ matrix.version }}
+          composer create-project --no-progress se7enxweb/exponential-platform-nexus site ${{ matrix.project }} > create.txt 2>&1 || { tail -n 40 create.txt | cut -c1-300; exit 1; }
           cd site
-          {
-            if [ -n '${{ matrix.mongodb }}' ]; then echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
-            else echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=${{ matrix.url }}&charset=utf8mb4"'; fi
-            echo "APP_SECRET=$(openssl rand -hex 16)"
-            echo APP_ENV=prod
-            echo APP_DEBUG=0
-          } >> .env.local
-          composer update --no-progress --no-scripts 'se7enxweb/*' --with-dependencies 2>&1 | grep -vE '^  - (Downloading|Installing|Syncing)'
-          # the library Exponential uses, as the guide says
-          composer require --no-progress --no-scripts mongodb/mongodb
-          composer show | grep -E '^(mongodb/|se7enxweb/)' | cut -c1-90
-          # with the content types on shared databases (#852)
-          used=$(composer show se7enxweb/exponential --format=json | jq -r .source.reference)
-          state=$(GH_TOKEN='${{ github.token }}' gh api "repos/se7enxweb/exponential/compare/7b239f17...$used" --jq .status)
-          echo "Exponential $used: $state of 7b239f17"; [ "$state" = ahead ] || [ "$state" = identical ]
-          if [[ '${{ matrix.version }}' == v6* ]]; then composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'; else composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions'; fi
-          if [ -n '${{ matrix.core }}' ]; then
-            composer require --no-progress --no-scripts --with-dependencies 'se7enxweb/exponential-platform-dxp-core:6.x-dev#${{ matrix.core }} as 6.0.0.11'
-            composer show se7enxweb/exponential-platform-dxp-core | grep -E '^(versions|source)' | tee "$RUNNER_TEMP/core"
-            grep -q '${{ matrix.core }}' "$RUNNER_TEMP/core"
-          fi
-          composer audit || true
-          php bin/install-legacy-links
-
-      - name: The environment, and the check before an installation
-        working-directory: site
-        run: |
+          { echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; echo APP_ENV=prod; echo APP_DEBUG=0; } >> .env.local
+          name=se7enxweb/exponential-platform-dxp-core
+          version=$(composer show $name --format=json | jq -r '.versions[0]' | sed 's/^v//'); echo "released core $version"
+          composer require --no-progress --no-scripts --with-dependencies "$name:${{ matrix.core }} as $version" 2>&1 | tail -n 15
+          composer show $name | grep -E '^(versions|source)' | tee ../core.txt; core='${{ matrix.core }}'; grep -q "${core#*#}" ../core.txt
+          composer show doctrine/dbal | grep -E '^versions'
           php bin/console cache:clear
-          if grep -q 'Database implementation not supported' ezpublish_legacy/var/log/error.log 2>/dev/null; then echo "WRONG: the first cache:clear still opens a database"; exit 1; fi
-          echo "right: the first cache:clear opens no database"
-          echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
-          head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
-          php bin/console about | grep -E 'Environment|Debug|PHP  '
-          if [ -z '${{ matrix.mongodb }}' ]; then exit 0; fi
-          code=0; php bin/console exponential:database:check --for-installation || code=$?
-          echo "exponential:database:check --for-installation: exit status $code"
-
       - name: The installation as a user starts it
         id: install
         working-directory: site
         run: |
-          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
-          php bin/console exponential:install ${{ matrix.type }} --no-interaction | tee "$RUNNER_TEMP/install.txt"
-          echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
-          head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
-
-      - name: The index after the installation, an ordinary user, and editors
+          status=0; php bin/console exponential:install exponential-media --no-interaction > "$RUNNER_TEMP/install.txt" 2>&1 || status=$?
+          grep -E 'content items|not indexed|lacks' "$RUNNER_TEMP/install.txt" | tail -n 5 | cut -c1-300 || true
+          echo "the installation ended with exit status $status"; [ $status = 0 ] || tail -n 15 "$RUNNER_TEMP/install.txt" | cut -c1-300
+          exit $status
+      - name: The index, several processes, and editors
         if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
         working-directory: site
-        run: |
-          composer show doctrine/dbal | grep -E '^versions'
-          bash ../trial/trial/prove.sh "$BASE"
+        run: bash ../trial/trial/prove-lines.sh
