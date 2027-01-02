@@ -18,6 +18,11 @@ $kernel->boot();
 /** @var Repository $repository */
 $repository = $kernel->getContainer()->get('ezpublish.api.repository');
 $repository->getPermissionResolver()->setCurrentUserReference($repository->getUserService()->loadUserByLogin('admin'));
+// Exponential's handler would only say that something unexpected has happened
+set_exception_handler(static function (Throwable $e): void {
+    echo 'WRONG: ', $e::class, ': ', $e->getMessage(), ' in ', $e->getFile(), ':', $e->getLine(), "\n";
+    exit(1);
+});
 $remote = 'production-trial';
 $word = 'Quokkaberry';
 $search = static function () use ($repository, $word): array {
@@ -35,6 +40,15 @@ $check = static function (bool $right, string $what): void {
     }
 };
 $contents = $repository->getContentService();
+/** The step itself, so that no handler installed meanwhile hides a fault */
+$run = static function (callable $step): void {
+    try {
+        $step();
+    } catch (Throwable $e) {
+        echo 'WRONG: ', $e::class, ': ', $e->getMessage(), ' in ', $e->getFile(), ':', $e->getLine(), "\n";
+        exit(1);
+    }
+};
 if ($step === 'create') {
     $check($search() === ['text' => 0, 'name' => 0], 'the word is not in the site before');
     // Each project has types of its own: one that needs nothing but lines of text
@@ -81,7 +95,17 @@ if ($step === 'create') {
     $content = $contents->loadContentByRemoteId($remote);
     $check($content->versionInfo->versionNo === 2 && $content->getName() === $word . ' second', 'version 2 is published: ' . $content->getName());
     $location = $repository->getLocationService()->loadLocation($content->contentInfo->mainLocationId);
-    echo 'address ', $repository->getURLAliasService()->reverseLookup($location)->path, "\n";
+    // This script has no siteaccess, so no list of languages: the address is asked for in the language of the content
+    $run(static function () use ($repository, $location, $content): void {
+        $language = $content->contentInfo->mainLanguageCode;
+        $given = $repository->getURLAliasService()->listLocationAliases($location, false, null, true);
+        echo 'language ', $language, ', always available: ', var_export($content->contentInfo->alwaysAvailable, true), ', addresses: ';
+        foreach ($given as $alias) {
+            echo $alias->path, ' (', implode(' ', $alias->languageCodes), ') ';
+        }
+        $path = $repository->getURLAliasService()->reverseLookup($location, null, null, [$language])->path;
+        echo "\naddress ", $path, "\n";
+    });
 } else {
     $contents->deleteContent($contents->loadContentInfoByRemoteId($remote));
     try {

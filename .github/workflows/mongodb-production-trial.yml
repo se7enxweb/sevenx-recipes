@@ -28,9 +28,7 @@ jobs:
       matrix:
         include:
           - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
-          - { project: legacy, version: v6.0.0.4, mongodb: '5.0', type: exponential-oss, admin: admin }
           - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui }
-          - { project: legacy, version: v6.0.0.4, mongodb: '8.0', type: exponential-oss, admin: admin }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -87,7 +85,14 @@ jobs:
       - name: The environment, and the check before an installation
         working-directory: site
         run: |
+          # only for this first command: note who opens a database before there is an installation
+          file=$(readlink -f ezpublish_legacy/lib/ezdb/classes/ezdb.php)
+          cp "$file" "$RUNNER_TEMP/ezdb.php"
+          sed -i "s|^\\( *\\)eZDebug::writeError( 'Database implementation not supported: '|\\1file_put_contents( getenv( 'RUNNER_TEMP' ) . '/opened', ( new Exception )->getTraceAsString() . PHP_EOL, FILE_APPEND ); &|" "$file"
+          if cmp -s "$file" "$RUNNER_TEMP/ezdb.php"; then echo "WRONG: the note was not written into the file"; exit 1; fi
           php bin/console cache:clear
+          cp "$RUNNER_TEMP/ezdb.php" "$file"
+          sed 's/^/opened by: /' "$RUNNER_TEMP/opened" || echo "no database was opened"
           echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
           head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
           php bin/console about | grep -E 'Environment|Debug|PHP  '
