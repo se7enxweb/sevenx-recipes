@@ -12,12 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{t: legacy, l: 2G, n: '24'}, {t: legacy, l: 128M, n: '24'}, {t: nexus, l: 2G, n: '18'}]
+        j: [{t: legacy, l: 2G, n: '24'}, {t: legacy, l: 128M, n: '24'}, {t: nexus, l: 2G, n: '18'}, {t: legacy, l: new, n: '24'}, {t: nexus, l: new, n: '18'}]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
         with: {repository: se7enxweb/exponential-platform-legacy, ref: 5.x, path: src, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: 3a878b9d6f91bd1fa57f804793bda681df29230b, path: src12, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
       - uses: actions/setup-node@v4
