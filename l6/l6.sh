@@ -13,7 +13,7 @@ early(){ [ $M = final ] && return 0; [ $M = early ] && composer config repositor
   [ $T = nexus ] || return 0; composer config repositories.msd "{\"type\":\"path\",\"url\":\"$W/msd\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/media-site-data\":\"4.0.0.2\"}}}"; composer config repositories.sib "{\"type\":\"path\",\"url\":\"$W/sib\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/site-installer-bundle\":\"5.0.0.1\"}}}"; }
 cp composer.json "$O/composer.json"; cp composer.lock "$O/before.lock"; early
 P="se7enxweb/exponential-platform-dxp-core se7enxweb/fieldtype-richtext se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/layouts-core se7enxweb/layouts-ibexa se7enxweb/exponential se7enxweb/exponential-velocity se7enxweb/bcwebsitestatistics se7enxweb/eztags se7enxweb/sevenx-themes-react lcobucci/jwt se7enxweb/exponential-platform-custom-tags-bundle se7enxweb/ezplatform-xmltext-fieldtype"
-[ $T = nexus ] && P="$P se7enxweb/media-site-data netgen/media-site-data se7enxweb/site-installer-bundle se7enxweb/ibexa-site-api"
+[ $T = nexus ] && P="$P se7enxweb/media-site-data netgen/media-site-data se7enxweb/site-installer-bundle se7enxweb/ibexa-site-api se7enxweb/information-collection-bundle"
 must composer update $P --minimal-changes --with-dependencies --no-install --no-scripts --no-progress --no-ansi; grep -E '^  - ' "$O/x" | sort -u | cut -c1-170
 must composer validate --no-check-publish --no-ansi; must composer audit --locked --abandoned=ignore --no-ansi; grep -iE 'advisor' "$O/x"
 python3 -I - "$O/before.lock" composer.lock <<'P'

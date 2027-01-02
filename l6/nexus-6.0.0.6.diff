@@ -43,21 +43,26 @@ index 8f0917d..b6f6cef 100644
      runs-on: ubuntu-latest
      timeout-minutes: 60
 diff --git a/composer.json b/composer.json
-index e73de00..9e0ad43 100644
+index e73de00..a46f101 100644
 --- a/composer.json
 +++ b/composer.json
-@@ -41,9 +41,9 @@
+@@ -41,12 +41,12 @@
          "sentry/sentry-symfony": "^5.10",
          "twig/intl-extra": "^3.24",
          "se7enxweb/ibexa-migration-bundle2": "^4.0.0",
 -        "netgen/media-site-data": "^4.0",
-+        "se7enxweb/media-site-data": "^4.0.0.2",
-         "se7enxweb/site-bundle": "^6.0.0",
+-        "se7enxweb/site-bundle": "^6.0.0",
 -        "se7enxweb/site-installer-bundle": "^5.0.0",
++        "se7enxweb/media-site-data": "^4.0.0.2",
++        "se7enxweb/site-bundle": "^6.0.5",
 +        "se7enxweb/site-installer-bundle": "^5.0.0.1",
          "se7enxweb/ibexa-site-api": "^8.0.0",
          "se7enxweb/ibexa-search-extra": "^5.0.0",
-         "se7enxweb/information-collection-bundle": "^5.0.0",
+-        "se7enxweb/information-collection-bundle": "^5.0.0",
++        "se7enxweb/information-collection-bundle": "^5.0.5",
+         "se7enxweb/ibexa-fieldtype-enhanced-link": "^3.0.0",
+         "se7enxweb/ibexa-admin-ui-extra": "^3.0.0",
+         "se7enxweb/toolbar": "^3.0.0",
 @@ -59,7 +59,8 @@
          "se7enxweb/layouts-ibexa-tags-query": "^3.0.0",
          "se7enxweb/tagsbundle": "^7.0.0",
