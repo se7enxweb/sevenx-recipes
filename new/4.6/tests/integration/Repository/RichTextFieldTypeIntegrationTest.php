@@ -849,8 +849,11 @@ EOT;
             $draft->getVersionInfo()->versionNo
         );
 
+        $stored = $content->getFieldValue('data');
+        self::assertInstanceOf(RichTextValue::class, $stored);
+
         $values = [];
-        foreach ($content->getFieldValue('data')->xml->getElementsByTagName('ezvalue') as $value) {
+        foreach ($stored->xml->getElementsByTagName('ezvalue') as $value) {
             $values[$value->getAttribute('key')] = $value->textContent;
         }
         self::assertSame(
