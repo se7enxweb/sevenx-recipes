@@ -1,6 +1,6 @@
 <?php
 
-/** Creates, publishes, finds and removes an article-like item through the repository: content.php <project> create|lookup|remove */
+/** Creates, publishes, finds and removes an article-like item through the repository: content.php <project> create|lookup|remove [site|root] */
 declare(strict_types=1);
 
 use App\Kernel;
@@ -14,6 +14,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Dotenv\Dotenv;
 
 [, $project, $step] = $argv;
+$place = $argv[3] ?? 'site';
 require $project . '/vendor/autoload.php';
 (new Dotenv())->bootEnv($project . '/.env');
 $kernel = new Kernel((string)$_SERVER['APP_ENV'], false);
@@ -35,7 +36,7 @@ if ($step === 'lookup') {
     exit(0);
 }
 // Everything else as a command of the console, which chooses the siteaccess as for every command of a site
-$work = static function () use ($kernel, $step): int {
+$work = static function () use ($kernel, $step, $place): int {
     /** @var Repository $repository */
     $repository = $kernel->getContainer()->get('ezpublish.api.repository');
     $repository->getPermissionResolver()->setCurrentUserReference($repository->getUserService()->loadUserByLogin('admin'));
@@ -87,7 +88,11 @@ $work = static function () use ($kernel, $step): int {
                 $struct->setField($field->identifier, $word . ' first');
             }
         }
-        $draft = $contents->createContent($struct, [$repository->getLocationService()->newLocationCreateStruct(2)]);
+        // below the root of the site, where its own content is; or beside it, where no page of the site is
+        $treeRoot = (int)$kernel->getContainer()->get('ibexa.config.resolver')->getParameter('content.tree_root.location_id');
+        $parent = $place === 'site' ? $treeRoot : 2;
+        echo "root of the site: $treeRoot, the content is created in $parent\n";
+        $draft = $contents->createContent($struct, [$repository->getLocationService()->newLocationCreateStruct($parent)]);
         $contents->publishVersion($draft->versionInfo);
         $check($search() === ['text' => 1, 'name' => 1], 'published, and the search finds it by text and by name');
         $content = $contents->loadContentByRemoteId($remote);
@@ -103,7 +108,9 @@ $work = static function () use ($kernel, $step): int {
         $check($content->versionInfo->versionNo === 2 && $content->getName() === $word . ' second', 'version 2 is published: ' . $content->getName());
         $location = $repository->getLocationService()->loadLocation($content->contentInfo->mainLocationId);
         $path = $repository->getURLAliasService()->reverseLookup($location)->path;
-        echo 'address ', $path, "\n";
+        echo "address in the whole tree: $path\n";
+        // as every template of the site asks for it
+        echo 'address ', $kernel->getContainer()->get('router')->generate('ibexa.url.alias', ['locationId' => $location->id]), "\n";
     } else {
         $contents->deleteContent($contents->loadContentInfoByRemoteId($remote));
         try {

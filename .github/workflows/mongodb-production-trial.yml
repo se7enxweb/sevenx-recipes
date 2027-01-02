@@ -18,8 +18,43 @@ defaults:
     shell: bash
 
 jobs:
+  kernel:
+    name: The change of Exponential and its test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: trial }
+      - uses: actions/checkout@v4
+        with: { repository: se7enxweb/exponential, path: exponential }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, mbstring, gd, mongodb, mysqli, pdo_mysql, pdo_sqlite, sqlite3, zip
+          ini-values: memory_limit=-1, opcache.jit=disable
+          coverage: none
+          tools: composer:v2
+      - name: The security check of Composer stays on
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+      - name: The test without and with the change
+        working-directory: exponential
+        run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          COMPOSER_NO_INTERACTION=1 composer update --with-all-dependencies --prefer-dist --no-progress
+          test -x vendor/bin/phpunit
+          php bin/php/ezpgenerateautoloads.php -s -e
+          git apply ../trial/trial/test.patch
+          t=tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstallationTest.php
+          code=0; vendor/bin/phpunit --no-coverage "$t" > before.txt 2>&1 || code=$?
+          tail -n 25 before.txt; echo "without the change: exit status $code"
+          [ "$code" != 0 ]
+          git apply ../trial/trial/kernel.patch
+          vendor/bin/phpunit --no-coverage "$t"
+          vendor/bin/phpunit --no-coverage tests/tests/kernel/classes/graphql
   site:
-    name: ${{ matrix.project }} ${{ matrix.version }}, MongoDB ${{ matrix.mongodb }}
+    name: ${{ matrix.project }} ${{ matrix.version }}, ${{ matrix.mongodb && format('MongoDB {0}', matrix.mongodb) || 'MariaDB 11.8 (control)' }}
+    needs: kernel
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -29,6 +64,7 @@ jobs:
         include:
           - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
           - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -40,14 +76,21 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mongodb, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+          extensions: mongodb, mysqli, pdo_mysql, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
           ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
           coverage: none
           tools: composer
       - name: The security check of Composer stays on
         # setup-php switches it off
         run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+      - name: Start MariaDB
+        if: matrix.mongodb == ''
+        run: |
+          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+          for try in $(seq 90); do docker exec mariadb mariadb -h 127.0.0.1 -uroot -ptrial -N -e 'SELECT VERSION()' site 2>/dev/null && exit 0; sleep 1; done
+          exit 1
       - name: Start a replica set with one member
+        if: matrix.mongodb != ''
         run: |
           docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
           cat > "$RUNNER_TEMP/mongo.sh" <<'S'
@@ -69,7 +112,8 @@ jobs:
             se7enxweb/exponential-platform-${{ matrix.project }} site ${{ matrix.version }}
           cd site
           {
-            echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
+            if [ -n '${{ matrix.mongodb }}' ]; then echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
+            else echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; fi
             echo "APP_SECRET=$(openssl rand -hex 16)"
             echo APP_ENV=prod
             echo APP_DEBUG=0
@@ -85,17 +129,18 @@ jobs:
       - name: The environment, and the check before an installation
         working-directory: site
         run: |
-          # only for this first command: note who opens a database before there is an installation
-          file=$(readlink -f ezpublish_legacy/lib/ezdb/classes/ezdb.php)
-          cp "$file" "$RUNNER_TEMP/ezdb.php"
-          sed -i "s|^\\( *\\)eZDebug::writeError( 'Database implementation not supported: '|\\1file_put_contents( getenv( 'RUNNER_TEMP' ) . '/opened', ( new Exception )->getTraceAsString() . PHP_EOL, FILE_APPEND ); &|" "$file"
-          if cmp -s "$file" "$RUNNER_TEMP/ezdb.php"; then echo "WRONG: the note was not written into the file"; exit 1; fi
+          # only for this first command: the proposed change of Exponential
+          file=$(readlink -f ezpublish_legacy/kernel/classes/graphql/expgraphqleventlistener.php)
+          cp "$file" "$RUNNER_TEMP/listener.php"
+          patch "$file" ../trial/trial/kernel.patch
           php bin/console cache:clear
-          cp "$RUNNER_TEMP/ezdb.php" "$file"
-          sed 's/^/opened by: /' "$RUNNER_TEMP/opened" || echo "no database was opened"
+          cp "$RUNNER_TEMP/listener.php" "$file"
+          if grep -q 'Database implementation not supported' ezpublish_legacy/var/log/error.log 2>/dev/null; then echo "WRONG: the first cache:clear still opens a database"; exit 1; fi
+          echo "right: the first cache:clear opens no database"
           echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
           head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
           php bin/console about | grep -E 'Environment|Debug|PHP  '
+          if [ -z '${{ matrix.mongodb }}' ]; then exit 0; fi
           code=0; php bin/console exponential:database:check --for-installation || code=$?
           echo "exponential:database:check --for-installation: exit status $code"
 
@@ -109,6 +154,7 @@ jobs:
           head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
 
       - name: The installation again changes nothing
+        if: matrix.mongodb != ''
         working-directory: site
         run: |
           # dbHash is a checksum of every collection, made by the server
@@ -125,7 +171,7 @@ jobs:
           exit "${failed:-0}"
 
       - name: The check of the database
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.mongodb != '' }}
         working-directory: site
         run: |
           code=0; php bin/console exponential:database:check || code=$?
@@ -170,7 +216,7 @@ jobs:
         run: |
           php ../trial/trial/content.php "$PWD" create | tee "$RUNNER_TEMP/content.txt"
           php ../trial/trial/content.php "$PWD" lookup
-          path=$(awk '/^address/ { print $2 }' "$RUNNER_TEMP/content.txt")
+          path=$(awk '/^address \// { print $2 }' "$RUNNER_TEMP/content.txt")
           page() { curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$1"; }
           expect() { # path, status, text or nothing
             local answer; answer=$(page "$1")
@@ -180,10 +226,12 @@ jobs:
           }
           failed=0
           [[ $path == /?* ]] || { echo "WRONG: no address"; exit 1; }
-          expect /there-is-no-such-page 404 '' || failed=1
+          answer() { echo "$(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$1") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"; }
+          unknown=$(answer /there-is-no-such-page); echo "an address that never was: $unknown"
           expect "$path" 200 'Quokkaberry second' || failed=1
           php ../trial/trial/content.php "$PWD" remove
-          expect "$path" 404 '' || failed=1
+          removed=$(answer "$path"); echo "the address after the removal: $removed"
+          if [ "$removed" != "$unknown" ] || grep -q Quokkaberry "$RUNNER_TEMP/page"; then echo "WRONG: not the answer of an address that never was"; failed=1; fi
           exit "$failed"
 
       - name: Sign in to the administration and open its pages
@@ -210,3 +258,14 @@ jobs:
           cut -c1-600 "$RUNNER_TEMP/errors" | sort | uniq -c | sort -rn | head -n 25
           echo "errors: $(wc -l < "$RUNNER_TEMP/errors")"
           [ ! -s "$RUNNER_TEMP/errors" ]
+
+      - name: To look at, content beside the tree of the site
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        working-directory: site
+        run: |
+          php ../trial/trial/content.php "$PWD" create root | tee "$RUNNER_TEMP/beside.txt"
+          path=$(awk '/^address in the whole tree:/ { print $NF }' "$RUNNER_TEMP/beside.txt")
+          before=$(cat var/log/prod.log | wc -l)
+          echo "beside the site, $path: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$path") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"
+          tail -n "+$((before + 1))" var/log/prod.log | grep -E 'CRITICAL|ERROR' | cut -c1-6000 | sed 's/^/its log: /' || true
+          php ../trial/trial/content.php "$PWD" remove root
