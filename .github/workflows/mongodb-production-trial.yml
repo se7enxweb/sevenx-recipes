@@ -91,7 +91,7 @@ jobs:
           used=$(composer show se7enxweb/exponential --format=json | jq -r .source.reference)
           state=$(GH_TOKEN='${{ github.token }}' gh api "repos/se7enxweb/exponential/compare/7b239f17...$used" --jq .status)
           echo "Exponential $used: $state of 7b239f17"; [ "$state" = ahead ] || [ "$state" = identical ]
-          if [[ '${{ matrix.version }}' == v6* ]]; then composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'; else composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions'; fi
+          if [[ '${{ matrix.version }}' == v6* ]]; then composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.12"'; else composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions'; fi
           if [ -n '${{ matrix.core }}' ]; then
             composer require --no-progress --no-scripts --with-dependencies 'se7enxweb/exponential-platform-dxp-core:6.x-dev#${{ matrix.core }} as 6.0.0.11'
             composer show se7enxweb/exponential-platform-dxp-core | grep -E '^(versions|source)' | tee "$RUNNER_TEMP/core"
@@ -254,10 +254,10 @@ jobs:
           grep -v '^PASS' "$RUNNER_TEMP/fields1" | cut -c1-400 | sed 's/^/field types before: /' || true
           for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done
           php ../trial/trial/tags.php "$PWD" 2>&1 | grep -v Deprecated | tail -n 1 | cut -c1-300 | sed "s/^/tags before: /" || true
-          patch -p1 -d vendor/se7enxweb/exponential-platform-dxp-core < ../trial/trial/placeholders.patch || failed=1
           php bin/console cache:clear > /dev/null
           product after > "$RUNNER_TEMP/product2"; cat "$RUNNER_TEMP/product2"
-          if grep -q ': 500,' "$RUNNER_TEMP/product1" && ! grep -q ': 500,' "$RUNNER_TEMP/product2" && grep -qE ': 200, lines with its name: [1-9]' "$RUNNER_TEMP/product2" && ! grep -qE 'stored options: [1-9]' "$RUNNER_TEMP/product2"; then echo "right: the product ended with an error and has a page now"; else echo "WRONG: the product"; failed=1; fi
+          # 6.0.0.12 has the placeholders, so the product has a page from the start, without its options
+          for n in 1 2; do if [ -s "$RUNNER_TEMP/product$n" ] && ! grep -q ': 500,' "$RUNNER_TEMP/product$n" && grep -qE ': 200, lines with its name: [1-9]' "$RUNNER_TEMP/product$n" && ! grep -qE 'stored options: [1-9]' "$RUNNER_TEMP/product$n"; then echo "right: the product has a page ($n)"; else echo "WRONG: the product ($n)"; failed=1; fi; done
           # without debug a container is not built again by itself
           mv var/cache/test "$RUNNER_TEMP/cache-test"
           tags=0; php ../trial/trial/tags.php "$PWD" > "$RUNNER_TEMP/tags.txt" 2>&1 || tags=1; grep -v Deprecated "$RUNNER_TEMP/tags.txt" | tail -n 1 | cut -c1-300 | sed "s/^/tags after: /" || true
