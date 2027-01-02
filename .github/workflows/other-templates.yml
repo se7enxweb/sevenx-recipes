@@ -14,17 +14,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {k: legacy, v: v5.0.3.17, p: ezplatform-xmltext-fieldtype, n: v5.0.6, php: '8.3'}
-          - {k: legacy, v: v4.6.23.18, p: ezplatform-xmltext-fieldtype, n: v4.0.2, php: '8.3'}
-          - {k: legacy, v: v6.0.0.4, p: ezplatform-xmltext-fieldtype, n: v6.0.2, php: '8.4'}
-          - {k: nexus, v: v1.2.0.18, p: ibexa-xmltext-fieldtype, n: 3.0.0.3, php: '8.2'}
-          - {k: nexus, v: v1.1.0.22, p: ezplatform-xmltext-fieldtype, n: v2.0.5, php: '8.0'}
-          - {k: nexus, v: v2.5.0.14, p: ezplatform-xmltext-fieldtype, n: v1.9.5, php: '8.0'}
-          - {k: nexus, v: v1.0.0.0.3, p: ezplatform-xmltext-fieldtype, n: v1.9.5, php: '7.4'}
+          - {k: legacy, v: v5.0.3.17, p: ezplatform-xmltext-fieldtype, n: v5.0.6, php: '8.3', c: 7e6f5eb0114c4d7e597eecba0835f458472c15c8}
+          - {k: legacy, v: v5.0.3.18, p: ezplatform-xmltext-fieldtype, n: v5.0.6, php: '8.3', c: 7e6f5eb0114c4d7e597eecba0835f458472c15c8}
+          - {k: legacy, v: v4.6.23.18, p: ezplatform-xmltext-fieldtype, n: v4.0.2, php: '8.3', c: 790f67e17d6e3aa411f2baacafb187f584ab373b, o: v4.0.1}
+          - {k: nexus, v: v2.5.0.14, p: ezplatform-xmltext-fieldtype, n: v1.9.5, php: '8.1', c: f09a97e4dd6cdae529730fa5cdfefb1017830d7e}
+          - {k: nexus, v: 1.0.0.19, p: ezplatform-xmltext-fieldtype, n: v1.9.5, php: '8.1', c: f09a97e4dd6cdae529730fa5cdfefb1017830d7e}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - run: bash trial/conv/upd.sh ${{ matrix.k }} ${{ matrix.v }} ${{ matrix.p }} ${{ matrix.n }}
+      - run: bash trial/conv/upd.sh ${{ matrix.k }} ${{ matrix.v }} ${{ matrix.p }} ${{ matrix.n }} ${{ matrix.c }} ${{ matrix.o }}
         env: {COMPOSER_NO_AUDIT: '0'}
