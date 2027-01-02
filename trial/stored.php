@@ -1,0 +1,6 @@
+<?php // stored.php <content id> show|draft: the rich texts of the published version, or a new draft (prints its number)
+error_reporting(0); ini_set('display_errors', '0'); [, $id, $what] = $argv; $d = getcwd(); require $d . '/vendor/autoload.php';
+if (is_file($d . '/app/AppKernel.php')) { require_once $d . '/app/AppKernel.php'; $k = new AppKernel('dev', true); } else { (new Symfony\Component\Dotenv\Dotenv())->bootEnv($d . '/.env'); $k = new App\Kernel($_SERVER['APP_ENV'], (bool)$_SERVER['APP_DEBUG']); }
+$k->boot(); $c = $k->getContainer(); $r = $c->has('ezpublish.api.repository') ? $c->get('ezpublish.api.repository') : $c->get('ibexa.api.repository');
+echo $r->sudo(static function ($r) use ($id, $what) { $s = $r->getContentService(); if ($what === 'draft') { $r->getPermissionResolver()->setCurrentUserReference($r->getUserService()->loadUserByLogin('admin')); return $s->createContentDraft($s->loadContentInfo((int)$id))->versionInfo->versionNo . "\n"; }
+    $t = ''; foreach ($s->loadContent((int)$id)->getFields() as $f) { if (is_object($f->value) && isset($f->value->xml) && $f->value->xml instanceof DOMDocument) { $t .= $f->fieldDefIdentifier . ': ' . $f->value->xml->saveXML() . "\n"; } } return $t; });
