@@ -1,35 +1,49 @@
-name: Editor change, tests and format
+name: The conversion to rich text keeps all content
 on:
   push:
     branches: [other-templates-trial]
-concurrency:
-  group: other-templates
-  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
-  line:
-    name: Line ${{ matrix.b }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
+  tests:
+    name: Tests, ${{ matrix.b }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {b: '4.6', php: '8.3', node: '20'}
-          - {b: 'main', php: '8.3', node: '24'}
-          - {b: '6.x', php: '8.5', node: '24'}
+          - {b: 1.9.x, php: '7.4'}
+          - {b: 2.x, php: '8.0'}
+          - {b: 4.x, php: '7.4'}
+          - {b: 4.x, php: '8.5'}
+          - {b: 5.x, php: '8.3'}
+          - {b: 6.x, php: '8.4'}
+          - {b: n12, php: '8.3'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/fieldtype-richtext, ref: 'list-item-blocks-${{ matrix.b }}', path: r}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', extensions: 'pdo_sqlite, gd, intl, xsl', coverage: none, ini-values: 'memory_limit=-1', tools: 'composer:v2'}
-      - uses: actions/setup-node@v4
-        with: {node-version: '${{ matrix.node }}'}
-      - run: bash trial/run.sh ${{ matrix.b }}
-        env: {COMPOSER_NO_AUDIT: 0, GITHUB_TOKEN: '${{ github.token }}'}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: 'script-${{ matrix.b }}', path: script.diff, if-no-files-found: ignore}
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC', tools: composer}
+      - run: bash trial/conv/tests.sh ${{ matrix.b }}
+        env: {COMPOSER_NO_AUDIT: '0'}
+  command:
+    name: Command, Legacy ${{ matrix.v }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {v: v4.6.23.18, b: 4.x, php: '8.3'}
+          - {v: v5.0.3.17, b: 5.x, php: '8.3'}
+          - {v: v6.0.0.4, b: 6.x, php: '8.4'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - run: bash trial/conv/space.sh ${{ matrix.v }} ${{ matrix.b }}
+        env: {COMPOSER_NO_AUDIT: '0'}
