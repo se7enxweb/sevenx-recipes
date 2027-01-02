@@ -1,0 +1,125 @@
+name: The next versions of the templates, with the corrected rich text package
+on:
+  push:
+    branches: [next-template-versions-trial]
+permissions:
+  contents: read
+jobs:
+  lock:
+    name: lock ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', c: '^5.0.11.3', php: '8.4'}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', c: '^6.0.0.4', php: '8.5'}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', c: '^6.0.0.4', php: '8.5'}
+          - {n: nexus-1.2.0.x, t: exponential-platform-nexus, b: '1.2.0.x', c: '^4.6.33.5', php: '8.2'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1', tools: composer}
+      - env: {COMPOSER_NO_AUDIT: '0', COMPOSER_NO_INTERACTION: '1'}
+        run: bash trial/core/rt.sh ${{ matrix.n }} '${{ matrix.c }}'
+      - uses: actions/upload-artifact@v4
+        with: {name: 'change ${{ matrix.n }}', path: out}
+  plain:
+    name: the command of the note, ${{ matrix.n }}, ${{ matrix.m }}, PHP ${{ matrix.php }}
+    needs: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: legacy-5.x, m: new, t: exponential-platform-legacy, b: '5.x', v: '5.0.3.18', d: legacy-5.x, w: exponential-oss, php: '8.4', p: ''}
+          - {n: legacy-5.x, m: update, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', d: '-', w: exponential-oss, php: '8.4', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential se7enxweb/fieldtype-richtext se7enxweb/bcwebsitestatistics lcobucci/jwt'}
+          - {n: legacy-6.x, m: new, t: exponential-platform-legacy, b: '6.x', v: '6.0.0.5', d: legacy-6.x, w: exponential-oss, php: '8.5', p: ''}
+          - {n: legacy-6.x, m: update, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', d: '-', w: exponential-oss, php: '8.5', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential se7enxweb/fieldtype-richtext se7enxweb/bcwebsitestatistics lcobucci/jwt se7enxweb/layouts-core'}
+          - {n: nexus-6.x, m: new, t: exponential-platform-nexus, b: '6.x', v: '6.0.0.6', d: nexus-6.x, w: exponential-media, php: '8.5', p: ''}
+          - {n: nexus-6.x, m: update, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', d: '-', w: exponential-media, php: '8.5', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential se7enxweb/fieldtype-richtext se7enxweb/bcwebsitestatistics lcobucci/jwt'}
+          - {n: nexus-1.2.0.x, m: new, t: exponential-platform-nexus, b: '1.2.0.x', v: '1.2.0.19', d: nexus-1.2.0.x, w: exponential-media, php: '8.4', p: ''}
+          - {n: nexus-1.2.0.x, m: update, t: exponential-platform-nexus, b: '1.2.0.x', v: 'v1.2.0.18', d: '-', w: exponential-media, php: '8.4', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/core-persistence se7enxweb/fieldtype-richtext se7enxweb/richtext-datatype-bundle se7enxweb/i18n se7enxweb/rest se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/bcwebsitestatistics se7enxweb/synergy se7enxweb/jwt'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'change *', path: trial/core, merge-multiple: true}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - run: |
+          f=$(php --ini | sed -n 's/^Loaded Configuration File: *//p' | tr -d '"'); sudo sed -i 's/^;* *memory_limit *=.*/memory_limit = 2G/' "$f"
+          php -r 'echo "memory_limit ", ini_get("memory_limit"), "\n"; exit(ini_get("memory_limit") === "2G" ? 0 : 1);' || { echo '::error::the php.ini does not count'; exit 1; }
+          bash trial/core/plain.sh ${{ matrix.m }} ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.d }} ${{ matrix.w }} '${{ matrix.p }}'
+  pages:
+    name: ${{ matrix.n }}, ${{ matrix.m }}, ${{ matrix.db }}
+    needs: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: sqlite}
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: mysql}
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: postgresql}
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: sqlite}
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: mysql}
+          - {n: legacy-5.x, t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: postgresql}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: sqlite}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: mysql}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: postgresql}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: sqlite}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: mysql}
+          - {n: legacy-6.x, t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: postgresql}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: sqlite}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: mysql}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: postgresql}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: sqlite}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: mysql}
+          - {n: nexus-6.x, t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: postgresql}
+          - {n: nexus-1.2.0.x, t: exponential-platform-nexus, b: '1.2.0.x', v: 'v1.2.0.18', w: exponential-media, a: /adminui, php: '8.4', node: '18', m: update, db: sqlite}
+          - {n: nexus-1.2.0.x, t: exponential-platform-nexus, b: '1.2.0.x', v: 'v1.2.0.18', w: exponential-media, a: /adminui, php: '8.4', node: '18', m: update, db: mysql}
+          - {n: nexus-1.2.0.x, t: exponential-platform-nexus, b: '1.2.0.x', v: 'v1.2.0.18', w: exponential-media, a: /adminui, php: '8.4', node: '18', m: update, db: postgresql}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'change *', path: trial/core, merge-multiple: true}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: "${{ matrix.node || '24' }}"}
+      - name: A browser
+        run: |
+          corepack enable || npm install -g yarn
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          npx playwright --version
+      - name: The database server
+        if: matrix.db != 'sqlite'
+        run: |
+          if [ ${{ matrix.db }} = mysql ]; then
+            docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
+            for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
+          else
+            docker run -d --name database -p 5432:5432 -e POSTGRES_USER=exponential -e POSTGRES_PASSWORD=exponential -e POSTGRES_DB=exponential postgres:16 > /dev/null
+            for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
+          fi
+          exit 1
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/nl.sh ${{ matrix.m }} ${{ matrix.db }} ${{ matrix.t }} ${{ matrix.b }} ${{ matrix.v }} ${{ matrix.w }} ${{ matrix.a }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'pictures ${{ matrix.n }} ${{ matrix.m }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
