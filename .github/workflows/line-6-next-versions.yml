@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         t: [legacy, nexus]
-        m: [new, update]
+        m: [new, update, readme]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
@@ -37,7 +37,7 @@ jobs:
             for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
           fi
           mkdir -p "$RUNNER_TEMP/pw"; (cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null && npm install playwright > /dev/null 2>&1 && npx playwright install --with-deps chromium > /dev/null 2>&1) || echo no browser
-          [ ${{ matrix.m }} = new ] && f=l6 || f=up6; bash trial/l6/$f.sh ${{ matrix.t }} mariadb early
+          case ${{ matrix.m }} in new) bash trial/l6/l6.sh ${{ matrix.t }} mariadb mid;; update) bash trial/l6/up6.sh ${{ matrix.t }} mariadb mid;; readme) bash trial/l6/readme6.sh ${{ matrix.t }} mid;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'lock ${{ matrix.m }} ${{ matrix.t }}', path: out, if-no-files-found: ignore}

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # l6.sh legacy|nexus sqlite|mariadb early|final: the lock of the next version, and a new project made with it
+# mid: core is published, the other two come from their branches
 # early: core, media-site-data and site-installer-bundle come from their branches under the coming version numbers
 set -u; export COMPOSER_NO_AUDIT=0; T=$1 B=$2 M=$3; H=$(cd "$(dirname "$0")"; pwd); W=$GITHUB_WORKSPACE; O=$RUNNER_TEMP/o; mkdir -p "$O" "$W/out" "$HOME/plain"; bad=0
 [ $T = legacy ] && { V=6.0.0.5; I=exponential-oss; A=/admin; } || { V=6.0.0.6; I=exponential-media; A=/adminui; }; N=exponential-platform-$T
@@ -8,10 +9,10 @@ run(){ c=0; /usr/bin/time -f '   peak %M KB' "$@" > "$O/x" 2>&1 < /dev/null || c
 must(){ run "$@"; [ $c = 0 ] || { no "$(echo "$*" | cut -c1-90)"; sed 's/\x1b\[[0-9;]*m//g' "$O/x" | grep -v '^ *$' | tail -40 | cut -c1-300; }; }
 sudo apt-get install -y time > /dev/null 2>&1; php -v | head -1; php -r 'echo "memory_limit ", ini_get("memory_limit"), "\n";'
 cd "$W/src" && git apply "$H/$T-$V.diff" && ok "the changes apply to $(git rev-parse HEAD)" || { no "the changes do not apply"; exit 1; }; python3 -I "$H/settings.py"
-early(){ [ $M = early ] || return 0; composer config repositories.core "{\"type\":\"path\",\"url\":\"$W/core\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/exponential-platform-dxp-core\":\"6.0.0.12\"}}}"
+early(){ [ $M = final ] && return 0; [ $M = early ] && composer config repositories.core "{\"type\":\"path\",\"url\":\"$W/core\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/exponential-platform-dxp-core\":\"6.0.0.12\"}}}"
   [ $T = nexus ] || return 0; composer config repositories.msd "{\"type\":\"path\",\"url\":\"$W/msd\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/media-site-data\":\"4.0.0.2\"}}}"; composer config repositories.sib "{\"type\":\"path\",\"url\":\"$W/sib\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/site-installer-bundle\":\"5.0.0.1\"}}}"; }
 cp composer.json "$O/composer.json"; cp composer.lock "$O/before.lock"; early
-P="se7enxweb/exponential-platform-dxp-core se7enxweb/fieldtype-richtext se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/layouts-core se7enxweb/layouts-ibexa se7enxweb/exponential se7enxweb/exponential-velocity se7enxweb/bcwebsitestatistics se7enxweb/eztags se7enxweb/sevenx-themes-react lcobucci/jwt"
+P="se7enxweb/exponential-platform-dxp-core se7enxweb/fieldtype-richtext se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/layouts-core se7enxweb/layouts-ibexa se7enxweb/exponential se7enxweb/exponential-velocity se7enxweb/bcwebsitestatistics se7enxweb/eztags se7enxweb/sevenx-themes-react lcobucci/jwt se7enxweb/exponential-platform-custom-tags-bundle se7enxweb/ezplatform-xmltext-fieldtype"
 [ $T = nexus ] && P="$P se7enxweb/media-site-data netgen/media-site-data se7enxweb/site-installer-bundle se7enxweb/ibexa-site-api"
 must composer update $P --minimal-changes --with-dependencies --no-install --no-scripts --no-progress --no-ansi; grep -E '^  - ' "$O/x" | sort -u | cut -c1-170
 must composer validate --no-check-publish --no-ansi; must composer audit --locked --abandoned=ignore --no-ansi; grep -iE 'advisor' "$O/x"
@@ -22,7 +23,8 @@ print('#### the table of the note')
 for n in sorted(a|b):
     if a.get(n)!=b.get(n): print(f"| `{n}` | {a.get(n,'not installed')} | {b.get(n,'removed')} |")
 P
-[ $M = final ] && git diff -- composer.lock > "$W/out/$T-$V.lock.diff"
+git diff -- composer.lock > "$W/out/$T-$V.$M.lock.diff"
+[ -z "${STOP:-}" ] || { [ $bad = 0 ]; exit; }
 echo "#### a new project in dev, with the scripts of Composer"; rm -rf .git; cd "$HOME/plain"
 must composer create-project "se7enxweb/$N:6.0.0.999" p --no-interaction --no-ansi --repository "{\"type\":\"path\",\"url\":\"$W/src\",\"options\":{\"symlink\":false,\"versions\":{\"se7enxweb/$N\":\"6.0.0.999\"}}}"; cd p || exit 1
 if [ $B = mariadb ]; then R=$(docker exec db mariadb -N -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' | grep -oE '^[0-9.]+'); docker exec db mariadb -h127.0.0.1 -uroot -proot -e "SELECT VERSION(), @@GLOBAL.innodb_snapshot_isolation" | tail -1; U='mysql://root:root@127.0.0.1:3306/exponential'; X="$U?serverVersion=mariadb-$R&charset=utf8mb4"; else U=sqlite; X='sqlite:///%kernel.project_dir%/var/data.db'; fi
