@@ -21,6 +21,7 @@ final class TrialHeaderSubscriber implements EventSubscriberInterface
         if ($event->isMainRequest()) {
             $attributes = $event->getRequest()->attributes;
             $controller = $attributes->get('_controller');
+            $event->getResponse()->headers->set('X-Trial-Kernel', class_exists(\eZ\Publish\Core\MVC\Legacy\Kernel::class, false) && \eZ\Publish\Core\MVC\Legacy\Kernel::hasInstance() ? 'yes' : 'no');
             $event->getResponse()->headers->set('X-Trial', ($attributes->get('_route') ?? '-') . ' ' . (is_string($controller) ? $controller : '-') . ' ' . ($attributes->get('locationId') ?? '-'));
         }
     }

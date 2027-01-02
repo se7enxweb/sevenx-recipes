@@ -68,7 +68,7 @@ $repository->sudo(static function (Repository $repository) use ($groupsOf, $para
             echo "$siteAccess\ttree\t$path\n";
         }
         foreach (['/', '/content/view/full/2', '/content/view/full/177', '/content/view/full/43', '/content/view/sitemap/2', '/content/download/1/1', '/content/search?SearchText=fitness',
-            '/user/login', '/user/register', '/ezinfo/about', '/trialmodule/hello', '/trialword/forward', '/trialword/moved', '/trialwild/hello', '/trialwildmoved/hello',
+            '/user/login', '/user/register', '/ezinfo/about', '/trialmodule/hello', '/trialword/forward', '/trialword/moved', '/trialoffer', '/trialoffermoved', '/trialwild/hello', '/trialwildmoved/hello',
             '/there-is-no-such-page', '/login'] as $path) {
             echo "$siteAccess\tfixed\t$path\n";
         }

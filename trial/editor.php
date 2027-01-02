@@ -58,6 +58,10 @@ $repository->sudo(static function (Repository $repository) use ($password): void
     $aliases = $repository->getURLAliasService();
     $aliases->createGlobalUrlAlias('module:trialmodule/hello', '/trialword/forward', 'eng-GB', false, true);
     $aliases->createGlobalUrlAlias('module:trialmodule/hello', '/trialword/moved', 'eng-GB', true, true);
+    // and two an editor made for an article of the first site
+    $article = $repository->getLocationService()->loadLocation(177);
+    $aliases->createUrlAlias($article, '/trialoffer', 'eng-GB', false, true);
+    $aliases->createUrlAlias($article, '/trialoffermoved', 'eng-GB', true, true);
     $repository->getURLWildcardService()->create('trialwild/*', 'trialmodule/{1}', false);
     $repository->getURLWildcardService()->create('trialwildmoved/*', 'trialmodule/{1}', true);
     echo "editor in the group $name, roles: ", implode(', ', $roles), "\n";

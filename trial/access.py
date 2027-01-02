@@ -40,7 +40,7 @@ more = ['/content/search?SearchText=fitness', '/search?searchText=fitness', '/co
         '/there-is-no-such-page/below', '/keine-solche-seite-%C3%BC', '/nothing.html', '/trialmodule/hello', '/trialmodule',
         '/Content/view/full/2', '/CONTENT/view/full/2', '/content', '/content/', '/setup/', '/%63ontent/view/full/2', '/there-is-no-such-page/',
         '/There-Is-No-Such-Page', '/%74here-is-no-such-page', '//there-is-no-such-page', '/(offset)/10', '/?x=1', '/fh_eng', '/fh_eng/',
-        '/fh_eng/there-is-no-such-page', '/fh_eng/content/view/full/2', '/trialword/forward', '/TrialWord/Forward', '/trialword/forward/', '/trialword/moved',
+        '/fh_eng/there-is-no-such-page', '/fh_eng/content/view/full/2', '/trialword/forward', '/TrialWord/Forward', '/trialword/forward/', '/trialword/moved', '/trialoffer', '/trialoffermoved',
         '/trialword', '/trialwild/hello', '/trialwildmoved/hello', '/media', '/media/images', '/users', '/users/editors', '/index.php/content/view/full/2'] + pictures + downloads
 for prefix in ('', '/bold_eng', '/bold_ger'):
     editor = session()

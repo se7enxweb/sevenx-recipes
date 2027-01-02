@@ -1,7 +1,7 @@
 <?php
 /** A product with options, as the administration of Exponential stores it. Runs in Exponential: bin/console exponential:legacy:script */
 $cli = eZCLI::instance();
-$script = eZScript::instance( array( 'use-session' => false, 'use-modules' => false, 'use-extensions' => true ) );
+$script = eZScript::instance( array( 'use-session' => false, 'use-modules' => true, 'use-extensions' => true ) );
 $script->startup();
 $script->getOptions();
 $script->initialize();

@@ -1,0 +1,180 @@
+diff --git a/bundle/LegacyMapper/UnknownAddress.php b/bundle/LegacyMapper/UnknownAddress.php
+new file mode 100644
+index 0000000..6d9307a
+--- /dev/null
++++ b/bundle/LegacyMapper/UnknownAddress.php
+@@ -0,0 +1,153 @@
++<?php
++
++/**
++ * @license For full copyright and license information view LICENSE file distributed with this source code.
++ */
++declare(strict_types=1);
++
++namespace eZ\Bundle\EzPublishLegacyBundle\LegacyMapper;
++
++use eZ\Publish\Core\MVC\Legacy\Event\PreBuildKernelEvent;
++use eZ\Publish\Core\MVC\Legacy\LegacyEvents;
++use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
++use Ibexa\Core\MVC\Symfony\SiteAccess;
++use Symfony\Component\EventDispatcher\EventSubscriberInterface;
++use Symfony\Component\HttpFoundation\RequestStack;
++
++/**
++ * An unknown address answers 404 instead of the sign-in page of Exponential.
++ *
++ * What the platform cannot match goes to Exponential, which asks a visitor to sign in (site.ini [SiteAccessSettings]
++ * RequireUserLogin) before it looks whether the address exists. When no module has the name of the first path element,
++ * this name is switched off for the request (site.ini [SiteAccessRules]). Modules answer as before, the rules of the
++ * project stay in force, and the addresses that Exponential translates itself are translated before the rules are read.
++ *
++ * All directories that can hold modules count, also those of inactive extensions. They are read for each such request:
++ * a stored list would hide the modules of an extension that is added later.
++ */
++final class UnknownAddress implements EventSubscriberInterface
++{
++    private const string RULES = 'site.ini/SiteAccessRules/Rules';
++
++    private const string REPOSITORIES = 'module.ini/ModuleSettings/ModuleRepositories';
++
++    public function __construct(
++        private readonly ConfigResolverInterface $configResolver,
++        private readonly RequestStack $requestStack,
++        private readonly string $legacyRootDir
++    ) {
++    }
++
++    public static function getSubscribedEvents(): array
++    {
++        // After the mappers of the bridge (128), and after those of a project with a priority above 32
++        return [
++            LegacyEvents::PRE_BUILD_LEGACY_KERNEL => ['onBuildKernel', 32],
++        ];
++    }
++
++    public function onBuildKernel(PreBuildKernelEvent $event): void
++    {
++        $request = $this->requestStack->getCurrentRequest();
++        if ($request === null || $this->configResolver->getParameter('legacy_mode')) {
++            return;
++        }
++
++        $path = rawurldecode((string)$request->attributes->get('semanticPathinfo', $request->getPathInfo()));
++        $name = explode('/', ltrim($path, '/'), 2)[0];
++        // ";" separates the parts of a rule
++        if ($name === '' || str_contains($name, ';')) {
++            return;
++        }
++
++        $siteAccess = $request->attributes->get('siteaccess');
++        $siteAccessName = $siteAccess instanceof SiteAccess ? $siteAccess->name : '*';
++        if ($this->isModule($name, $siteAccessName, $this->getInjectedRepositories($event))) {
++            return;
++        }
++
++        $parameters = $event->getParameters();
++        $settings = (array)$parameters->get('injected-merge-settings', []);
++        $settings[self::RULES] = [...(array)($settings[self::RULES] ?? []), 'access;disable', 'module;' . $name];
++        $parameters->set('injected-merge-settings', $settings);
++    }
++
++    /**
++     * @param string[] $repositories
++     */
++    private function isModule(string $name, string $siteAccess, array $repositories): bool
++    {
++        foreach ($this->getDirectories($siteAccess, $repositories) as $directory) {
++            if (is_file($this->getPath($directory) . '/' . $name . '/module.php')) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
++    /**
++     * The usual directories come first: the settings files are read only when none of these has the module.
++     *
++     * @param string[] $repositories
++     *
++     * @return iterable<string>
++     */
++    private function getDirectories(string $siteAccess, array $repositories): iterable
++    {
++        yield from ['kernel', 'kernel/private/modules', ...$repositories];
++        yield from $this->getExtensionDirectories('extension');
++        yield from $this->readSetting('module.ini', 'ModuleRepositories', $siteAccess);
++        foreach ($this->readSetting('site.ini', 'ExtensionDirectory', $siteAccess) as $directory) {
++            yield from $this->getExtensionDirectories($directory);
++        }
++    }
++
++    /**
++     * @return string[]
++     */
++    private function getExtensionDirectories(string $directory): array
++    {
++        return glob($this->getPath($directory) . '/*/modules', GLOB_ONLYDIR) ?: [];
++    }
++
++    /**
++     * @return string[] the directories that the project sets in PHP
++     */
++    private function getInjectedRepositories(PreBuildKernelEvent $event): array
++    {
++        $repositories = [];
++        foreach (['injected-settings', 'injected-merge-settings'] as $parameter) {
++            $settings = (array)$event->getParameters()->get($parameter, []);
++            array_push($repositories, ...array_values((array)($settings[self::REPOSITORIES] ?? [])));
++        }
++
++        return $repositories;
++    }
++
++    /**
++     * @return string[] every value the setting has in the settings files for this siteaccess
++     */
++    private function readSetting(string $file, string $setting, string $siteAccess): array
++    {
++        $values = [];
++        foreach (['', 'extension/*/'] as $base) {
++            foreach (['settings/', 'settings/override/', 'settings/siteaccess/' . $siteAccess . '/'] as $directory) {
++                foreach (glob($this->legacyRootDir . '/' . $base . $directory . $file . '*') ?: [] as $path) {
++                    $text = (string)@file_get_contents($path);
++                    if (str_contains($text, $setting)) {
++                        preg_match_all('/^[ \t]*' . $setting . '(?:\[[^\]]*\])?=(.+?)\s*$/m', $text, $matches);
++                        array_push($values, ...$matches[1]);
++                    }
++                }
++            }
++        }
++
++        return array_values(array_unique($values));
++    }
++
++    private function getPath(string $directory): string
++    {
++        return str_starts_with($directory, '/') ? $directory : $this->legacyRootDir . '/' . $directory;
++    }
++}
+diff --git a/bundle/Resources/config/services.yml b/bundle/Resources/config/services.yml
+index 5241cfd..f9dd5e5 100644
+--- a/bundle/Resources/config/services.yml
++++ b/bundle/Resources/config/services.yml
+@@ -236,6 +236,16 @@ services:
+         tags:
+             - { name: kernel.event_subscriber }
+ 
++    ezpublish_legacy.unknown_address_mapper:
++        class: eZ\Bundle\EzPublishLegacyBundle\LegacyMapper\UnknownAddress
++        public: false
++        arguments:
++            - "@ezpublish.config.resolver"
++            - "@request_stack"
++            - "%ezpublish_legacy.root_dir%"
++        tags:
++            - { name: kernel.event_subscriber }
++
+     ezpublish_legacy.legacy_bundles_mapper:
+         class: eZ\Bundle\EzPublishLegacyBundle\LegacyMapper\LegacyBundles
+         public: false
