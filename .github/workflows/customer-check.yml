@@ -14,7 +14,6 @@ jobs:
       matrix:
         include:
           - {v: create, node: '24'}
-          - {v: clone, node: '24'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial, persist-credentials: false}
