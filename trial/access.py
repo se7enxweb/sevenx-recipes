@@ -1,4 +1,4 @@
-"""What a visitor and the administrator get at the same addresses: access.py <base> <file with views>. One line for each, to compare."""
+"""What a visitor and the administrator get at the same addresses: access.py <base> <file with views> <password of the editor>. One line for each, to compare."""
 import html, http.cookiejar, re, sys, urllib.error, urllib.parse, urllib.request
 base = sys.argv[1]
 views = open(sys.argv[2]).read().split()
@@ -37,13 +37,21 @@ downloads = [p for p in re.findall(r'href="(/[^"]*download[^"]*)"', front)][:3]
 print(f'pictures on the front page: {len(pictures)}, downloads: {len(downloads)}')
 more = ['/content/search?SearchText=fitness', '/search?searchText=fitness', '/content/view/full/5/(offset)/10', '/content/versionview/1/1/eng-GB',
         '/content/download/1/1', '/ezjscore/hello', '/ezjscore/call/ezjsctemplate::ezjsc:test', '/ezjscore/run', '/no-module/no-view', '/content/no-view',
-        '/there-is-no-such-page/below', '/index.php/content/view/full/2'] + pictures + downloads
+        '/there-is-no-such-page/below', '/keine-solche-seite-%C3%BC', '/nothing.html', '/trialmodule/hello', '/trialmodule',
+        '/Content/view/full/2', '/CONTENT/view/full/2', '/content', '/content/', '/setup/', '/%63ontent/view/full/2', '/there-is-no-such-page/',
+        '/There-Is-No-Such-Page', '/%74here-is-no-such-page', '//there-is-no-such-page', '/(offset)/10', '/?x=1', '/fh_eng', '/fh_eng/',
+        '/fh_eng/there-is-no-such-page', '/fh_eng/content/view/full/2', '/trialword/forward', '/TrialWord/Forward', '/trialword/forward/', '/trialword/moved',
+        '/trialword', '/trialwild/hello', '/trialwildmoved/hello', '/media', '/media/images', '/users', '/users/editors', '/index.php/content/view/full/2'] + pictures + downloads
 for prefix in ('', '/bold_eng', '/bold_ger'):
-    for path in addresses + more if not prefix else addresses[:10]:
+    editor = session()
+    code, url, text = editor(prefix + '/login')
+    token = re.search(r'name="_csrf_token"[^>]*value="([^"]*)"', text)
+    code, url, text = editor(prefix + '/login_check', {'_username': 'trialeditor', '_password': sys.argv[3], '_csrf_token': token[1] if token else ''}, prefix + '/login')
+    print('editor signed in' if code < 400 and '/login' not in url else f'editor NOT signed in: {code} {url}')
+    for path in addresses + more + views:
         show('visitor', visitor, prefix + path)
-        if not prefix: show('administrator', admin, path)
-for path in views:
-    show('visitor, view', visitor, path)
+        if path not in ('/user/logout', '/user/login', '/login'): show('editor', editor, prefix + path)
+        if not prefix and path in addresses + more: show('administrator', admin, path)
 code, url, text = admin('/logout')
 print('administrator signed out at', urllib.parse.urlsplit(url).path, code)
 for path in ('/setup/info', '/content/dashboard', '/there-is-no-such-page'):

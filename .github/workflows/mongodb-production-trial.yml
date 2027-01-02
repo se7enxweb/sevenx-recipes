@@ -56,16 +56,17 @@ jobs:
     needs: kernel
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
         include:
           - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
-          - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui }
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui }
+          - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui, compare: 'yes' }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, compare: 'yes' }
           - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, core: da0f963134a5540fd7524b6c9b24d31c67599832 }
+          - { project: nexus, version: 1.3.0.22, mongodb: '', type: exponential-media, admin: adminui }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -123,7 +124,7 @@ jobs:
           # the library Exponential uses, as the guide says
           composer require --no-progress --no-scripts mongodb/mongodb
           composer show | grep -E '^(mongodb/|se7enxweb/)' | cut -c1-90
-          composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'
+          if [[ '${{ matrix.version }}' == v6* ]]; then composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'; else composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions'; fi
           if [ -n '${{ matrix.core }}' ]; then
             composer require --no-progress --no-scripts --with-dependencies 'se7enxweb/exponential-platform-dxp-core:6.x-dev#${{ matrix.core }} as 6.0.0.11'
             composer show se7enxweb/exponential-platform-dxp-core | grep -E '^(versions|source)' | tee "$RUNNER_TEMP/core"
@@ -272,8 +273,17 @@ jobs:
           echo "errors: $(wc -l < "$RUNNER_TEMP/errors")"
           [ ! -s "$RUNNER_TEMP/errors" ]
 
-      - name: To look at, content beside the tree of the site
+      - name: To look at, an address nobody knows
         if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        working-directory: site
+        run: |
+          for path in /there-is-no-such-page /bold_eng/there-is-no-such-page /bold_ger/there-is-no-such-page; do
+            echo "unknown in ${{ matrix.version }}: $path: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"
+          done
+          php ../trial/trial/cost.php ezpublish_legacy || true
+
+      - name: To look at, content beside the tree of the site
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' && startsWith(matrix.version, 'v6') }}
         working-directory: site
         run: |
           php ../trial/trial/content.php "$PWD" create root | tee "$RUNNER_TEMP/beside.txt"
@@ -285,18 +295,28 @@ jobs:
           php ../trial/trial/content.php "$PWD" trace /there-is-no-such-page | head -n 20 || true
           look() { echo "$1: $2: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$2") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"; }
           look released /there-is-no-such-page; look released /bold_ger/there-is-no-such-page; look released "$path"
-          # Exponential's rules for the siteaccess: a module that is not there is not found, all others answer as before
-          python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views"
-          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" > "$RUNNER_TEMP/access1"; sed 's/^/access before: /' "$RUNNER_TEMP/access1"
-          for name in fh_eng bold_eng bold_ger; do
-            mkdir -p "src/ezpublish_legacy/app/settings/siteaccess/$name"
-            cp "$RUNNER_TEMP/rules.ini" "src/ezpublish_legacy/app/settings/siteaccess/$name/site.ini.append.php"
-          done
+          # an address nobody knows answers 404, every other one as before; a module of the project's own stays
+          mkdir -p src/ezpublish_legacy/app/modules/trialmodule
+          printf '%s' '<?php $Module = array( "name" => "trialmodule" ); $ViewList = array(); $ViewList["hello"] = array( "script" => "hello.php", "params" => array() );' > src/ezpublish_legacy/app/modules/trialmodule/module.php
+          printf '%s' '<?php $Result = array( "content" => "hello from the module of the project" );' > src/ezpublish_legacy/app/modules/trialmodule/hello.php
+          if [ -e src/ezpublish_legacy/app/settings/module.ini.append.php ]; then echo "WRONG: module.ini is there already"; exit 1; fi
+          printf '<?php /* #?ini charset="utf-8"?\n\n[ModuleSettings]\nExtensionRepositories[]=app\nModuleList[]=trialmodule\n*/ ?>\n' > src/ezpublish_legacy/app/settings/module.ini.append.php
           php bin/console cache:clear > /dev/null 2>&1
-          look 'with the rules' /; look 'with the rules' /legacy_site/; look 'with the rules' /legacy_admin/content/dashboard
-          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" > "$RUNNER_TEMP/access2"
-          echo "compared: $(wc -l < "$RUNNER_TEMP/access1") and $(wc -l < "$RUNNER_TEMP/access2") answers"
-          diff "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" | sed 's/^/access changed: /' || true
+          test -f ezpublish_legacy/extension/app/modules/trialmodule/module.php && echo "the module of the project is there"
+          python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views"
+          password="Ab1+$(openssl rand -hex 12)"; echo "::add-mask::$password"
+          php ../trial/trial/editor.php "$PWD" "$password"
+          if [ "${{ matrix.compare }}" != yes ]; then grep -E '^/(content|user|setup|ezinfo|rss|layout)/' "$RUNNER_TEMP/views" > "$RUNNER_TEMP/fewer"; cp "$RUNNER_TEMP/fewer" "$RUNNER_TEMP/views"; fi
+          date; python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access1"; date
+          grep -E 'signed|trialmodule|no-such|hello' "$RUNNER_TEMP/access1" | sed 's/^/access before: /'
+          mkdir -p src/EventSubscriber; cp ../trial/trial/LegacyUnknownAddressSubscriber.php src/EventSubscriber/
+          printf '%s\n' '' '    App\EventSubscriber\LegacyUnknownAddressSubscriber:' '        arguments:' "            \$configResolver: '@ezpublish.config.resolver'" "            \$legacyRootDir: '%ezpublish_legacy.root_dir%'" >> config/app/services/legacy.yaml
+          tail -n 6 config/app/services/legacy.yaml
+          php bin/console cache:clear
+          look 'with the change' /; look 'with the change' /legacy_site/; look 'with the change' /legacy_admin/content/dashboard; look 'with the change' /legacy_site/there-is-no-such-page
+          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access2"; date
+          grep -E 'signed|trialmodule|no-such|hello' "$RUNNER_TEMP/access2" | sed 's/^/access after: /'
+          compared=0; python3 -I ../trial/trial/compare.py "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" 2>&1 | sed 's/^/access: /' || compared=1
           # the field has no value to show: an empty block for it
           head() { curl -s -m 120 "http://127.0.0.1:8081$1" | tr '\n' ' ' | grep -oE '<(meta|title)[^>]*>([^<]*</title>)?' | cut -c1-200; }
           mkdir -p tests/DualKernel; cp ../trial/trial/field_blocks.php tests/DualKernel/
@@ -315,3 +335,4 @@ jobs:
           done
           if [ "$(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page")" -gt 0 ]; then echo "the page shows the content"; fi
           php ../trial/trial/content.php "$PWD" remove root
+          exit "$compared"
