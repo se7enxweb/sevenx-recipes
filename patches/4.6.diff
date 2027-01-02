@@ -1,0 +1,249 @@
+diff --git a/tests/integration/Core/Repository/FieldType/BinaryFileIntegrationTest.php b/tests/integration/Core/Repository/FieldType/BinaryFileIntegrationTest.php
+index d93bbf3..7ed29c9 100644
+--- a/tests/integration/Core/Repository/FieldType/BinaryFileIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/BinaryFileIntegrationTest.php
+@@ -8,7 +8,6 @@
+ namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
+ 
+ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
+ use Ibexa\Core\FieldType\BinaryFile\Value as BinaryFileValue;
+ 
+@@ -394,7 +393,7 @@ class BinaryFileIntegrationTest extends FileSearchBaseIntegrationTest
+      */
+     protected function checkSearchEngineSupport()
+     {
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->markTestSkipped(
+                 "'ezbinaryfile' field type is not searchable with Legacy Search Engine"
+             );
+diff --git a/tests/integration/Core/Repository/FieldType/CheckboxIntegrationTest.php b/tests/integration/Core/Repository/FieldType/CheckboxIntegrationTest.php
+index 5dbd743..4941303 100644
+--- a/tests/integration/Core/Repository/FieldType/CheckboxIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/CheckboxIntegrationTest.php
+@@ -17,7 +17,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion;
+ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
+ use Ibexa\Core\FieldType\Checkbox\Value as CheckboxValue;
+ 
+@@ -297,7 +296,7 @@ class CheckboxIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueOne()
+     {
+         // Handling Legacy Search Engine, which stores Checkbox value as integer
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return (int)$this->getValidSearchValueOne();
+         }
+ 
+@@ -307,7 +306,7 @@ class CheckboxIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueTwo()
+     {
+         // Handling Legacy Search Engine, which stores Checkbox value as integer
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return (int)$this->getValidSearchValueTwo();
+         }
+ 
+diff --git a/tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php b/tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php
+index 5bab304..aee3b38 100644
+--- a/tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/DateAndTimeIntegrationTest.php
+@@ -10,7 +10,6 @@ namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
+ use DateTime;
+ use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\FieldType\DateAndTime\Value as DateAndTimeValue;
+ 
+ /**
+@@ -335,7 +334,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueOne()
+     {
+         // Handling Legacy Search Engine, which stores DateAndTime value as integer timestamp
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $dateTime = new DateTime($this->getValidSearchValueOne());
+ 
+             return $dateTime->getTimestamp();
+@@ -347,7 +346,7 @@ class DateAndTimeIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueTwo()
+     {
+         // Handling Legacy Search Engine, which stores DateAndTime value as integer timestamp
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $dateTime = new DateTime($this->getValidSearchValueTwo());
+ 
+             return $dateTime->getTimestamp();
+diff --git a/tests/integration/Core/Repository/FieldType/DateIntegrationTest.php b/tests/integration/Core/Repository/FieldType/DateIntegrationTest.php
+index 5d1b008..a613510 100644
+--- a/tests/integration/Core/Repository/FieldType/DateIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/DateIntegrationTest.php
+@@ -10,7 +10,6 @@ namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
+ use DateTime;
+ use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\FieldType\Date\Type;
+ use Ibexa\Core\FieldType\Date\Value as DateValue;
+ 
+@@ -325,7 +324,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueOne()
+     {
+         // Handling Legacy Search Engine, which stores Date value as timestamp
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return $this->getValidSearchValueOne();
+         }
+ 
+@@ -335,7 +334,7 @@ class DateIntegrationTest extends SearchBaseIntegrationTest
+     protected function getSearchTargetValueTwo()
+     {
+         // Handling Legacy Search Engine, which stores Date value as timestamp
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return $this->getValidSearchValueTwo();
+         }
+ 
+diff --git a/tests/integration/Core/Repository/FieldType/ImageIntegrationTest.php b/tests/integration/Core/Repository/FieldType/ImageIntegrationTest.php
+index 62e814a..d34ddfc 100644
+--- a/tests/integration/Core/Repository/FieldType/ImageIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/ImageIntegrationTest.php
+@@ -17,7 +17,6 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+ use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\FieldType\Image\IO\Legacy as LegacyIOService;
+ use Ibexa\Core\FieldType\Image\Value as ImageValue;
+ use Ibexa\Core\IO\IOServiceInterface;
+@@ -629,7 +628,7 @@ class ImageIntegrationTest extends FileSearchBaseIntegrationTest
+ 
+     protected function checkSearchEngineSupport(): void
+     {
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->markTestSkipped(
+                 "'ezimage' field type is not searchable with Legacy Search Engine"
+             );
+diff --git a/tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php b/tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
+index 681c9b1..17c5b9e 100644
+--- a/tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/RelationIntegrationTest.php
+@@ -9,7 +9,6 @@ namespace Ibexa\Tests\Integration\Core\Repository\FieldType;
+ 
+ use Ibexa\Contracts\Core\Repository\Values\Content\Content;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
+ use Ibexa\Core\FieldType\Relation\Value as RelationValue;
+ use Ibexa\Core\Repository\Values\Content\Relation;
+@@ -353,7 +352,7 @@ class RelationIntegrationTest extends SearchBaseIntegrationTest
+         // Using different values for Legacy Search Engine, in order to demonstrate that sort will
+         // depend on how search engine stores field type's value. Legacy stores it as integer, while
+         // other engines store it as string.
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return 4;
+         }
+ 
+@@ -365,7 +364,7 @@ class RelationIntegrationTest extends SearchBaseIntegrationTest
+         // Using different values for Legacy Search Engine, in order to demonstrate that sort will
+         // depend on how search engine stores field type's value. Legacy stores it as integer, while
+         // other engines store it as string.
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             return 49;
+         }
+ 
+diff --git a/tests/integration/Core/Repository/FieldType/SearchMultivaluedBaseIntegrationTest.php b/tests/integration/Core/Repository/FieldType/SearchMultivaluedBaseIntegrationTest.php
+index 15cc0f2..2124eed 100644
+--- a/tests/integration/Core/Repository/FieldType/SearchMultivaluedBaseIntegrationTest.php
++++ b/tests/integration/Core/Repository/FieldType/SearchMultivaluedBaseIntegrationTest.php
+@@ -11,7 +11,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Field;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalNot;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
+ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ 
+ /**
+  * Integration test for searching and sorting with Field criterion and Field sort clause.
+@@ -115,7 +114,7 @@ abstract class SearchMultivaluedBaseIntegrationTest extends SearchBaseIntegratio
+     {
+         if (
+             isset($this->legacyUnsupportedOperators[$operator])
+-            && $this->getSetupFactory() instanceof Legacy
++            && $this->isLegacySearchEngineSetup()
+         ) {
+             $this->markTestSkipped(
+                 'Legacy Search Engine does not properly support multivalued fields ' .
+diff --git a/tests/integration/Core/Repository/SearchServiceLocationTest.php b/tests/integration/Core/Repository/SearchServiceLocationTest.php
+index 2a229a3..a949218 100644
+--- a/tests/integration/Core/Repository/SearchServiceLocationTest.php
++++ b/tests/integration/Core/Repository/SearchServiceLocationTest.php
+@@ -19,7 +19,6 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
+ use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
+ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
+-use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy;
+ use Ibexa\Core\Repository\Values\Content\Location;
+ use Ibexa\Tests\Core\Repository\Common;
+ use Ibexa\Tests\Solr\SetupFactory\LegacySetupFactory as LegacySolrSetupFactory;
+@@ -510,8 +509,7 @@ class SearchServiceLocationTest extends BaseTest
+      */
+     public function testQueryModifiedField()
+     {
+-        // Check using get_class since the others extend SetupFactory\Legacy
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->markTestIncomplete(
+                 'Custom fields not supported by LegacySE ' .
+                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
+diff --git a/tests/integration/Core/Repository/SearchServiceTest.php b/tests/integration/Core/Repository/SearchServiceTest.php
+index a711aea..fce6f9e 100644
+--- a/tests/integration/Core/Repository/SearchServiceTest.php
++++ b/tests/integration/Core/Repository/SearchServiceTest.php
+@@ -2964,8 +2964,7 @@ class SearchServiceTest extends BaseTest
+      */
+     public function testQueryModifiedField()
+     {
+-        // Check using get_class since the others extend SetupFactory\Legacy
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->markTestIncomplete(
+                 'Custom fields not supported by LegacySE ' .
+                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
+@@ -3004,8 +3003,7 @@ class SearchServiceTest extends BaseTest
+      */
+     public function testSortModifiedField()
+     {
+-        // Check using get_class since the others extend SetupFactory\Legacy
+-        if ($this->getSetupFactory() instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->markTestIncomplete(
+                 'Custom field sort not supported by LegacySE ' .
+                 '(@todo: Legacy should fallback to just querying normal field so this should be tested here)'
+@@ -4645,8 +4643,7 @@ class SearchServiceTest extends BaseTest
+         $this->assertEquals(3, $searchResult->totalCount);
+ 
+         // Legacy search engine does have scoring, sorting the results by ID in that case
+-        $setupFactory = $this->getSetupFactory();
+-        if ($setupFactory instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->sortSearchHitsById($searchHits);
+ 
+             $this->assertEquals($content1->id, $searchHits[0]->valueObject->id);
+@@ -4713,8 +4710,7 @@ class SearchServiceTest extends BaseTest
+         $this->assertEquals(3, $searchResult->totalCount);
+ 
+         // Legacy search engine does have scoring, sorting the results by ID in that case
+-        $setupFactory = $this->getSetupFactory();
+-        if ($setupFactory instanceof Legacy) {
++        if ($this->isLegacySearchEngineSetup()) {
+             $this->sortSearchHitsById($searchHits);
+ 
+             $this->assertEquals($content1->id, $searchHits[0]->valueObject->contentId);

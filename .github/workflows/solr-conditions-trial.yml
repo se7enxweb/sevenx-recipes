@@ -1,0 +1,84 @@
+name: Search tests with Solr, before and after a correction of their conditions
+
+on:
+  push:
+    branches: [solr-conditions-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solr-conditions-trial
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Line ${{ matrix.line }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { line: '4.6', commit: 707360640c376fd37b39912fa0bc413d9837de98, php: '8.1', solr: 'se7enxweb/solr:^4.6.33.1', image: 'ghcr.io/se7enxweb/core/solr:latest' }
+          - { line: '5', commit: 9929e46651a3ebdb2ed9527278ceb4b38c844c18, php: '8.4', solr: 'se7enxweb/solr:^5.0.11.1', image: 'ghcr.io/ibexa/solr:5.0' }
+    services:
+      redis:
+        image: redis
+        ports: ['6379:6379']
+      solr:
+        image: ${{ matrix.image }}
+        ports: ['8983:8983']
+        options: --health-cmd "solr status" --health-interval 10s --health-timeout 5s --health-retries 10
+    env:
+      COMPOSER_NO_INTERACTION: '1'
+      CUSTOM_CACHE_POOL: singleredis
+      CACHE_HOST: 127.0.0.1
+      CORES_SETUP: single
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: trial }
+      - uses: actions/checkout@v4
+        with: { repository: se7enxweb/core, ref: '${{ matrix.commit }}', path: core }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: pdo_sqlite, gd
+          ini-values: memory_limit=-1
+          tools: composer:v2
+      - name: The security check of Composer stays on
+        # setup-php switches it off
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+      - name: Packages
+        working-directory: core
+        run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          composer require --no-update '${{ matrix.solr }}'
+          export COMPOSER_ROOT_VERSION="$(jq -r '.extra["branch-alias"]["dev-main"] // empty' composer.json)"
+          [ -n "$COMPOSER_ROOT_VERSION" ] || unset COMPOSER_ROOT_VERSION
+          composer update --no-progress
+      - name: Before
+        working-directory: core
+        run: |
+          vendor/bin/phpunit -c phpunit-integration-legacy-solr.xml --colors=never --log-junit ../before.xml tests/integration/Core/Repository > ../before.txt 2>&1 || echo "::warning::before: exit status $?"
+          tail -n 40 ../before.txt | cut -c1-600
+      - name: After
+        working-directory: core
+        run: |
+          git apply --index ../trial/patches/${{ matrix.line }}.diff
+          git diff --cached --stat
+          code=0
+          vendor/bin/phpunit -c phpunit-integration-legacy-solr.xml --colors=never --log-junit ../after.xml tests/integration/Core/Repository > ../after.txt 2>&1 || code=$?
+          grep -vE '^\.*$' ../after.txt | tail -n 400 | cut -c1-600
+          echo "after: exit status $code"
+      - name: What has changed
+        if: ${{ !cancelled() }}
+        run: python3 -I trial/compare.py before.xml after.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: 'results-${{ matrix.line }}', path: "*.xml\n*.txt" }
