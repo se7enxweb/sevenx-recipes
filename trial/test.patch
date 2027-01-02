@@ -1,7 +1,7 @@
 diff -urN a/tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstallationTest.php b/tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstallationTest.php
 --- /dev/null
 +++ b/tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstallationTest.php
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,68 @@
 +<?php
 +/**
 + * A cache clear is noted as a GraphQL event with the user who did it. Before there is an installation it is noted
@@ -25,7 +25,8 @@ diff -urN a/tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstal
 +    protected function setUp(): void
 +    {
 +        $this->user = isset( $GLOBALS['eZUserGlobalInstance_'] ) ? $GLOBALS['eZUserGlobalInstance_'] : null;
-+        $GLOBALS['eZUserGlobalInstance_'] = new eZUser( array( 'contentobject_id' => 14 ) );
++        // the anonymous user: nothing is read to find out whether the account is enabled
++        $GLOBALS['eZUserGlobalInstance_'] = new eZUser( array( 'contentobject_id' => eZUser::anonymousId() ) );
 +    }
 +
 +    protected function tearDown(): void
@@ -45,13 +46,13 @@ diff -urN a/tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstal
 +    public function testACacheClearOfAnInstallationNamesTheUser()
 +    {
 +        expGraphQLEventClearTestListener::$installed = true;
-+        $this->assertSame( 14, expGraphQLEventClearTestListener::described( expGraphQLEvents::CLEAR )['userId'] );
++        $this->assertSame( (int)eZUser::anonymousId(), expGraphQLEventClearTestListener::described( expGraphQLEvents::CLEAR )['userId'] );
 +    }
 +
 +    public function testEveryOtherEventNamesTheUser()
 +    {
 +        expGraphQLEventClearTestListener::$installed = false;
-+        $this->assertSame( 14, expGraphQLEventClearTestListener::described( expGraphQLEvents::MUTATION )['userId'] );
++        $this->assertSame( (int)eZUser::anonymousId(), expGraphQLEventClearTestListener::described( expGraphQLEvents::MUTATION )['userId'] );
 +    }
 +}
 +

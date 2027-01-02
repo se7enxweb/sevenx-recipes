@@ -232,6 +232,11 @@ jobs:
           php ../trial/trial/content.php "$PWD" remove
           removed=$(answer "$path"); echo "the address after the removal: $removed"
           if [ "$removed" != "$unknown" ] || grep -q Quokkaberry "$RUNNER_TEMP/page"; then echo "WRONG: not the answer of an address that never was"; failed=1; fi
+          # the same article of the demo by its address in the site, and by the one in the whole tree
+          for path in /fitness/why-track-your-workouts /fit-healthy/fitness/why-track-your-workouts; do
+            echo "demo article $path: $(answer "$path")"
+            php ../trial/trial/content.php "$PWD" trace "$path" | grep -E 'router|_controller|locationId|Exception|Error' | sed "s#^#demo #" || true
+          done
           exit "$failed"
 
       - name: Sign in to the administration and open its pages

@@ -36,6 +36,15 @@ if ($step === 'trace') {
         echo "trace: $name = ", is_scalar($value) ? $value : get_debug_type($value), "\n";
     }
     echo 'trace: siteaccess = ', $request->attributes->get('siteaccess')?->name, "\n";
+    foreach ($kernel->getContainer()->get('router')->all() as $router) {
+        try {
+            $match = $router instanceof Symfony\Component\Routing\Matcher\RequestMatcherInterface ? $router->matchRequest($request) : ['_controller' => 'not asked'];
+            $answer = ($match['_route'] ?? '-') . ' ' . (is_string($match['_controller'] ?? null) ? $match['_controller'] : '-') . ' location ' . ($match['locationId'] ?? '-');
+        } catch (Throwable $e) {
+            $answer = $e::class;
+        }
+        echo 'trace: router ', $router::class, ': ', $answer, "\n";
+    }
     exit(0);
 }
 if ($step === 'lookup') {
@@ -140,8 +149,9 @@ $work = static function () use ($kernel, $step, $place): int {
         $location = $repository->getLocationService()->loadLocation($content->contentInfo->mainLocationId);
         $path = $repository->getURLAliasService()->reverseLookup($location)->path;
         echo "address in the whole tree: $path\n";
-        // as every template of the site asks for it
-        echo 'address ', $kernel->getContainer()->get('router')->generate('ibexa.url.alias', ['locationId' => $location->id]), "\n";
+        // the site leaves out the address of its own root
+        $rootPath = $repository->getURLAliasService()->reverseLookup($repository->getLocationService()->loadLocation($treeRoot))->path;
+        echo 'address ', $place === 'site' && str_starts_with($path, $rootPath . '/') ? substr($path, strlen($rootPath)) : $path, "\n";
     } else {
         $contents->deleteContent($contents->loadContentInfoByRemoteId($remote));
         try {
