@@ -593,3 +593,13 @@ index 31c69e5..45328b4 100644
          },
          {
              "name": "se7enxweb/toolbar",
+--- a/composer.json
++++ b/composer.json
+@@ -118,6 +118,7 @@
+             "php bin/console assets:install --symlink --relative %PUBLIC_DIR%": "script",
+             "php bin/console ezpublish:legacy:assets_install --symlink --relative %PUBLIC_DIR%": "script",
+             "php bin/console ezpublish:legacybundles:install_extensions --relative": "script",
++            "php bin/console bazinga:js-translation:dump public/assets --merge-domains": "script",
+             "bin/console cache:clear": "php-script",
+             "bin/console assets:install %PUBLIC_DIR%": "php-script"
+         },
