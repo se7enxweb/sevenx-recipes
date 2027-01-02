@@ -52,7 +52,7 @@ jobs:
           vendor/bin/phpunit --no-coverage "$t"
           vendor/bin/phpunit --no-coverage tests/tests/kernel/classes/graphql
   site:
-    name: ${{ matrix.project }} ${{ matrix.version }}, ${{ matrix.mongodb && format('MongoDB {0}', matrix.mongodb) || 'MariaDB 11.8 (control)' }}
+    name: ${{ matrix.project }} ${{ matrix.version }}, ${{ matrix.mongodb && format('MongoDB {0}', matrix.mongodb) || 'MariaDB 11.8 (control)' }}${{ matrix.core && ', core 6.x' || '' }}
     needs: kernel
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -65,6 +65,7 @@ jobs:
           - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
           - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui }
           - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, core: da0f963134a5540fd7524b6c9b24d31c67599832 }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -123,6 +124,11 @@ jobs:
           composer require --no-progress --no-scripts mongodb/mongodb
           composer show | grep -E '^(mongodb/|se7enxweb/)' | cut -c1-90
           composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'
+          if [ -n '${{ matrix.core }}' ]; then
+            composer require --no-progress --no-scripts --with-dependencies 'se7enxweb/exponential-platform-dxp-core:6.x-dev#${{ matrix.core }} as 6.0.0.11'
+            composer show se7enxweb/exponential-platform-dxp-core | grep -E '^(versions|source)' | tee "$RUNNER_TEMP/core"
+            grep -q '${{ matrix.core }}' "$RUNNER_TEMP/core"
+          fi
           composer audit || true
           php bin/install-legacy-links
 
@@ -249,6 +255,8 @@ jobs:
         working-directory: site
         run: |
           ls -la var/log || true
+          echo "lines with SAVEPOINT in the log: $(cat var/log/*.log | grep -c 'SAVEPOINT' || true), contents not indexed: $(cat var/log/*.log | grep -c 'Unable to index' || true)"
+          cat var/log/*.log | grep -vE 'Deprecated|NotFoundHttpException|SAVEPOINT' | grep -E 'CRITICAL|ERROR' | cut -c1-3000 | sed 's/^/first lines: /' | head -n 8 || true
           grep -hE '"level_name":"(CRITICAL|ERROR|EMERGENCY|ALERT)|\.(CRITICAL|ERROR|EMERGENCY|ALERT):' var/log/*.log 2>/dev/null | cut -c1-900 > "$RUNNER_TEMP/errors" || true
           grep -iE 'fatal|uncaught' var/server.log 2>/dev/null | cut -c1-900 >> "$RUNNER_TEMP/errors" || true
           # a page that is not there is logged as an error; the pages above count those
