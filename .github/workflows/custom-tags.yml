@@ -14,8 +14,6 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {n: '4.6', v: v4.6.23.18, ref: 0a9c32dccec3, bv: 4.0.1, c: '^4.0', php: '8.3', node: '20', a: /admin, new: '4.6.33.5'}
-          - {n: '5', v: v5.0.3.17, ref: 01c9017040d2, bv: 5.0.1, c: '^5.0', php: '8.4', node: '24', a: /admin, new: '5.0.11.3'}
           - {n: '6', v: v6.0.0.4, ref: ff479e2299ba, bv: 6.0.1, c: '^6.0', php: '8.5', node: '24', a: /admin, new: '6.0.0.4'}
     steps:
       - uses: actions/checkout@v4

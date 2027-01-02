@@ -29,9 +29,9 @@ if [ $old ]; then php bin/console assetic:dump > /dev/null 2>&1; run "assets of 
 elif grep -q '"ez": "encore' package.json; then run 'yarn ez' yarn ez; elif grep -q '"ibexa-assets"' composer.json; then run ibexa-assets composer ibexa-assets; elif grep -q 'ibexa:build' package.json || yarn run 2>/dev/null | grep -q ibexa:build; then run ibexa:build yarn ibexa:build; else run "yarn ez" yarn ez; fi
 grep -q '"build"' package.json && { yarn build > "$O/x" 2>&1 || echo "   the theme of the site does not build here"; }
 E1="app.php"; [ $old ] || E1=index.php
-PHP_CLI_SERVER_WORKERS=4 ENTRY=$E1 php -S 127.0.0.1:8300 -t "$PWD/$W" "$H/router.php" > "$O/srv" 2>&1 & s=$!; sleep 3
+SLOW_LOG="$O/slow" PHP_CLI_SERVER_WORKERS=4 ENTRY=$E1 php -S 127.0.0.1:8300 -t "$PWD/$W" "$H/router.php" > "$O/srv" 2>&1 & s=$!; sleep 3
 php bin/console debug:config ${old:+ezrichtext} > /dev/null 2>&1
-look(){ NODE_PATH=$RUNNER_TEMP/pw/node_modules "$NODE24" "$H/editor.js" "$@" "$A"; c=$?; [ $c = 0 ] && ok "editor, $1" || { no "editor, $1"; tail -3 "$O/srv" | cut -c1-240; grep -hE 'CRITICAL' var/log*/*.log 2>/dev/null | tail -3 | cut -c1-600; }; return $c; }
+look(){ : > "$O/slow"; NODE_PATH=$RUNNER_TEMP/pw/node_modules "$NODE24" "$H/editor.js" "$@" "$A"; c=$?; [ $c = 0 ] && ok "editor, $1" || { no "editor, $1"; echo "   what the server did for longer than 30 s:"; head -60 "$O/slow" | cut -c1-200; tail -3 "$O/srv" | cut -c1-240; grep -hE 'CRITICAL' var/log*/*.log 2>/dev/null | tail -3 | cut -c1-600; }; return $c; }
 B=http://127.0.0.1:8300
 if look create $B "$O/pic" "$O/state"; then id=$(php "$H/stored.php" $(cat "$O/state") id | tail -1)
  php "$H/stored.php" $id show | tee "$O/first"; for t in callout abbreviation; do grep -q "name=\"$t\"" "$O/first" && ok "$t is stored" || no "$t is not stored"; done
