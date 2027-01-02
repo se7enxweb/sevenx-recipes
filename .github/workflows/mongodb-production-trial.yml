@@ -178,7 +178,7 @@ jobs:
           php ../trial/trial/editor.php "$PWD" "$password" || { echo "WRONG: no editor"; failed=1; }
           python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views" | cut -c1-200
           php ../trial/trial/tree.php "$PWD" > "$RUNNER_TEMP/tree" 2> "$RUNNER_TEMP/tree.txt" || { echo "WRONG: the list of addresses is not complete"; failed=1; }; wc -l < "$RUNNER_TEMP/tree"
-          lines=$(cat var/log/*.log | wc -l); curl -s -o /dev/null -w 'forwarded alias of a module: %{http_code}\n' http://127.0.0.1:8081/trialword/forward
+          lines=$(cat var/log/*.log 2> /dev/null | wc -l) || lines=0; curl -s -o /dev/null -w 'forwarded alias of a module: %{http_code}\n' http://127.0.0.1:8081/trialword/forward
           cat var/log/*.log | tail -n "+$((lines + 1))" | grep -E 'CRITICAL|ERROR' | grep -v Deprecated | cut -c1-1500 | sed 's/^/forwarded alias: /' | head -n 3 || true
           date; python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/pages1" || failed=1; date
           python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access1"; date
@@ -227,7 +227,7 @@ jobs:
           head() { curl -s -m 120 "http://127.0.0.1:8081$1" | tr '\n' ' ' | grep -oE '<(meta|title)[^>]*>([^<]*</title>)?' | cut -c1-200; }
           mkdir -p tests/DualKernel; cp ../trial/trial/field_blocks.php tests/DualKernel/
           article=/fitness/why-track-your-workouts
-          head / > "$RUNNER_TEMP/front1"; head "$article" > "$RUNNER_TEMP/article1"
+          head / > "$RUNNER_TEMP/head-front1"; head "$article" > "$RUNNER_TEMP/head-article1"
           # a product of Exponential with options
           failed=0
           cp ../trial/trial/product.php ezpublish_legacy/trial_product.php
@@ -265,9 +265,9 @@ jobs:
           after=0; php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields2" 2>&1 || after=$?
           grep -v '^PASS' "$RUNNER_TEMP/fields2" | cut -c1-400 | sed 's/^/field types after: /' || true
           echo "field types, exit status before $before, after $after"
-          head / > "$RUNNER_TEMP/front2"; head "$article" > "$RUNNER_TEMP/article2"
-          sed 's/^/head of the front page: /' "$RUNNER_TEMP/front2"; sed 's/^/head of the article: /' "$RUNNER_TEMP/article2"
-          for page in front article; do if [ -s "$RUNNER_TEMP/${page}2" ] && cmp "$RUNNER_TEMP/${page}1" "$RUNNER_TEMP/${page}2"; then echo "right: the head of the $page is the same"; else echo "WRONG: the head of the $page differs or is empty"; failed=1; fi; done
+          head / > "$RUNNER_TEMP/head-front2"; head "$article" > "$RUNNER_TEMP/head-article2"
+          sed 's/^/head of the front page: /' "$RUNNER_TEMP/head-front2"; sed 's/^/head of the article: /' "$RUNNER_TEMP/head-article2"
+          for page in front article; do if [ -s "$RUNNER_TEMP/head-${page}2" ] && cmp "$RUNNER_TEMP/head-${page}1" "$RUNNER_TEMP/head-${page}2"; then echo "right: the head of the $page is the same"; else echo "WRONG: the head of the $page differs or is empty"; failed=1; fi; done
           php ../trial/trial/content.php "$PWD" create root > "$RUNNER_TEMP/beside.txt" 2>&1 || failed=1
           path=$(awk '/^address in the whole tree:/ { print $NF }' "$RUNNER_TEMP/beside.txt")
           echo "a new article with the block: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path"), lines with its text: $(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page" || true)"

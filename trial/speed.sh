@@ -13,6 +13,7 @@ for path in / /bold_eng/ /legacy_site/ /legacy_admin/; do
   name=$(echo "$path" | tr -d /); name=${name:-front}
   code=$(curl -s -L -m 120 -o "$2/$name.raw" -w '%{http_code}' "$base$path")
   # what differs with every request
-  sed -E 's/(value|content|data-csrf-token)="[A-Za-z0-9_.+/=-]{20,}"/\1="-"/g; s/[0-9]+([.,][0-9]+)? (ms|sec|msec)//g; s/_token=[A-Za-z0-9_.-]+//g' "$2/$name.raw" > "$2/$name"
+  sed -E 's/(value|content|data-csrf-token)="[A-Za-z0-9_.+/=-]{20,}"/\1="-"/g; s/[0-9]+([.,][0-9]+)? (ms|sec|msec)//g; s/_token=[A-Za-z0-9_.-]+//g' "$2/$name.raw" \
+    | perl -0pe 's/<!--exp-debug-bar-->.*?<!--\/exp-debug-bar-->/<!--bar-->/gs; s/data-exp-passkey-options="[^"]*"/data-exp-passkey-options="-"/g' > "$2/$name"
   echo "front $label: $path: $code, $(stat -c %s "$2/$name.raw") bytes, $(tr '\n' ' ' < "$2/$name" | grep -oiE '<title>[^<]*' | head -n 1)"
 done

@@ -11,8 +11,8 @@ if len(before) < 300 or before.keys() != after.keys():
     sys.exit(f'WRONG: {len(before)} and {len(after)} answers, not the same addresses')
 is_open = lambda a: 0 < a[0] < 400 and not a[1]
 # the only addresses that may change, and only from the sign-in page to 404: their first word is no module
-# ("users", "var", and the name of a second siteaccess behind the first)
-unknown = re.compile(r'(?:/(?:fh_eng|bold_eng|bold_ger))*//?(?:there-is-|There-Is-|%74here-is-|keine-|nothing\.html|no-module/|C(?:ontent|ONTENT)/|index\.php/|users/|var/)|(?:/(?:fh_eng|bold_eng|bold_ger))+/fh_eng(?:/|$)')
+# ("users", "var", the name of a second siteaccess behind the first, and two aliases that exist only in English)
+unknown = re.compile(r'(?:/(?:fh_eng|bold_eng|bold_ger))*//?(?:there-is-|There-Is-|%74here-is-|keine-|nothing\.html|no-module/|C(?:ontent|ONTENT)/|index\.php/|users/|var/)|(?:/(?:fh_eng|bold_eng|bold_ger))+/fh_eng(?:/|$)|/bold_ger/trialoffer(?:moved)?$')
 unexpected = 0
 counts, opened, other = collections.Counter(), 0, collections.Counter()
 for key in before:
