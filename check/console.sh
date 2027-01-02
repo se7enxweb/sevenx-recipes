@@ -10,3 +10,8 @@ look(){ for c in "composer run-script post-install-cmd" "php bin/console cache:c
 look before
 composer config extra.runtime.error_handler '\Ibexa\Contracts\Core\MVC\Symfony\ErrorHandler\Php82HideDeprecationsErrorHandler'; E composer dump-autoload --no-scripts > /dev/null 2>&1; grep -c Php82Hide vendor/autoload_runtime.php; look 'only the setting'
 patch -d vendor/se7enxweb/synergy -p1 < "$H/syn-1-fix.patch"; look both
+E composer require 'sentry/sentry-symfony:^5.18' --with-all-dependencies --no-scripts --no-interaction --minimal-changes > "$O/x" 2>&1; echo "sentry 5: $?"; grep -E '^  - |advisor' "$O/x" | grep -v Extract | sort -u
+look 'both and Sentry 5'; php bin/console debug:config sentry 2>&1 | head -40
+php -S 127.0.0.1:8099 -t public > "$O/srv" 2>&1 & sleep 3; php bin/console exponential:install exponential-media --no-interaction > "$O/x" 2>&1; echo "install: $?"; tail -3 "$O/x"
+for i in 1 2; do curl -s -L -o "$O/b" -w "page $i: %{http_code} %{size_download} bytes\n" http://127.0.0.1:8099/; grep -cE 'Deprecated(</b>)?:' "$O/b"; done
+git -C . status 2>/dev/null | head -3; patch -R -d vendor/se7enxweb/synergy -p1 < "$H/syn-1-fix.patch"; look 'the setting and Sentry 5, without Synergy'
