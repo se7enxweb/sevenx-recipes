@@ -27,7 +27,16 @@ if ( !$object instanceof eZContentObject )
     $cli->error( 'WRONG: no product' );
     $script->shutdown( 1 );
 }
+$id = $object->attribute( 'id' );
+eZContentObject::clearCache( array( $id ) );
+$object = eZContentObject::fetch( $id );
 $map = $object->dataMap();
 $node = $object->mainNode();
+$cli->output( 'stored: object ' . $id . ' status ' . $object->attribute( 'status' ) . ' version ' . $object->attribute( 'current_version' ) . ' nodes ' . count( $object->assignedNodes() ) . ' fields ' . implode( ',', array_keys( $map ) ) );
+if ( !$node instanceof eZContentObjectTreeNode || !isset( $map['size'] ) )
+{
+    $cli->error( 'WRONG: the product is not complete' );
+    $script->shutdown( 1 );
+}
 $cli->output( 'product: object ' . $object->attribute( 'id' ) . ' node ' . $node->attribute( 'node_id' ) . ' stored options ' . count( $map['size']->content()->attribute( 'option_list' ) ) . ' address /' . $node->attribute( 'url_alias' ) );
 $script->shutdown( 0 );
