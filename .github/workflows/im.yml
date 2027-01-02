@@ -1,0 +1,36 @@
+name: New projects of the line 2.5 without ImageMagick
+on:
+  push:
+    branches: [imagemagick-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: ${{ matrix.t }} ${{ matrix.v }}, PHP 8.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {t: exponential-platform-nexus, v: v2.5.0.15, w: cjw-exponential-media}
+          - {t: exponential-platform-nexus, v: 1.0.0.19, w: netgen-media}
+          - {t: exponential-platform-legacy, v: v2.5.0.16, w: exponential-oss}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: corepack enable || npm install -g yarn
+      - run: bash trial/core/im.sh ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.w }}
+  packages:
+    name: The package on other systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          for i in almalinux:8 almalinux:9 almalinux:10; do echo "#### $i"
+            docker run --rm $i sh -c 'dnf -y -q install ImageMagick > /dev/null 2>&1 && echo "in the standard repositories" || { dnf -y -q install epel-release > /dev/null 2>&1; dnf -y -q install ImageMagick > /dev/null 2>&1 && echo "only with EPEL" || echo "NOT AVAILABLE"; }; ls -l /usr/bin/convert /usr/bin/magick 2>&1; rpm -q ImageMagick'; done
+          for i in debian:12 debian:13; do echo "#### $i"; docker run --rm $i sh -c 'apt-get update > /dev/null && apt-get install -y imagemagick > /dev/null 2>&1; ls -l /usr/bin/convert; dpkg -s imagemagick | grep Version'; done
