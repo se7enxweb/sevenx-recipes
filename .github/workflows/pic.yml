@@ -1,0 +1,19 @@
+name: The sizes of pictures in Nexus 1.2
+on:
+  push:
+    branches: [nexus-1.2-pictures-trial]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    name: Nexus v1.2.0.18, PHP 8.3 without imagick
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', coverage: none, ini-values: memory_limit=2G, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, :imagick, :redis', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '18'}
+      - run: npm install -g yarn && bash trial/core/pic.sh
