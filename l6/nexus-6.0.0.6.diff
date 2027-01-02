@@ -90,9 +90,20 @@ index 33f587b..76b3f18 100644
  | Exponential Platform Layouts | `netgen/layouts-standard ~1.4.0`, `se7enxweb/layouts-ezplatform ^1.4.11` | same | `netgen/layouts-standard ~1.4.0`, `netgen/layouts-ezplatform ~1.4.0` | `netgen/layouts-standard ~1.4.0`, `netgen/layouts-ibexa ~1.4.0` | `netgen/layouts-standard ~2.0.0`, `netgen/layouts-ibexa ~2.0.0` |
  | Site API | `netgen/ezplatform-site-api ^3.7` | same | `se7enxweb/ezplatform-site-api ~4.3` | `netgen/ibexa-site-api ^6.1.2` | `netgen/ibexa-site-api ^7.0` |
 diff --git a/doc/book/04-installing.md b/doc/book/04-installing.md
-index 675f113..5eead06 100644
+index 675f113..6bd5808 100644
 --- a/doc/book/04-installing.md
 +++ b/doc/book/04-installing.md
+@@ -531,8 +531,8 @@ agree. For development set `APP_ENV=dev` there and give the web server the same
+ `dev/ibexa_siteaccess.yaml`; `dev/app.yaml` sets the location IDs the designs need (Fit & Healthy root 385, Bold
+ Agency root 386, site info 65 and 442) and the domains (`localhost`). Since `1.3.0.6` the line also ships
+ `prod.yaml` with the same location IDs, the domain and the information collection addresses taken from
+-`SITE_DOMAIN`, `COLLECTED_INFO_SENDER` and `COLLECTED_INFO_RECIPIENT`, and an empty Google Tag Manager code instead of
+-the demo's; `1.3.0.5` and older ship only `dev.yaml`. `deploy/files/.env.local.prod` sets `SERVER_ENVIRONMENT=prod`,
++`SITE_DOMAIN`, `COLLECTED_INFO_SENDER` and `COLLECTED_INFO_RECIPIENT`, and an empty Google Tag Manager code;
++`1.3.0.5` and older ship only `dev.yaml`. `deploy/files/.env.local.prod` sets `SERVER_ENVIRONMENT=prod`,
+ which therefore needs `1.3.0.6` or newer.
+ 
+ ### Step 2: install
 @@ -609,11 +609,11 @@ Differences from the older lines:
  - **The database error names the right file** with core `v5.0.9`: when the database cannot be created, the message
    points to `DATABASE_URL` in `.env.local`. Older cores tell you to check `app/config/parameters.yml`, a file this
@@ -107,6 +118,35 @@ index 675f113..5eead06 100644
    lists them for your checkout.
  - **The settings of this project belong to the demo of `exponential-media`.** With any other type, first change the
    languages of the siteaccesses in `config/app/packages/ibexa_siteaccess.yaml`: as long as they name a language that is
+diff --git a/doc/book/05-the-demo-site-and-layouts.md b/doc/book/05-the-demo-site-and-layouts.md
+index 096bb40..2c26392 100644
+--- a/doc/book/05-the-demo-site-and-layouts.md
++++ b/doc/book/05-the-demo-site-and-layouts.md
+@@ -381,8 +381,9 @@ types for events, dates and categories; the default siteaccess `de` lists ger-DE
+ You rarely keep the demo as it is. In order of effort:
+ 
+ 1. **Keep the structure, change the content.** Edit the pages and articles, keep the layouts and mappings. Change
+-   `site_domain`, the Google Tag Manager code (`ngsite.default.site_settings.google_tag_manager_code` is Netgen's demo
+-   code in `dev`) and the mail addresses in `config/app/server/dev/app.yaml`. With `SERVER_ENVIRONMENT=prod`, the
++   `site_domain`, the Google Tag Manager container ID (`ngsite.default.site_settings.google_tag_manager_code`: your own
++   ID, or empty for no tag; earlier versions shipped a preset value) and the mail addresses in
++   `config/app/server/dev/app.yaml`. With `SERVER_ENVIRONMENT=prod`, the
+    `prod.yaml` of the 1.2.0.x and 1.3.0.x branches takes them from `SITE_DOMAIN`, `COLLECTED_INFO_SENDER`,
+    `COLLECTED_INFO_RECIPIENT` and `GOOGLE_TAG_MANAGER_CODE` in `.env.local` (empty: no tracking snippet), and the
+    1.1.0.x one from `APP_DOMAIN`, `MAIL_FROM`, `MAIL_TO` and `GTM_CODE`.
+diff --git a/doc/book/08-configuration.md b/doc/book/08-configuration.md
+index 25b673d..44b8a1a 100644
+--- a/doc/book/08-configuration.md
++++ b/doc/book/08-configuration.md
+@@ -719,7 +719,7 @@ changes are in the server environment file, because they hold location IDs of th
+ | `ngsite.<group>.locations.showcase.id` | the showcase location |
+ | `ngsite.default.locations.ng_component_*.id` | locations of the component blocks (hero, quote, about, features, logos, lead) |
+ | `collected_info_sender`, `collected_info_recipient` | sender and recipient of form submissions |
+-| `ngsite.default.site_settings.google_tag_manager_code` | Google Tag Manager container; the shipped value is a demonstration code to be replaced before going live |
++| `ngsite.default.site_settings.google_tag_manager_code` | Your Google Tag Manager container ID. Empty: the pages load no tag. Earlier versions shipped a preset value in `dev`: replace it, or empty it |
+ 
+ `config/app/app.yaml` adds `ngsite.default.search.content_types` (the content types the site search covers) and
+ `ngsite.default.lazy_loading.enabled`. `config/app/packages/templates.yaml` maps the site bundle's user pages and mails
 diff --git a/doc/book/11-upgrading-between-lines.md b/doc/book/11-upgrading-between-lines.md
 index 5778880..a62191a 100644
 --- a/doc/book/11-upgrading-between-lines.md

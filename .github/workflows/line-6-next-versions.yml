@@ -12,19 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        t: [legacy, nexus]
+        t: [nexus]
         m: [new, update, readme]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
         with: {repository: 'se7enxweb/exponential-platform-${{ matrix.t }}', ref: 6.x, path: src, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/core, ref: 8af2866770dd61e861be2b3fc5dbe87e02de9aa3, path: core, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/media-site-data, ref: 9e1053a3b0650233951b053ddb3c8e0a1e232aff, path: msd, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/site-installer-bundle, ref: 31f0a7642a01466a38ff2e283bde696ef596882a, path: sib, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '8.5', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli', tools: composer}
       - uses: actions/setup-node@v4
@@ -37,7 +31,7 @@ jobs:
             for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
           fi
           mkdir -p "$RUNNER_TEMP/pw"; (cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null && npm install playwright > /dev/null 2>&1 && npx playwright install --with-deps chromium > /dev/null 2>&1) || echo no browser
-          case ${{ matrix.m }} in new) bash trial/l6/l6.sh ${{ matrix.t }} mariadb mid;; update) bash trial/l6/up6.sh ${{ matrix.t }} mariadb mid;; readme) bash trial/l6/readme6.sh ${{ matrix.t }} mid;; esac
+          case ${{ matrix.m }} in new) bash trial/l6/l6.sh ${{ matrix.t }} mariadb final;; update) bash trial/l6/up6.sh ${{ matrix.t }} mariadb final;; readme) bash trial/l6/readme6.sh ${{ matrix.t }} final;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'lock ${{ matrix.m }} ${{ matrix.t }}', path: out, if-no-files-found: ignore}
