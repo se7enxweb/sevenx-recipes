@@ -25,7 +25,7 @@ if '/login' in url:
     print('NOT SIGNED IN', re.sub(r'\s+', ' ', ' '.join(re.findall(r'(?s)class="[^"]*(?:alert|error)[^"]*"[^>]*>(.*?)</', text)))[:600])
     print('csrf token', (token[1] if token else 'none')[:12], 'cookies', [c.name for c in jar])
     sys.exit(1)
-seen, queue = {}, [(f'/{admin}/dashboard', 0)] + [(f'/{admin}{p}', 1) for p in ('/section/list', '/role/list', '/contenttypegroup/list', '/language/list', '/state/groups', '/url-management', '/search', '/systeminfo', '/bookmark/list', '/user/settings/list', '/notifications/render/all', '/tags/admin', '/nglayouts/admin/layouts', '/nglayouts/admin/mappings')]
+seen, queue = {}, [(f'/{admin}/dashboard', 0)] + [(f'/{admin}{p}', 1) for p in ('/queues/list', '/section/list', '/role/list', '/contenttypegroup/list', '/language/list', '/state/groups', '/url-management', '/search', '/systeminfo', '/bookmark/list', '/user/settings/list', '/notifications/render/all', '/tags/admin', '/nglayouts/admin/layouts', '/nglayouts/admin/mappings')]
 skip = re.compile(r'logout|/delete|/remove|_wdt|_profiler|javascript:|/translations|\.(js|css|png|jpg|svg|ico|pdf)$')
 bad = 0
 while queue and len(seen) < 140:
@@ -41,6 +41,7 @@ while queue and len(seen) < 140:
             h = html.unescape(h)
             if h.startswith(base): h = h[len(base):]
             if h.startswith(f'/{admin}/') and not skip.search(h): queue.append((h, depth + 1))
+print('queues page:', seen.get(f'/{admin}/queues/list', 'not opened'))
 print(len(seen), 'pages opened,', bad, 'with an error')
 print('codes', {c: list(seen.values()).count(c) for c in set(seen.values())})
 print('404', [p for p, c in seen.items() if c == 404][:20])

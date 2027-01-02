@@ -24,11 +24,25 @@ $repository->sudo(static function (Repository $repository) use ($password): void
     };
     $rootLocation = $repository->getLocationService()->loadLocation(5);
     $collect($users->loadUserGroup($rootLocation->contentId));
-    echo 'groups: ', implode(', ', array_keys($groups)), "\n";
-    $name = current(array_filter(array_keys($groups), static fn (string $name): bool => str_starts_with($name, 'Editor')));
-    if ($name === false) {
-        throw new RuntimeException('WRONG: no group of editors');
+    // from the data: a group that may edit content, without all rights and without the administration's modules; the fewest rights first
+    $found = [];
+    foreach ($groups as $label => $group) {
+        $policies = [];
+        foreach ($repository->getRoleService()->getRoleAssignmentsForUserGroup($group) as $assignment) {
+            foreach ($assignment->getRole()->getPolicies() as $policy) {
+                $policies[] = $policy->module . '/' . $policy->function;
+            }
+        }
+        echo "group $label: ", count($policies), " policies\n";
+        if (!in_array('*/*', $policies, true) && array_intersect(['content/edit', 'content/*'], $policies) && !array_intersect(['role/*', 'setup/*', 'setup/administrate'], $policies)) {
+            $found[$label] = count($policies);
+        }
     }
+    if ($found === []) {
+        throw new RuntimeException('WRONG: no group that may edit content without all rights');
+    }
+    asort($found);
+    $name = array_key_first($found);
     $struct = $users->newUserCreateStruct('trialeditor', 'trialeditor@example.com', $password, 'eng-GB');
     foreach ($struct->contentType->getFieldDefinitions() as $definition) {
         if ($definition->isRequired && $definition->fieldTypeIdentifier === 'ibexa_string') {

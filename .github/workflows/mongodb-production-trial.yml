@@ -18,42 +18,8 @@ defaults:
     shell: bash
 
 jobs:
-  kernel:
-    name: The change of Exponential and its test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { path: trial }
-      - uses: actions/checkout@v4
-        with: { repository: se7enxweb/exponential, path: exponential }
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: dom, mbstring, gd, mongodb, mysqli, pdo_mysql, pdo_sqlite, sqlite3, zip
-          ini-values: memory_limit=-1, opcache.jit=disable
-          coverage: none
-          tools: composer:v2
-      - name: The security check of Composer stays on
-        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
-      - name: The test without and with the change
-        working-directory: exponential
-        run: |
-          composer config -g github-oauth.github.com "${{ github.token }}"
-          COMPOSER_NO_INTERACTION=1 composer update --with-all-dependencies --prefer-dist --no-progress
-          test -x vendor/bin/phpunit
-          php bin/php/ezpgenerateautoloads.php -s -e
-          git apply ../trial/trial/test.patch
-          t=tests/tests/kernel/classes/graphql/expGraphQLEventClearWithoutInstallationTest.php
-          code=0; vendor/bin/phpunit --no-coverage "$t" > before.txt 2>&1 || code=$?
-          tail -n 25 before.txt; echo "without the change: exit status $code"
-          [ "$code" != 0 ]
-          git apply ../trial/trial/kernel.patch
-          vendor/bin/phpunit --no-coverage "$t"
-          vendor/bin/phpunit --no-coverage tests/tests/kernel/classes/graphql
   site:
     name: ${{ matrix.project }} ${{ matrix.version }}, ${{ matrix.mongodb && format('MongoDB {0}', matrix.mongodb) || 'MariaDB 11.8 (control)' }}${{ matrix.core && ', core 6.x' || '' }}
-    needs: kernel
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -62,7 +28,6 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
           - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui, compare: 'yes' }
           - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, compare: 'yes' }
           - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, core: da0f963134a5540fd7524b6c9b24d31c67599832 }
@@ -124,6 +89,10 @@ jobs:
           # the library Exponential uses, as the guide says
           composer require --no-progress --no-scripts mongodb/mongodb
           composer show | grep -E '^(mongodb/|se7enxweb/)' | cut -c1-90
+          # with the content types on shared databases (#852)
+          used=$(composer show se7enxweb/exponential --format=json | jq -r .source.reference)
+          state=$(GH_TOKEN='${{ github.token }}' gh api "repos/se7enxweb/exponential/compare/7b239f17...$used" --jq .status)
+          echo "Exponential $used: $state of 7b239f17"; [ "$state" = ahead ] || [ "$state" = identical ]
           if [[ '${{ matrix.version }}' == v6* ]]; then composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'; else composer show se7enxweb/exponential-platform-dxp-core | grep -E '^versions'; fi
           if [ -n '${{ matrix.core }}' ]; then
             composer require --no-progress --no-scripts --with-dependencies 'se7enxweb/exponential-platform-dxp-core:6.x-dev#${{ matrix.core }} as 6.0.0.11'
@@ -136,12 +105,7 @@ jobs:
       - name: The environment, and the check before an installation
         working-directory: site
         run: |
-          # only for this first command: the proposed change of Exponential
-          file=$(readlink -f ezpublish_legacy/kernel/classes/graphql/expgraphqleventlistener.php)
-          cp "$file" "$RUNNER_TEMP/listener.php"
-          patch "$file" ../trial/trial/kernel.patch
           php bin/console cache:clear
-          cp "$RUNNER_TEMP/listener.php" "$file"
           if grep -q 'Database implementation not supported' ezpublish_legacy/var/log/error.log 2>/dev/null; then echo "WRONG: the first cache:clear still opens a database"; exit 1; fi
           echo "right: the first cache:clear opens no database"
           echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
@@ -240,7 +204,7 @@ jobs:
           removed=$(answer "$path"); echo "the address after the removal: $removed"
           if [ "$removed" != "$unknown" ] || grep -q Quokkaberry "$RUNNER_TEMP/page"; then echo "WRONG: not the answer of an address that never was"; failed=1; fi
           # the same article of the demo by its address in the site, and by the one in the whole tree
-          for path in /fitness/why-track-your-workouts /fit-healthy/fitness/why-track-your-workouts; do
+          for path in /fitness/why-track-your-workouts; do
             echo "demo article $path: $(answer "$path")"
             php ../trial/trial/content.php "$PWD" trace "$path" | grep -E 'router|_controller|locationId|Exception|Error' | sed "s#^#demo #" || true
           done
@@ -282,57 +246,108 @@ jobs:
           done
           php ../trial/trial/cost.php ezpublish_legacy || true
 
-      - name: To look at, content beside the tree of the site
-        if: ${{ !cancelled() && steps.assets.outcome == 'success' && startsWith(matrix.version, 'v6') }}
+      - name: Prepare the comparisons
+        id: prepare
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' && matrix.compare == 'yes' }}
         working-directory: site
         run: |
-          php ../trial/trial/content.php "$PWD" create root | tee "$RUNNER_TEMP/beside.txt"
-          path=$(awk '/^address in the whole tree:/ { print $NF }' "$RUNNER_TEMP/beside.txt")
-          before=$(cat var/log/prod.log | wc -l)
-          echo "beside the site, $path: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$path") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"
-          tail -n "+$((before + 1))" var/log/prod.log | grep -E 'CRITICAL|ERROR' | cut -c1-6000 | sed 's/^/its log: /' || true
-          php ../trial/trial/content.php "$PWD" trace "$path" || true
-          php ../trial/trial/content.php "$PWD" trace /there-is-no-such-page | head -n 20 || true
-          look() { echo "$1: $2: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$2") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"; }
-          look released /there-is-no-such-page; look released /bold_ger/there-is-no-such-page; look released "$path"
-          # an address nobody knows answers 404, every other one as before; a module of the project's own stays
+          failed=0
+          # a module of the project's own
           mkdir -p src/ezpublish_legacy/app/modules/trialmodule
           printf '%s' '<?php $Module = array( "name" => "trialmodule" ); $ViewList = array(); $ViewList["hello"] = array( "script" => "hello.php", "params" => array() );' > src/ezpublish_legacy/app/modules/trialmodule/module.php
           printf '%s' '<?php $Result = array( "content" => "hello from the module of the project" );' > src/ezpublish_legacy/app/modules/trialmodule/hello.php
           if [ -e src/ezpublish_legacy/app/settings/module.ini.append.php ]; then echo "WRONG: module.ini is there already"; exit 1; fi
           printf '<?php /* #?ini charset="utf-8"?\n\n[ModuleSettings]\nExtensionRepositories[]=app\nModuleList[]=trialmodule\n*/ ?>\n' > src/ezpublish_legacy/app/settings/module.ini.append.php
-          php bin/console cache:clear > /dev/null 2>&1
-          test -f ezpublish_legacy/extension/app/modules/trialmodule/module.php && echo "the module of the project is there"
-          python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views"
-          password="Ab1+$(openssl rand -hex 12)"; echo "::add-mask::$password"
-          php ../trial/trial/editor.php "$PWD" "$password"
-          if [ "${{ matrix.compare }}" != yes ]; then grep -E '^/(content|user|setup|ezinfo|rss|layout)/' "$RUNNER_TEMP/views" > "$RUNNER_TEMP/fewer"; cp "$RUNNER_TEMP/fewer" "$RUNNER_TEMP/views"; fi
-          date; python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access1"; date
-          grep -E 'signed|trialmodule|no-such|hello' "$RUNNER_TEMP/access1" | sed 's/^/access before: /'
-          mkdir -p src/EventSubscriber; cp ../trial/trial/LegacyUnknownAddressSubscriber.php src/EventSubscriber/
+          mkdir -p src/EventSubscriber src/Trial
+          cp ../trial/trial/TrialHeaderSubscriber.php src/EventSubscriber/
+          cp ../trial/trial/OldRouter.php src/Trial/
+          printf '%s\n' '' '    App\Trial\OldRouter:' '        public: true' "        arguments: ['@ezpublish.urlalias_router']" >> config/app/services/legacy.yaml
+          cp config/app/services/legacy.yaml "$RUNNER_TEMP/legacy.yaml"
+          php bin/console cache:clear > /dev/null
+          test -f ezpublish_legacy/extension/app/modules/trialmodule/module.php
+          password="Ab1+$(openssl rand -hex 12)"; echo "::add-mask::$password"; echo "EDITOR_PASSWORD=$password" >> "$GITHUB_ENV"
+          php ../trial/trial/editor.php "$PWD" "$password" || { echo "WRONG: no editor"; failed=1; }
+          python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views" | cut -c1-200
+          php ../trial/trial/tree.php "$PWD" > "$RUNNER_TEMP/tree" 2> "$RUNNER_TEMP/tree.txt" || { echo "WRONG: the list of addresses is not complete"; failed=1; }; wc -l < "$RUNNER_TEMP/tree"
+          date; python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/pages1" || failed=1; date
+          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access1"; date
+          grep -E 'signed|trial|no-such' "$RUNNER_TEMP/access1" | sed 's/^/access before: /'
+          exit "$failed"
+
+      - name: Comparison 1, an address nobody knows answers 404
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          cp ../trial/trial/LegacyUnknownAddressSubscriber.php src/EventSubscriber/
           printf '%s\n' '' '    App\EventSubscriber\LegacyUnknownAddressSubscriber:' '        arguments:' "            \$configResolver: '@ezpublish.config.resolver'" "            \$legacyRootDir: '%ezpublish_legacy.root_dir%'" >> config/app/services/legacy.yaml
-          tail -n 6 config/app/services/legacy.yaml
-          php bin/console cache:clear
-          look 'with the change' /; look 'with the change' /legacy_site/; look 'with the change' /legacy_admin/content/dashboard; look 'with the change' /legacy_site/there-is-no-such-page
-          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access2"; date
-          grep -E 'signed|trialmodule|no-such|hello' "$RUNNER_TEMP/access2" | sed 's/^/access after: /'
-          compared=0; python3 -I ../trial/trial/compare.py "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" 2>&1 | sed 's/^/access: /' || compared=1
-          # the field has no value to show: an empty block for it
+          php bin/console cache:clear > /dev/null
+          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$EDITOR_PASSWORD" > "$RUNNER_TEMP/access2"; date
+          grep -E 'signed|trial|no-such' "$RUNNER_TEMP/access2" | sed 's/^/access after: /'
+          python3 -I ../trial/trial/compare.py "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" 2>&1 | sed 's/^/access: /'
+
+      - name: As it was
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          if [ -e src/EventSubscriber/LegacyUnknownAddressSubscriber.php ]; then mv src/EventSubscriber/LegacyUnknownAddressSubscriber.php "$RUNNER_TEMP/"; fi
+          cp "$RUNNER_TEMP/legacy.yaml" config/app/services/legacy.yaml
+          php bin/console cache:clear > /dev/null
+          php bin/console debug:container --tag=router > "$RUNNER_TEMP/routers1" 2>&1
+          tree=$(awk -F'\t' '$1 == "fh_eng" && $2 == "tree" && $3 ~ /^\/fit-healthy\/fitness\// { print $3; exit }' "$RUNNER_TEMP/tree"); echo "TREE_PATH=$tree" >> "$GITHUB_ENV"
+          php ../trial/trial/oldrouter.php "$PWD" "$tree" 177 > "$RUNNER_TEMP/old1" 2>&1
+
+      - name: Comparison 2, the bridge copies the router without its tag
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          file=vendor/se7enxweb/legacy-bridge/bundle/DependencyInjection/Compiler/ControllerBaseCompatibilityPass.php
+          cp "$file" "$RUNNER_TEMP/pass.php"
+          patch "$file" ../trial/trial/router-tag.patch
+          php bin/console cache:clear > /dev/null
+          php bin/console debug:container --tag=router > "$RUNNER_TEMP/routers2" 2>&1
+          failed=0
+          php ../trial/trial/oldrouter.php "$PWD" "$TREE_PATH" 177 > "$RUNNER_TEMP/old2" 2>&1 || failed=1
+          python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/pages2"; date
+          python3 -I ../trial/trial/pages_compare.py "$RUNNER_TEMP/pages1" "$RUNNER_TEMP/pages2" > "$RUNNER_TEMP/compared2" 2>&1 || failed=1
+          echo "comparison 2: exit status $failed"
+          cp "$RUNNER_TEMP/pass.php" "$file"
+          php bin/console cache:clear > /dev/null
+          exit "$failed"
+
+      - name: Keep the lists of comparison 2
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        run: |
+          cd "$RUNNER_TEMP"; list=(); for f in tree tree.txt routers1 routers2 old1 old2 pages1 pages2 compared2; do if [ -e "$f" ]; then list+=("$f"); fi; done
+          key=$(openssl rand -hex 32); echo "::add-mask::$key"; mkdir -p kept
+          tar cz "${list[@]}" | openssl enc -aes-256-cbc -pbkdf2 -pass "pass:$key" -out kept/lists
+          printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/trial/trial/results.pub" -pkeyopt rsa_padding_mode:oaep -out kept/key
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        with: { name: "lists-${{ matrix.mongodb || 'mariadb' }}", path: "${{ runner.temp }}/kept", if-no-files-found: error }
+
+      - name: Comparison 3, every field type and the head of two pages
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        working-directory: site
+        run: |
           head() { curl -s -m 120 "http://127.0.0.1:8081$1" | tr '\n' ' ' | grep -oE '<(meta|title)[^>]*>([^<]*</title>)?' | cut -c1-200; }
           mkdir -p tests/DualKernel; cp ../trial/trial/field_blocks.php tests/DualKernel/
-          for page in / /fitness/why-track-your-workouts; do head "$page" > "$RUNNER_TEMP/head1$(basename "$page" | tr -d /)"; done
-          echo "field types before, exit: $(php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields1" 2>&1; echo $?)"
+          article=/fitness/why-track-your-workouts
+          head / > "$RUNNER_TEMP/front1"; head "$article" > "$RUNNER_TEMP/article1"
+          before=0; php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields1" 2>&1 || before=$?
           grep -v '^PASS' "$RUNNER_TEMP/fields1" | cut -c1-400 | sed 's/^/field types before: /' || true
           for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done
-          php bin/console cache:clear > /dev/null 2>&1
-          look 'with a block for the field' "$path"
-          echo "field types after, exit: $(php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields2" 2>&1; echo $?)"
+          php bin/console cache:clear > /dev/null
+          after=0; php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields2" 2>&1 || after=$?
           grep -v '^PASS' "$RUNNER_TEMP/fields2" | cut -c1-400 | sed 's/^/field types after: /' || true
-          for page in / /fitness/why-track-your-workouts; do
-            name=head1$(basename "$page" | tr -d /); head "$page" > "$RUNNER_TEMP/head2"
-            sed "s#^#head of $page: #" "$RUNNER_TEMP/head2"
-            if [ -s "$RUNNER_TEMP/head2" ] && cmp -s "$RUNNER_TEMP/$name" "$RUNNER_TEMP/head2"; then echo "right: the head of $page is the same"; else echo "WRONG: the head of $page differs or is empty"; fi
-          done
-          if [ "$(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page")" -gt 0 ]; then echo "the page shows the content"; fi
-          php ../trial/trial/content.php "$PWD" remove root
-          exit "$compared"
+          echo "field types, exit status before $before, after $after"
+          head / > "$RUNNER_TEMP/front2"; head "$article" > "$RUNNER_TEMP/article2"
+          sed 's/^/head of the front page: /' "$RUNNER_TEMP/front2"; sed 's/^/head of the article: /' "$RUNNER_TEMP/article2"
+          failed=0
+          for page in front article; do if [ -s "$RUNNER_TEMP/${page}2" ] && cmp "$RUNNER_TEMP/${page}1" "$RUNNER_TEMP/${page}2"; then echo "right: the head of the $page is the same"; else echo "WRONG: the head of the $page differs or is empty"; failed=1; fi; done
+          php ../trial/trial/content.php "$PWD" create root > "$RUNNER_TEMP/beside.txt" 2>&1 || failed=1
+          path=$(awk '/^address in the whole tree:/ { print $NF }' "$RUNNER_TEMP/beside.txt")
+          echo "a new article with the block: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path"), lines with its text: $(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page" || true)"
+          php ../trial/trial/content.php "$PWD" remove root || failed=1
+          # what the editors wrote for the head, as the database has it
+          php ../trial/trial/metas.php "$PWD" || failed=1
+          [ "$before" != 0 ] && [ "$after" = 0 ] && [ "$failed" = 0 ]

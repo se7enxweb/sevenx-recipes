@@ -1,0 +1,14 @@
+--- a/bundle/DependencyInjection/Compiler/ControllerBaseCompatibilityPass.php
++++ b/bundle/DependencyInjection/Compiler/ControllerBaseCompatibilityPass.php
+@@ -107,8 +107,9 @@
+             }
+ 
+             if ($container->hasDefinition($ibexaId)) {
+-                // Register clone of the definition under the old legacy ID.
+-                $container->setDefinition($legacyId, clone $container->getDefinition($ibexaId));
++                // Register clone of the definition under the old legacy ID. The router of the original is in the
++                // chain already, and only that one is given the settings of the siteaccess.
++                $container->setDefinition($legacyId, (clone $container->getDefinition($ibexaId))->clearTag('router'));
+             } elseif ($container->hasAlias($ibexaId)) {
+                 // Forward the alias if the ibexaId is itself an alias.
+                 $container->setAlias($legacyId, (string) $container->getAlias($ibexaId));
