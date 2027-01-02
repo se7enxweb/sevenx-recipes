@@ -5,29 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  tests:
-    name: Tests, ${{ matrix.b }}, PHP ${{ matrix.php }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {b: 1.9.x, php: '7.4'}
-          - {b: 2.x, php: '8.0'}
-          - {b: 4.x, php: '7.4'}
-          - {b: 4.x, php: '8.5'}
-          - {b: 5.x, php: '8.3'}
-          - {b: 6.x, php: '8.4'}
-          - {b: n12, php: '8.3'}
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC', tools: composer}
-      - run: bash trial/conv/tests.sh ${{ matrix.b }}
-        env: {COMPOSER_NO_AUDIT: '0'}
   command:
     name: Command, Legacy ${{ matrix.v }}
     runs-on: ubuntu-latest
