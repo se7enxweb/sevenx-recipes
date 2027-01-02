@@ -15,12 +15,18 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: sqlite}
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: sqlite}
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: mysql}
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: mysql}
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: postgresql}
-          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: postgresql}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: sqlite}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: sqlite}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: mysql}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: mysql}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: update, db: postgresql}
+          - {n: 'legacy-6.x', t: exponential-platform-legacy, b: '6.x', v: 'v6.0.0.4', w: exponential-oss, a: /admin, php: '8.5', m: new, db: postgresql}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: sqlite}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: sqlite}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: mysql}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: mysql}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: update, db: postgresql}
+          - {n: 'nexus-6.x', t: exponential-platform-nexus, b: '6.x', v: 'v6.0.0.5', w: exponential-media, a: /adminui, php: '8.5', m: new, db: postgresql}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
