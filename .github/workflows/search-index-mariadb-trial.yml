@@ -1,4 +1,4 @@
-name: MariaDB 11.8 and the search index, four ways
+name: MariaDB 11.8 and the search index
 
 on:
   push:
@@ -16,7 +16,7 @@ defaults:
     shell: bash
 
 env:
-  FIX: 2b1a3e80bbe25a1a93c940224fb184e9d586a182
+  FIX: 842f413aea16c693336f8210259203f5eb59c452
   BASE: b605cd1e9c39dba3c512c4f4ee7e19b0e27e7a48
 
 jobs:
@@ -51,68 +51,62 @@ jobs:
             for i in $(seq 60); do docker exec $s healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 && break; sleep 2; done
             docker exec $s mariadb -uroot -ptest -N -e "SELECT VERSION(), @@innodb_snapshot_isolation, @@tx_isolation"
           done
-      - name: Two editors publish two drafts of the same content
-        working-directory: core
+      - name: MySQL 8.4
         run: |
-          for port in 33307 33308; do
-            export DATABASE_URL="mysql://root:test@127.0.0.1:$port/suite?serverVersion=11.$([ $port = 33307 ] && echo 4 || echo 8).0-MariaDB&charset=utf8mb4"
-            for i in 1 2 3; do
-              status=0; vendor/bin/phpunit -c phpunit-integration-legacy.xml --testdox --filter SameContentTest tests/integration/Core/Repository/Parallel > "$RUNNER_TEMP/same" 2>&1 || status=$?
-              grep -vE '^(#[0-9]|Stack|$)' "$RUNNER_TEMP/same" | cut -c1-500 | sed "s/^/$port: /"
-              echo "$port, $i: exit status $status"
-            done
-          done
-      - name: The tests of the field types without a template
-        if: ${{ !cancelled() }}
+          docker run -d --name mysql84 -p 33309:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=test -e MYSQL_ROOT_HOST=% mysql:8.4
+          for i in $(seq 60); do docker exec mysql84 mysql -h 127.0.0.1 -uroot -ptest -N -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done; exit 1
+      - name: Without the change
         working-directory: core
-        run: |
-          git fetch -q --depth 1 origin 637e47a8be7e88608dcd099962ab2cc944b6cd0b
-          git checkout -q FETCH_HEAD -- src/bundle/Core/Resources tests/bundle/Core/Templating
-          cp ../trial/trial/PlaceholderFieldTypesTest.php tests/bundle/Core/Templating/
-          failed=0
-          vendor/bin/phpunit -c phpunit.xml --testdox tests/bundle/Core/Templating || failed=1
-          vendor/bin/phpstan analyse --no-progress --memory-limit=-1 tests/bundle/Core/Templating || failed=1
-          vendor/bin/php-cs-fixer fix --dry-run --diff tests/bundle/Core/Templating/PlaceholderFieldTypesTest.php || true
-          git checkout -q HEAD -- src/bundle/Core/Resources
-          exit $failed
-      - name: READ COMMITTED on a server with binlog_format=STATEMENT
-        if: ${{ !cancelled() }}
-        run: |
-          docker run -d --name statement --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=suite mariadb:11.8 --log-bin --server-id=1 --binlog-format=STATEMENT
-          for i in $(seq 60); do docker exec statement healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 && break; sleep 2; done
-          sql() { docker exec statement mariadb -uroot -ptest -N -e "$1" suite; }
-          sql 'SELECT VERSION(), @@binlog_format, @@log_bin; CREATE TABLE t (a INT) ENGINE=InnoDB'
-          sql 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION; INSERT INTO t VALUES (1); COMMIT' && echo 'READ COMMITTED: written' || echo 'READ COMMITTED: refused'
-          sql 'SET SESSION innodb_snapshot_isolation = OFF; START TRANSACTION; INSERT INTO t VALUES (2); COMMIT; SELECT COUNT(*) FROM t' && echo 'snapshot isolation off: written' || echo 'snapshot isolation off: refused'
-      - name: Doctrine 4.5.0, without and with the change
-        if: ${{ !cancelled() }}
-        working-directory: core
-        env:
+        env: &urls
           TEST_DATABASES: |
+            MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
             MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
+            MySQL-8.4 mysql://root:test@127.0.0.1:33309/?serverVersion=8.4.0
         run: |
-          composer require --no-progress --no-interaction -W doctrine/dbal:4.5.0 2>&1 | tail -n 15
-          composer show doctrine/dbal | grep -E '^versions'
           file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
           cp "$file" "$RUNNER_TEMP/with.php"
           curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/$BASE/$file"
-          one=0; vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped > "$RUNNER_TEMP/without" 2>&1 || one=$?; grep -E '^ [^ ]|^Tests|^OK|1020' "$RUNNER_TEMP/without" | cut -c1-250
+          one=0; vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped > "$RUNNER_TEMP/without" 2>&1 || one=$?; grep -E '^ [^ ]|^Tests|^OK|Failed' "$RUNNER_TEMP/without" | cut -c1-250
+          two=0; vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php > "$RUNNER_TEMP/without" 2>&1 || two=$?; grep -E '^ [^ ]|^Tests|^OK|Failed' "$RUNNER_TEMP/without" | cut -c1-250
           cp "$RUNNER_TEMP/with.php" "$file"
-          two=0; vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped || two=$?
-          echo "Doctrine 4.5.0: without the change exit status $one, with it $two"
-          [ "$one" != 0 ] && [ "$two" = 0 ]
+          echo "without the change: exit status $one and $two"
+          [ "$one" != 0 ] && [ "$two" != 0 ]
+      - name: With the change
+        if: ${{ !cancelled() }}
+        working-directory: core
+        env: *urls
+        run: |
+          failed=0
+          vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped || failed=1
+          vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php || failed=1
+          exit "$failed"
+      - name: Static analysis and code style
+        if: ${{ !cancelled() }}
+        working-directory: core
+        run: |
+          failed=0
+          mv tests/integration/Core/Repository/Parallel/TwoEditorsTest.php tests/integration/Core/Repository/Parallel/SameContentTest.php "$RUNNER_TEMP/"
+          vendor/bin/php-cs-fixer fix --dry-run --diff || failed=1
+          composer run-script phpstan || failed=1
+          exit $failed
+      - name: Doctrine 4.5.0, with the change
+        if: ${{ !cancelled() }}
+        working-directory: core
+        env: *urls
+        run: |
+          composer require --no-progress --no-interaction -W doctrine/dbal:4.5.0 2>&1 | tail -n 4
+          composer show doctrine/dbal | grep -E '^versions'
+          vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped
 
   install:
-    name: Four ways compared, ${{ matrix.server }}
+    name: New installation with the change, ${{ matrix.server }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182, server: 'mariadb:11.8', url: 'mariadb-11.8.0' }
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182, server: 'mariadb:11.4', url: 'mariadb-11.4.0' }
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182, server: 'mysql:8.4', url: '8.4.0' }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 842f413aea16c693336f8210259203f5eb59c452, server: 'mariadb:11.8', url: 'mariadb-11.8.0' }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -190,9 +184,9 @@ jobs:
           echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
           head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
 
-      - name: Four ways, three times each with 4 processes, against one process
+      - name: The index after the installation, an ordinary user, and editors
         if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
         working-directory: site
         run: |
-          composer show doctrine/dbal | grep -E '^(name|versions)'
-          bash ../trial/trial/compare.sh
+          composer show doctrine/dbal | grep -E '^versions'
+          bash ../trial/trial/prove.sh "$BASE"
