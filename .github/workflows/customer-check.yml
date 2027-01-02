@@ -6,23 +6,22 @@ permissions:
   contents: read
 jobs:
   new:
-    name: ${{ matrix.v }}
+    name: six ${{ matrix.v }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {v: nexus-1.3.0.23, node: '24'}
-          - {v: nexus-1.2.0.19, node: '18'}
+          - {v: create, node: '24'}
+          - {v: clone, node: '24'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: composer}
+        with: {php-version: '8.5', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: composer}
       - uses: actions/setup-node@v4
         with: {node-version: '${{ matrix.node }}'}
       - run: |
-          corepack enable || npm install -g yarn
           composer config -g github-oauth.github.com "${{ github.token }}"
-          bash trial/check/new.sh ${{ matrix.v }}
+          bash trial/check/six.sh ${{ matrix.v }}
