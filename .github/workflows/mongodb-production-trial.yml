@@ -268,4 +268,21 @@ jobs:
           before=$(cat var/log/prod.log | wc -l)
           echo "beside the site, $path: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$path") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"
           tail -n "+$((before + 1))" var/log/prod.log | grep -E 'CRITICAL|ERROR' | cut -c1-6000 | sed 's/^/its log: /' || true
+          php ../trial/trial/content.php "$PWD" trace "$path" || true
+          php ../trial/trial/content.php "$PWD" trace /there-is-no-such-page | head -n 20 || true
+          look() { echo "$1: $2: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$2") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"; }
+          look released /there-is-no-such-page; look released /bold_ger/there-is-no-such-page; look released "$path"
+          # does a visitor need no sign-in there, once Exponential has settings for the siteaccess?
+          for name in fh_eng bold_eng bold_ger; do
+            mkdir -p "src/ezpublish_legacy/app/settings/siteaccess/$name"
+            printf '<?php /* #?ini charset="utf-8"?\n\n[SiteAccessSettings]\nRequireUserLogin=false\n*/ ?>\n' > "src/ezpublish_legacy/app/settings/siteaccess/$name/site.ini.append.php"
+          done
+          php bin/console cache:clear > /dev/null 2>&1
+          look 'with settings for the siteaccess' /there-is-no-such-page; look 'with settings for the siteaccess' /bold_ger/there-is-no-such-page
+          look 'with settings for the siteaccess' /; look 'with settings for the siteaccess' /legacy_site/; look 'with settings for the siteaccess' /legacy_admin/content/dashboard
+          # the field has no value to show: an empty block for it
+          for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done
+          php bin/console cache:clear > /dev/null 2>&1
+          look 'with a block for the field' "$path"
+          if [ "$(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page")" -gt 0 ]; then echo "the page shows the content"; fi
           php ../trial/trial/content.php "$PWD" remove root

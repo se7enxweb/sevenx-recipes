@@ -1,6 +1,6 @@
 <?php
 
-/** Creates, publishes, finds and removes an article-like item through the repository: content.php <project> create|lookup|remove [site|root] */
+/** Creates, publishes, finds and removes an article-like item through the repository: content.php <project> create|lookup|trace|remove [site|root, or the address for trace] */
 declare(strict_types=1);
 
 use App\Kernel;
@@ -19,6 +19,25 @@ require $project . '/vendor/autoload.php';
 (new Dotenv())->bootEnv($project . '/.env');
 $kernel = new Kernel((string)$_SERVER['APP_ENV'], false);
 $kernel->boot();
+if ($step === 'trace') {
+    // one request without the server, so that an error is not turned into the error page
+    $request = Symfony\Component\HttpFoundation\Request::create('http://127.0.0.1:8081' . $place);
+    try {
+        echo 'trace: HTTP ', $kernel->handle($request, 1, false)->getStatusCode(), "\n";
+    } catch (Throwable $e) {
+        for ($error = $e; $error !== null; $error = $error->getPrevious()) {
+            echo 'trace: ', $error::class, ': ', $error->getMessage(), ' in ', $error->getFile(), ':', $error->getLine(), "\n";
+            $last = $error;
+        }
+        echo preg_replace('/^/m', 'trace: ', implode("\n", array_slice(explode("\n", $last->getTraceAsString()), 0, 60))), "\n";
+    }
+    foreach (['_route', '_controller', 'locationId', 'contentId', 'viewType', 'module_uri'] as $name) {
+        $value = $request->attributes->get($name);
+        echo "trace: $name = ", is_scalar($value) ? $value : get_debug_type($value), "\n";
+    }
+    echo 'trace: siteaccess = ', $request->attributes->get('siteaccess')?->name, "\n";
+    exit(0);
+}
 if ($step === 'lookup') {
     // A script that starts the kernel itself, without the console: nobody has chosen a siteaccess
     $repository = $kernel->getContainer()->get('ezpublish.api.repository');
@@ -32,6 +51,18 @@ if ($step === 'lookup') {
         echo 'without a siteaccess: ', $path, "\n";
     } catch (Throwable $e) {
         echo 'without a siteaccess: ', $e::class, ': ', $e->getMessage(), "\n";
+    }
+    try {
+        $path = $repository->sudo(static function (Repository $repository): string {
+            $info = $repository->getContentService()->loadContentInfoByRemoteId('production-trial');
+            $location = $repository->getLocationService()->loadLocation($info->mainLocationId);
+
+            return $repository->getURLAliasService()->reverseLookup($location, null, null, [$info->mainLanguageCode])->path;
+        });
+        echo 'without a siteaccess, with the languages: ', $path, "\n";
+    } catch (Throwable $e) {
+        echo 'without a siteaccess, with the languages: WRONG: ', $e::class, ': ', $e->getMessage(), "\n";
+        exit(1);
     }
     exit(0);
 }
