@@ -13,8 +13,6 @@ else plain composer create-project "se7enxweb/$T:$V" p; fi
 echo "   APP_ENV of the project: $(grep -hE '^APP_ENV' .env .env.local 2>/dev/null | tr '\n' ' ')  DATABASE_URL set: $(grep -hcE '^DATABASE_URL' .env)"; ls -d var/cache/* 2>/dev/null
 plain php bin/console about
 plain php bin/console cache:clear
-peak(){ c=0; env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 PEAK="$O/peak" php -d memory_limit=-1 -d auto_prepend_file="$H/peak.php" "$@" > "$O/n" 2>&1 < /dev/null || c=$?; echo "   exit $c, without a limit: $*"; [ $c = 0 ] || sed 's/\x1b\[[0-9;]*m//g' "$O/n" | grep -vE '^ *$' | tail -12 | cut -c1-300; }
-mv var/cache "$O/cache.$RANDOM"; peak bin/console cache:clear; peak bin/console cache:clear; mv var/cache "$O/cache.$RANDOM"; peak bin/console cache:clear --env=prod; peak bin/console cache:clear --env=prod; echo "HIGHEST USE, in this order:"; cat "$O/peak"
 # what every project has to say itself: its database
 echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"' >> .env.local
 plain php bin/console exponential:install "$WT" --no-interaction
