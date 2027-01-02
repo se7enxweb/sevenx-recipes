@@ -1,0 +1,9 @@
+parameters:
+    ngsite.fh_group.site_domain: localhost
+    ngsite.bold_group.site_domain: localhost
+
+    collected_info_sender: you@example.com
+    collected_info_recipient: you@example.com
+
+    # Your Google Tag Manager container ID. Empty: the pages load no tag.
+    ngsite.default.site_settings.google_tag_manager_code: ''

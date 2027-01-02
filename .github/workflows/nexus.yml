@@ -1,0 +1,28 @@
+name: The command of the note for the next Nexus 1.1 and 1.2
+on:
+  push:
+    branches: [nexus-new-project-trial]
+permissions:
+  contents: read
+jobs:
+  plain:
+    name: ${{ matrix.n }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {n: nexus-1.1, t: exponential-platform-nexus, b: '1.1.0.x', v: '1.1.0.23', php: '8.0'}
+          - {n: nexus-1.1, t: exponential-platform-nexus, b: '1.1.0.x', v: '1.1.0.23', php: '8.4'}
+          - {n: nexus-1.2, t: exponential-platform-nexus, b: 'core-4.6.33.10-1.2.0.x', v: '1.2.0.19', php: '8.2'}
+          - {n: nexus-1.2, t: exponential-platform-nexus, b: 'core-4.6.33.10-1.2.0.x', v: '1.2.0.19', php: '8.4'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - run: bash trial/core/plain.sh new ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.n }} exponential-media ''
