@@ -167,10 +167,10 @@ $check( 'RC-04 CKEditor 5: custom_tags_group generated', $ck['custom_tags'] === 
 $alloy = ( new RichTextConfigBuilder( $library, '@ezdesign', 'alloyeditor', array() ) )->editorSettings( array( 'callout' ) );
 $check( 'RC-04 AlloyEditor: a toolbar per tag', isset( $alloy['toolbars']['callout']['buttons']['ezcustomtagedit'] ) && !isset( $alloy['toolbar'] ) );
 $alloy = ( new RichTextConfigBuilder( $library, '@ezdesign', 'alloyeditor', array() ) )->editorSettings( array( 'abbreviation', 'callout', 'highlight' ) );
-$check( 'RC-04 AlloyEditor: the add menu inserts block tags', array_keys( $alloy['toolbars']['ezadd']['buttons'] ) === array( 'callout' ) );
-$check( 'RC-04 AlloyEditor: the toolbar of selected text inserts inline tags', array_keys( $alloy['toolbars']['text']['buttons'] ) === array( 'abbreviation', 'highlight' ) );
-$check( 'RC-04 AlloyEditor: after the buttons of the editor, in order', $alloy['toolbars']['ezadd']['buttons']['callout']['priority'] < 0
-                                                                       && $alloy['toolbars']['text']['buttons']['abbreviation']['priority'] > $alloy['toolbars']['text']['buttons']['highlight']['priority'] );
+$check( 'RC-04 AlloyEditor: the add menu inserts block tags', array_keys( $alloy['toolbars']['ezadd']['buttons'] ?? array() ) === array( 'callout' ) );
+$check( 'RC-04 AlloyEditor: the toolbar of selected text inserts inline tags', array_keys( $alloy['toolbars']['text']['buttons'] ?? array() ) === array( 'abbreviation', 'highlight' ) );
+$check( 'RC-04 AlloyEditor: after the buttons of the editor, in order', ( $alloy['toolbars']['ezadd']['buttons']['callout']['priority'] ?? 0 ) < 0
+                                                                       && ( $alloy['toolbars']['text']['buttons']['abbreviation']['priority'] ?? 0 ) > ( $alloy['toolbars']['text']['buttons']['highlight']['priority'] ?? 0 ) );
 $alloy = ( new RichTextConfigBuilder( $library, '@ezdesign', 'alloyeditor', array() ) )->editorSettings( array() );
 $check( 'RC-04 AlloyEditor: no tag offered, no button', $alloy === array( 'custom_tags' => array(), 'toolbars' => array() ) );
 $alloy25 = ( new RichTextConfigBuilder( $library, '@ezdesign', 'alloyeditor-admin-ui', array() ) )->editorSettings( array( 'callout' ) );
