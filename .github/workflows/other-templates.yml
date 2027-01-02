@@ -1,57 +1,35 @@
-name: The conversion to rich text keeps all content
+name: Editor change, tests and format
 on:
   push:
     branches: [other-templates-trial]
+concurrency:
+  group: other-templates
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
-  command:
-    name: Command, Legacy ${{ matrix.v }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
+  line:
+    name: Line ${{ matrix.b }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {v: v4.6.23.18, b: 4.x, php: '8.3'}
-          - {v: v5.0.3.17, b: 5.x, php: '8.3'}
-          - {v: v6.0.0.4, b: 6.x, php: '8.4'}
+          - {b: '4.6', php: '8.3', node: '20'}
+          - {b: 'main', php: '8.3', node: '24'}
+          - {b: '6.x', php: '8.5', node: '24'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - run: bash trial/conv/command.sh ${{ matrix.v }} ${{ matrix.b }}
-        env: {COMPOSER_NO_AUDIT: '0'}
-  editor:
-    name: Editor, ${{ matrix.p || 'Legacy' }} ${{ matrix.v }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 110
-    env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {v: v4.6.23.18, b: 4.x, n: 4.0.0, php: '8.3', node: '20'}
-          - {v: v5.0.3.17, b: 5.x, n: 5.0.0, php: '8.3', node: '24'}
-          - {v: v6.0.0.4, b: 6.x, n: 6.0.0, php: '8.4', node: '24'}
-    steps:
       - uses: actions/checkout@v4
-        with: {path: trial}
+        with: {repository: se7enxweb/fieldtype-richtext, ref: 'list-item-blocks-${{ matrix.b }}', path: r}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+        with: {php-version: '${{ matrix.php }}', extensions: 'pdo_sqlite, gd, intl, xsl', coverage: none, ini-values: 'memory_limit=-1', tools: 'composer:v2'}
       - uses: actions/setup-node@v4
         with: {node-version: '${{ matrix.node }}'}
-      - name: A browser
-        run: |
-          corepack enable || npm install -g yarn
-          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
-          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
-          npx playwright --version
-      - name: Before and after
-        env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/keep/${{ matrix.p && 'nexus.sh' || 'keep.sh' }} ${{ matrix.v }} ${{ matrix.n }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {if-no-files-found: ignore, name: 'editor-${{ matrix.p }}${{ matrix.v }}', path: '${{ runner.temp }}/o/pic.*'}
+      - run: bash trial/run.sh ${{ matrix.b }}
+        env: {COMPOSER_NO_AUDIT: 0, GITHUB_TOKEN: '${{ github.token }}'}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'script-${{ matrix.b }}', path: script.diff, if-no-files-found: ignore}
