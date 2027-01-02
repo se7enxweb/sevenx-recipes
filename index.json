@@ -971,7 +971,7 @@
     "_links": {
         "repository": "github.com/se7enxweb/sevenx-recipes",
         "origin_template": "{package}:{version}@github.com/se7enxweb/sevenx-recipes:master",
-        "recipe_template": "https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/master/{package_dotted}.{version}.json",
+        "recipe_template": "https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/first-page-trial-2027-01-02/{package_dotted}.{version}.json",
         "recipe_template_relative": "{package_dotted}.{version}.json"
     }
 }
