@@ -34,6 +34,7 @@ B=http://127.0.0.1:8300
 if look create $B "$O/pic" "$O/state"; then id=$(cat "$O/state")
  php "$H/stored.php" $id show | tee "$O/first"; for t in callout abbreviation; do grep -q "name=\"$t\"" "$O/first" && ok "$t is stored" || no "$t is not stored"; done
  v=$(php "$H/stored.php" $id draft | tail -1); look again $B "$O/pic" "$id/$v" && { php "$H/stored.php" $id show > "$O/second"; cmp "$O/first" "$O/second" && ok "opened again and published: the same text, byte for byte" || { no "the text changed"; diff "$O/first" "$O/second" | cut -c1-900; }; }
+ [ "$NEW" = yes ] && { echo "== the menus"; . "$H/menus.sh"; }
  echo "== the tag callout is no longer offered"; D=config/packages; [ $old ] && { D=app/config; printf '\nexponential_platform_custom_tags:\n    disabled: [callout, abbreviation]\n' >> app/config/config.yml; } || { mkdir -p $D; printf 'exponential_platform_custom_tags:\n    disabled: [callout, abbreviation]\n' > $D/exponential_platform_custom_tags.yaml; }
  run cache:clear php bin/console cache:clear; v=$(php "$H/stored.php" $id draft | tail -1); look unknown $B "$O/pic" "$id/$v" && { php "$H/stored.php" $id show > "$O/third"; cmp "$O/first" "$O/third" && ok "a tag that is not offered is kept" || { no "a tag that is not offered: the text changed"; diff "$O/first" "$O/third" | cut -c1-900; }; }
 fi; kill $s
