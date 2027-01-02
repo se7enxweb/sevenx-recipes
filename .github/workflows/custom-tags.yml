@@ -1,0 +1,33 @@
+name: Translations in new projects, as an editor adds them
+on:
+  push:
+    branches: [translation-button-trial]
+permissions:
+  contents: read
+jobs:
+  clicks:
+    name: Platform ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"n": "6", "v": "v6.0.0.4", "u": "v6.0.0.3", "php": "8.5", "node": "24"}, {"n": "5", "v": "v5.0.3.17", "u": "v5.0.11.2", "php": "8.4", "node": "22"}, {"n": "4.6", "v": "v4.6.23.18", "u": "v4.6.33.1", "php": "8.3", "node": "20"}]
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: A browser
+        run: |
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          echo "NODE24=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: {node-version: '${{ matrix.node }}'}
+      - run: bash trial/trial/clicks.sh ${{ matrix.v }} ${{ matrix.u }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic'}
