@@ -1,0 +1,47 @@
+name: Custom tags, own tests with the security check on
+on:
+  push:
+    branches: [custom-tags-ci-trial]
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.b }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: [{"b": "2.x", "ref": "9ac032c2f988", "php": "7.4", "q": "\"se7enxweb/synergy:^3.4.62\" \"se7enxweb/twig:^2.16.9\""}, {"b": "2.x", "ref": "9ac032c2f988", "php": "8.0", "q": "\"se7enxweb/synergy:^3.4.62\" \"se7enxweb/twig:^2.16.9\""}, {"b": "2.x", "ref": "9ac032c2f988", "php": "8.1", "q": "\"se7enxweb/synergy:^3.4.62\" \"se7enxweb/twig:^2.16.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "7.3", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "7.4", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.0", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.1", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.2", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.3", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.4", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "3.x", "ref": "d68e812cf5ec", "php": "8.5", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "7.4", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.0", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.1", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.2", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.3", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.4", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "4.x", "ref": "0a9c32dccec3", "php": "8.5", "q": "\"se7enxweb/synergy:^5.4.62\" \"se7enxweb/twig:^2.16.9 || ^3.11.9\""}, {"b": "5.x", "ref": "01c9017040d2", "php": "8.3", "q": "symfony/yaml:^7.4 symfony/console:^7.4 symfony/config:^7.4 symfony/dependency-injection:^7.4 symfony/http-kernel:^7.4 symfony/translation:^7.4 twig/twig:^3.0"}, {"b": "5.x", "ref": "01c9017040d2", "php": "8.4", "q": "symfony/yaml:^7.4 symfony/console:^7.4 symfony/config:^7.4 symfony/dependency-injection:^7.4 symfony/http-kernel:^7.4 symfony/translation:^7.4 twig/twig:^3.0"}, {"b": "5.x", "ref": "01c9017040d2", "php": "8.5", "q": "symfony/yaml:^7.4 symfony/console:^7.4 symfony/config:^7.4 symfony/dependency-injection:^7.4 symfony/http-kernel:^7.4 symfony/translation:^7.4 twig/twig:^3.0"}, {"b": "6.x", "ref": "ff479e2299ba", "php": "8.4", "q": "symfony/yaml:^8.1 symfony/console:^8.1 symfony/config:^8.1 symfony/dependency-injection:^8.1 symfony/http-kernel:^8.1 symfony/translation:^8.1 twig/twig:^3.0"}, {"b": "6.x", "ref": "ff479e2299ba", "php": "8.5", "q": "symfony/yaml:^8.1 symfony/console:^8.1 symfony/config:^8.1 symfony/dependency-injection:^8.1 symfony/http-kernel:^8.1 symfony/translation:^8.1 twig/twig:^3.0"}]
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-custom-tags-bundle, path: ct, fetch-depth: 0, persist-credentials: false}
+      - run: git -C ct checkout -q ${{ matrix.ref }}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, tools: 'composer:v2'}
+      - name: What is set about Composer
+        run: env | grep -E '^COMPOSER_' || echo nothing
+      - name: Install
+        env: {COMPOSER_NO_AUDIT: '0', COMPOSER_NO_SECURITY_BLOCKING: '0'}
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps"; cd "$RUNNER_TEMP/deps"; composer init --no-interaction --name=local/deps
+          composer require --no-interaction --no-progress ${{ matrix.q }}
+          composer audit --abandoned=ignore
+      - name: Tests
+        working-directory: ct
+        run: |
+          export CUSTOM_TAGS_AUTOLOAD="$RUNNER_TEMP/deps/vendor/autoload.php"
+          php tests/run.php > ../t 2>&1 || { grep -v ^PASS ../t | tail -20; exit 1; }; tail -1 ../t
+          php bin/exponential-custom-tags exponential:custom-tags:parity --manifest=tests/fixtures/kernel-manifest.json | tail -3
+          curl -fsSL https://raw.githubusercontent.com/se7enxweb/exponential/main/share/customtags/manifest.json -o ../m.json
+          php bin/exponential-custom-tags exponential:custom-tags:parity --manifest=../m.json | tail -3
+      - name: The new test fails without the correction and passes with it
+        if: matrix.b == '3.x'
+        working-directory: ct
+        run: |
+          export CUSTOM_TAGS_AUTOLOAD="$RUNNER_TEMP/deps/vendor/autoload.php"
+          cp ../trial/new/3.x/tests/run.php tests/run.php; php tests/run.php > ../t 2>&1 && { echo "::error::not noticed"; exit 1; }; grep -iE '^(FAIL|PHP Fatal)' ../t | head
+          cp ../trial/new/3.x/src/Config/RichTextConfigBuilder.php src/Config/; php -l src/Config/RichTextConfigBuilder.php; php tests/run.php > ../t 2>&1 || { grep -v ^PASS ../t | tail; exit 1; }; tail -1 ../t
