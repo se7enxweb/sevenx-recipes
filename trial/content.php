@@ -80,7 +80,8 @@ if ($step === 'create') {
     $contents->publishVersion($contents->updateContent($next->versionInfo, $update)->versionInfo);
     $content = $contents->loadContentByRemoteId($remote);
     $check($content->versionInfo->versionNo === 2 && $content->getName() === $word . ' second', 'version 2 is published: ' . $content->getName());
-    echo 'location ', $content->contentInfo->mainLocationId, "\n";
+    $location = $repository->getLocationService()->loadLocation($content->contentInfo->mainLocationId);
+    echo 'address ', $repository->getURLAliasService()->reverseLookup($location)->path, "\n";
 } else {
     $contents->deleteContent($contents->loadContentInfoByRemoteId($remote));
     try {

@@ -88,6 +88,8 @@ jobs:
         working-directory: site
         run: |
           php bin/console cache:clear
+          echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
+          head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
           php bin/console about | grep -E 'Environment|Debug|PHP  '
           code=0; php bin/console exponential:database:check --for-installation || code=$?
           echo "exponential:database:check --for-installation: exit status $code"
@@ -98,6 +100,8 @@ jobs:
         run: |
           php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
           php bin/console exponential:install ${{ matrix.type }} --no-interaction | tee "$RUNNER_TEMP/install.txt"
+          echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
+          head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
 
       - name: The installation again changes nothing
         working-directory: site
@@ -160,14 +164,21 @@ jobs:
         working-directory: site
         run: |
           php ../trial/trial/content.php "$PWD" create | tee "$RUNNER_TEMP/content.txt"
-          path=/content/location/$(awk '/^location/ { print $2 }' "$RUNNER_TEMP/content.txt")
-          [[ $path =~ ^/content/location/[0-9]+$ ]] || path=missing
+          path=$(awk '/^address/ { print $2 }' "$RUNNER_TEMP/content.txt")
           page() { curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$1"; }
-          address=$(page "$path"); echo "its page: $address"
-          [ "${address%% *}" = 200 ] && grep -q 'Quokkaberry second' "$RUNNER_TEMP/page"
+          expect() { # path, status, text or nothing
+            local answer; answer=$(page "$1")
+            echo "$1: $answer, $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1 | cut -c8-120)"
+            if [ "${answer%% *}" != "$2" ]; then echo "WRONG: expected $2"; return 1; fi
+            if [ -n "$3" ] && ! grep -q "$3" "$RUNNER_TEMP/page"; then echo "WRONG: the page lacks: $3"; return 1; fi
+          }
+          failed=0
+          [[ $path == /?* ]] || { echo "WRONG: no address"; exit 1; }
+          expect /there-is-no-such-page 404 '' || failed=1
+          expect "$path" 200 'Quokkaberry second' || failed=1
           php ../trial/trial/content.php "$PWD" remove
-          address=$(page "$path"); echo "its page after the removal: $address"
-          [ "${address%% *}" = 404 ]
+          expect "$path" 404 '' || failed=1
+          exit "$failed"
 
       - name: Sign in to the administration and open its pages
         if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
