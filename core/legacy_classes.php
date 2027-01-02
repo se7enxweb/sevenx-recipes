@@ -49,8 +49,10 @@ $check = function( $identifier, $fields ) use ( $db, $fetch )
     $rows = $db->arrayQuery( "SELECT version FROM ezcontentclass WHERE id = '$id'" );
     $found = array();
     foreach ( $db->arrayQuery( "SELECT id, identifier, is_thumbnail FROM ezcontentclass_attribute WHERE contentclass_id = '$id' ORDER BY placement, id" ) as $row )
-        $found[] = $row['identifier'] . ( (int)$row['is_thumbnail'] ? '*' : '' );
-    return count( $rows ) === 1 && (int)$rows[0]['version'] === 0 && $found === $fields ? '' : json_encode( array( $rows, $found ) );
+        $found[] = $row['identifier'] . ( in_array( $row['is_thumbnail'], array( 1, '1', 't', true ), true ) ? '*' : '' );
+    $versions = array_map( 'intval', array_column( $rows, 'version' ) );
+    return $versions === array( 0 ) && $found === $fields ? ''
+        : "$identifier: expected version [0], fields " . json_encode( $fields ) . '; found ' . json_encode( $versions ) . ', ' . json_encode( $found ) . '. ';
 };
 $copy = function( $identifier, $to ) use ( $fetch )
 {
@@ -82,14 +84,16 @@ $copy = function( $identifier, $to ) use ( $fetch )
     $copy->storeDefined( $copies );
 };
 
-// The column of the Platform that Exponential does not know: it has to be kept. Older lines do not have it.
+// is_thumbnail is a column of the Platform that Exponential does not know: it has to be kept. It is a boolean on PostgreSQL.
 if ( in_array( 'edit', $parts ) )
     $step( "legacy_$run stored again", function() use ( $db, $run, $fetch, $check ) {
         $class = $fetch( "legacy_$run" );
-        $db->query( "UPDATE ezcontentclass_attribute SET is_thumbnail = 1 WHERE contentclass_id = '" . (int)$class->attribute( 'id' ) . "' AND identifier = 'title'" );
+        $db->query( "UPDATE ezcontentclass_attribute SET is_thumbnail = '1' WHERE contentclass_id = '" . (int)$class->attribute( 'id' ) . "' AND identifier = 'title'" );
         $attributes = $class->fetchAttributes();
         $class->setVersion( eZContentClass::VERSION_STATUS_TEMPORARY, $attributes );
         $class->store( $attributes );
+        foreach ( eZContentClassClassGroup::fetchGroupList( $class->attribute( 'id' ), eZContentClass::VERSION_STATUS_DEFINED ) as $group )
+            eZContentClassClassGroup::create( $class->attribute( 'id' ), eZContentClass::VERSION_STATUS_TEMPORARY, $group->attribute( 'group_id' ), $group->attribute( 'group_name' ) )->store();
         $draft = $fetch( "legacy_$run", eZContentClass::VERSION_STATUS_TEMPORARY );
         $draft->storeDefined( $draft->fetchAttributes() );
         return $check( "legacy_$run", array( 'title*', 'note' ) );

@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   t:
-    name: line ${{ matrix.l.b }}, ${{ matrix.db.n }}
+    name: line ${{ matrix.l.b }}, ${{ matrix.db.n }}, ${{ matrix.k }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1', COMPOSER_PROCESS_TIMEOUT: '0', DATABASE_URL: '${{ matrix.db.u }}', GH: '${{ github.token }}'}
@@ -14,10 +14,14 @@ jobs:
       fail-fast: false
       matrix:
         l: [{b: 5.x, php: '8.4'}, {b: 6.x, php: '8.5'}]
+        k: [now]
         db:
           - {n: sqlite, u: 'sqlite:///%kernel.project_dir%/var/data_dev.db'}
           - {n: mysql, u: 'mysql://root:root@127.0.0.1:3306/exponential?serverVersion=8.4.0&charset=utf8mb4'}
           - {n: postgresql, u: 'postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8'}
+        include:
+          - {k: before, l: {b: 5.x, php: '8.4'}, db: {n: sqlite, u: 'sqlite:///%kernel.project_dir%/var/data_dev.db'}}
+          - {k: before, l: {b: 6.x, php: '8.5'}, db: {n: postgresql, u: 'postgresql://exponential:exponential@127.0.0.1:5432/exponential?serverVersion=16&charset=utf8'}}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
@@ -37,4 +41,4 @@ jobs:
           fi
           exit 1
       - env: {COMPOSER_NO_AUDIT: '0'}
-        run: bash trial/core/t.sh ${{ matrix.l.b }}
+        run: bash trial/core/t.sh ${{ matrix.l.b }} ${{ matrix.k }}
