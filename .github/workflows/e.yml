@@ -1,31 +1,12 @@
-name: Content embedded in rich text, Legacy 5.x
+name: Only Exponential updated, Legacy v5.0.3.17
 on:
   push:
     branches: [embedded-content-trial]
 permissions:
   contents: read
 jobs:
-  e:
-    name: ${{ matrix.m }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix: {m: [before, after]}
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/exponential-platform-legacy, ref: 5.x, path: src, persist-credentials: false}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '24'}
-      - run: corepack enable || npm install -g yarn
-      - env: {COMPOSER_NO_AUDIT: '0', COMPOSER_NO_INTERACTION: '1', GH: '${{ github.token }}'}
-        run: bash trial/core/e.sh ${{ matrix.m }}
-  update:
-    name: update of v5.0.3.17
+  only:
+    name: composer update se7enxweb/exponential
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -33,9 +14,7 @@ jobs:
         with: {path: trial}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '24'}
-      - run: |
-          corepack enable || npm install -g yarn
+      - env: {COMPOSER_NO_AUDIT: '0', COMPOSER_NO_INTERACTION: '1'}
+        run: |
           f=$(php --ini | sed -n 's/^Loaded Configuration File: *//p' | tr -d '"'); sudo sed -i 's/^;* *memory_limit *=.*/memory_limit = 2G/' "$f"
-          bash trial/core/plain.sh update exponential-platform-legacy v5.0.3.17 - exponential-oss 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential se7enxweb/fieldtype-richtext se7enxweb/bcwebsitestatistics lcobucci/jwt se7enxweb/ibexa-site-api se7enxweb/site-legacy-bundle se7enxweb/exponential-velocity se7enxweb/eztags'
+          bash trial/core/only.sh
