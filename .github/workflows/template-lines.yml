@@ -1,0 +1,52 @@
+name: New lines of the templates
+on:
+  push:
+    branches: [template-lines-trial]
+permissions:
+  contents: read
+jobs:
+  lock:
+    name: lock ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: nexus-1.1.0.x, ref: 1.1.0.x, php: '8.0'}
+          - {n: nexus-1.2.0.x, ref: core-4.6.33.10-1.2.0.x, php: '8.2'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-nexus, ref: '${{ matrix.ref }}', path: repo, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/lk.sh ${{ matrix.n }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: '${{ matrix.n }}', path: out}
+  plain:
+    name: ${{ matrix.n }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {n: legacy-3.x, t: exponential-platform-legacy, b: '3.x', v: '3.3.44.25', php: '8.0'}
+          - {n: legacy-3.x, t: exponential-platform-legacy, b: '3.x', v: '3.3.44.25', php: '8.4'}
+          - {n: dxp-skeleton-4.6, t: exponential-platform-dxp-skeleton, b: '4.6', v: '4.6.99', php: '7.4'}
+          - {n: dxp-skeleton-4.6, t: exponential-platform-dxp-skeleton, b: '4.6', v: '4.6.99', php: '8.4'}
+          - {n: v4x-dxp-skeleton-4.6, t: exponential-platform-v4x-dxp-skeleton, b: '4.6', v: '4.6.99', php: '7.4'}
+          - {n: v4x-dxp-skeleton-4.6, t: exponential-platform-v4x-dxp-skeleton, b: '4.6', v: '4.6.99', php: '8.4'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - run: bash trial/core/plain.sh new ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.n }} exponential-oss ''

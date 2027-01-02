@@ -1,0 +1,187 @@
+{
+    "name": "se7enxweb/exponential-platform-nexus",
+    "type": "project",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://platform.exponential.earth",
+    "authors": [
+        {
+            "name": "7x",
+            "homepage": "https://se7enx.com"
+        },
+        {
+            "name": "Netgen",
+            "homepage": "https://netgen.io"
+        },
+        {
+            "name": "Ibexa dev team & Ibexa Community",
+            "homepage": "https://github.com/ibexa/core/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "se7enxweb/synergy": "~5.4.62",
+        "symfony/doctrine-messenger": "5.4.*",
+        "symfony/amqp-messenger": "5.4.*",
+        "symfony/redis-messenger": "5.4.*",
+        "ext-gd": "*",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-xsl": "*",
+        "ext-xml": "*",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "http-interop/http-factory-guzzle": "^1.2",
+        "se7enxweb/exponential-platform-dxp": "^4.6.33.1",
+        "symfony/flex": "^1.17|^2",
+        "symfony/runtime": "5.4.*",
+        "novactive/ezseobundle": "~7.2.1",
+        "sentry/sentry-symfony": "^4.13",
+        "twig/twig": "^3.31.1",
+        "twig/intl-extra": "^3.31",
+        "tanoconsulting/ibexa-migration-bundle": "^1.0",
+        "mailerlite/mailerlite-api-v2-php-sdk": "^0.3.2",
+        "se7enxweb/media-site-data": "^3.3.0.1",
+        "se7enxweb/site-bundle": "~3.0.8",
+        "se7enxweb/tagsbundle": "~5.3.2",
+        "se7enxweb/richtext-datatype-bundle": "^2.1",
+        "se7enxweb/site-legacy-bundle": "v2.0.0-p3",
+        "se7enxweb/site-installer-bundle": "^3.1.2.2",
+        "se7enxweb/admin-ui-bundle": "^4.0.3",
+        "se7enxweb/ibexa-site-api": "^6.3.2.1",
+        "se7enxweb/ibexa-search-extra": "^3.6.3",
+        "se7enxweb/information-collection-bundle": "^3.0.1",
+        "se7enxweb/ibexa-fieldtype-enhanced-link": "^1.2.0.1",
+        "se7enxweb/ibexa-admin-ui-extra": "^1.6.0.1",
+        "se7enxweb/toolbar": "^1.1.0.1",
+        "se7enxweb/ibexa-scheduled-visibility": "^1.0.2.1",
+        "netgen/layouts-standard": "~1.4.0",
+        "se7enxweb/layouts-core": "~1.4.16",
+        "se7enxweb/layouts-ibexa": "~1.4.11",
+        "netgen/layouts-ibexa-site-api": "~1.4.0",
+        "netgen/layouts-ibexa-relation-list-query": "^1.4",
+        "netgen/layouts-ibexa-tags-query": "^1.4",
+        "se7enxweb/query-translator": "^1.1.0.1",
+        "se7enxweb/mediata-ezpage-fieldtype-bundle": "^4.0",
+        "se7enxweb/netgen-ezclasslists": "^2.1.2",
+        "se7enxweb/flysystem": "^2.5.1",
+        "se7enxweb/psr-http-message-bridge": "^2.3.2",
+        "se7enxweb/htmlpurifier": "~4.19.2",
+        "se7enxweb/jwt": "~4.3.3",
+        "se7enxweb/exponential-platform-custom-tags-bundle": "^4.0"
+    },
+    "require-dev": {
+        "symfony/maker-bundle": "^1.48",
+        "netgen/git-hooks": "^2.5",
+        "deployer/recipes": "^6.2",
+        "phpstan/phpstan": "^1.10",
+        "phpstan/extension-installer": "^1.3",
+        "phpstan/phpstan-strict-rules": "^1.5",
+        "phpstan/phpstan-symfony": "^1.3",
+        "phpstan/phpstan-doctrine": "^1.3",
+        "php-cs-fixer/shim": "^3.50",
+        "phpunit/phpunit": "^9.5",
+        "symfony/phpunit-bridge": "5.4.*"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
+        "allow-plugins": {
+            "composer/package-versions-deprecated": true,
+            "ibexa/post-install": true,
+            "symfony/flex": true,
+            "symfony/runtime": true,
+            "netgen/git-hooks": true,
+            "phpstan/extension-installer": true,
+            "netgen/ezpublish-legacy-installer": true,
+            "se7enxweb/exponential-legacy-installer": true,
+            "*": false
+        },
+        "optimize-autoloader": true,
+        "preferred-install": {
+            "*": "dist"
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-gxrx-sxdy-684f": "GHSA-g3gx-p6xp-9gxq on lcobucci/jwt: Fixed in se7enxweb/jwt 4.3.1, which backports the upstream fix of 5.6.2 to the 4.3 line it replaces lcobucci/jwt with (MultibyteStringConverter::toAsn1()).",
+                    "PKSA-q25n-5mw6-kn7b": "CVE-2026-149647 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of 6.4.53 to the 2.3 line it replaces symfony/psr-http-message-bridge with (a # in the query string no longer bypasses UriSigner or poisons HttpCache).",
+                    "PKSA-ybnc-wbff-gtp5": "CVE-2026-149648 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of 6.4.53 to the 2.3 line it replaces symfony/psr-http-message-bridge with (header names with an underscore are ignored and cannot stand in for trusted proxy headers).",
+                    "PKSA-w9tt-7782-78jx": "CVE-2026-102601 on league/flysystem: Fixed in se7enxweb/flysystem 2.5.1 (commit 5da43bbc9c4ff033b37c76b15603fd6fa2f64a67), which backports the upstream fix of 3.35.3 to the 2.5 line it replaces league/flysystem with (WhitespacePathNormalizer rejects paths with control characters and malformed UTF-8 as corrupted)."
+                }
+            }
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-gxrx-sxdy-684f": "GHSA-g3gx-p6xp-9gxq on lcobucci/jwt: Fixed in se7enxweb/jwt 4.3.1, which backports the upstream fix of 5.6.2 to the 4.3 line it replaces lcobucci/jwt with (MultibyteStringConverter::toAsn1()).",
+                "PKSA-q25n-5mw6-kn7b": "CVE-2026-149647 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of 6.4.53 to the 2.3 line it replaces symfony/psr-http-message-bridge with (a # in the query string no longer bypasses UriSigner or poisons HttpCache).",
+                "PKSA-ybnc-wbff-gtp5": "CVE-2026-149648 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of 6.4.53 to the 2.3 line it replaces symfony/psr-http-message-bridge with (header names with an underscore are ignored and cannot stand in for trusted proxy headers).",
+                "PKSA-w9tt-7782-78jx": "CVE-2026-102601 on league/flysystem: Fixed in se7enxweb/flysystem 2.5.1 (commit 5da43bbc9c4ff033b37c76b15603fd6fa2f64a67), which backports the upstream fix of 3.35.3 to the 2.5 line it replaces league/flysystem with (WhitespacePathNormalizer rejects paths with control characters and malformed UTF-8 as corrupted)."
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "replace": {
+        "symfony/polyfill-ctype": "*",
+        "symfony/polyfill-iconv": "*",
+        "symfony/polyfill-php72": "*"
+    },
+    "scripts": {
+        "auto-scripts": {
+            "bin/console cache:clear": "php-script",
+            "bin/console assets:install --symlink --relative %PUBLIC_DIR%": "php-script",
+            "bin/console ezpublish:legacy:assets_install --symlink --relative %PUBLIC_DIR%": "php-script",
+            "bin/console ezpublish:legacybundles:install_extensions --relative": "php-script"
+        },
+        "project-scripts": [
+            "@php bin/console ngsite:symlink:project",
+            "@php bin/console ngsite:symlink:legacy",
+            "@php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php"
+        ],
+        "post-install-cmd": [
+            "@auto-scripts",
+            "@project-scripts"
+        ],
+        "post-update-cmd": [
+            "@auto-scripts",
+            "@project-scripts"
+        ],
+        "ibexa-assets": [
+            "@php bin/console bazinga:js-translation:dump public/assets --merge-domains",
+            "yarn ibexa"
+        ],
+        "phpstan": "@php vendor/bin/phpstan analyse -c phpstan.neon --level=8 --ansi src tests"
+    },
+    "conflict": {
+        "lcobucci/jwt": "<4.3.3 || >=5.0 <5.6.3 || >=5.7 <5.7.1",
+        "league/flysystem": "<2.5.1 || >=2.6 <3.36"
+    },
+    "extra": {
+        "ezpublish-legacy-dir": "ezpublish_legacy",
+        "symfony": {
+            "allow-contrib": true,
+            "require": "5.4.*",
+            "endpoint": [
+                "https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/master/index.json",
+                "flex://defaults"
+            ],
+            "docker": false
+        },
+        "runtime": {
+            "error_handler": "\\Ibexa\\Contracts\\Core\\MVC\\Symfony\\ErrorHandler\\Php82HideDeprecationsErrorHandler"
+        }
+    }
+}
