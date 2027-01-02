@@ -1,0 +1,114 @@
+name: Image criteria and keywords, a trial
+
+on:
+    push:
+        branches: [image-criteria-trial]
+
+permissions:
+    contents: read
+
+env:
+    # The checkout is a feature branch; the packages of the line require ibexa/core 6.0.x-dev
+    COMPOSER_ROOT_VERSION: 6.0.x-dev
+    DOCTRINE_SCHEMA_VERSION: 6.x-dev
+    DOCTRINE_MIGRATIONS_VERSION: 6.x-dev
+    SOLR_PACKAGE_VERSION: 6.x-dev
+    LONG_SUITE: phpunit-integration-legacy-solr
+
+jobs:
+    images:
+        name: Image criteria with ${{ matrix.name }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   name: PostgreSQL
+                        url: pgsql://postgres:test@127.0.0.1:35432/testdb?serverVersion=18
+                    -   name: MongoDB
+                        url: mongodb://127.0.0.1:27017/images
+        steps:
+            -   uses: actions/checkout@v4
+                with: { repository: se7enxweb/core, ref: b55bbc3508e278605ac4cea48d7c716342c83eda }
+
+            -   uses: actions/checkout@v4
+                with: { path: trial }
+
+            -   name: The pull request
+                run: |
+                    git apply trial/pr.diff
+                    git diff --stat | tail -n 1
+
+            -   name: Start PostgreSQL
+                if: matrix.name == 'PostgreSQL'
+                run: |
+                    docker run -d --name db -p 35432:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=testdb \
+                        postgres:18 -c lock_timeout=60000
+                    for try in $(seq 1 60); do
+                        docker exec db pg_isready -h 127.0.0.1 -U postgres && exit 0
+                        sleep 1
+                    done
+                    docker logs db
+                    exit 1
+
+            -   name: Start a replica set with one member
+                if: matrix.name == 'MongoDB'
+                run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name replica -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                        sleep 1
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   name: Use the packages of the Exponential Platform
+                run: |
+                    composer require --no-update --no-interaction \
+                        "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}" \
+                        "se7enxweb/doctrine-migrations:${DOCTRINE_MIGRATIONS_VERSION}"
+                    composer require --dev --no-update --no-interaction "se7enxweb/solr:${SOLR_PACKAGE_VERSION}"
+
+            -   uses: ./.github/actions/composer-install
+                with:
+                    php-version: '8.5'
+                    php-extensions: mongodb, pcntl, posix, pdo_sqlite, gd
+
+            -   uses: ./.github/actions/start-solr
+
+            # The tests of the image criteria expect the data of this suite, they load none themselves
+            -   name: Fill the database
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                run: vendor/bin/phpunit -c phpunit-integration.xml --colors=never --fail-on-skipped --filter BasicKernelTest
+
+            -   name: Run the tests of the image criteria
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                run: |
+                    vendor/bin/phpunit -c "$LONG_SUITE.xml" --colors=never --testdox --fail-on-skipped --log-junit junit.xml \
+                        tests/integration/Core/Repository/SearchServiceImageTest.php
+                    count=$(grep -c '<testcase ' junit.xml || true)
+                    echo "$count tests"
+                    if [ "$count" -lt 23 ]; then
+                        echo "::error::Only $count of at least 23 tests have run"
+                        exit 1
+                    fi
+
+            -   name: The keywords with every version, and the rows of both storages
+                if: ${{ !cancelled() }}
+                env:
+                    DATABASE_URL: ${{ matrix.url }}
+                run: |
+                    vendor/bin/phpunit -c phpunit-integration.xml --colors=never --fail-on-skipped --filter KeywordsOfOlderVersionsTest
+                    if [ '${{ matrix.name }}' = MongoDB ]; then
+                        env -u DATABASE_URL MONGODB_URL=mongodb://127.0.0.1:27017/rows vendor/bin/phpunit -c phpunit.xml --colors=never --fail-on-skipped \
+                            --fail-on-empty-test-suite tests/lib/Persistence/Legacy/MongoDb/FieldStorageTest.php
+                    fi
