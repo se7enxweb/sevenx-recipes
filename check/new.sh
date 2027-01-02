@@ -25,7 +25,7 @@ case $V in
   legacy-*) run yarn build; run php bin/console assets:install --symlink --relative public; run php bin/console ezpublish:legacy:assets_install --symlink --relative public
     run php bin/console ezpublish:legacybundles:install_extensions --relative; run php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php; run yarn ibexa:build;;
 esac
-run php bin/console lexik:jwt:generate-keypair --skip-if-exists
+run php bin/console lexik:jwt:generate-keypair
 case $V in nexus-*) run php bin/console ibexa:graphql:generate-schema;; esac
 run php bin/console cache:clear
 env -i HOME="$HOME" PATH="$PATH" php -S 127.0.0.1:8080 -t public > "$O/server" 2>&1 & sleep 3
