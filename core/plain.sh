@@ -3,7 +3,7 @@
 # environment without any variable of the workflow, in the default environment (dev), without a database until the project has one
 set -u; M=$1 T=$2 V=$3 D=$4 WT=$5 ALL=$6; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O" "$HOME/plain"; bad=0
 ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }
-plain(){ echo "== $*"; c=0; env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 "$@" > "$O/x" 2>&1 < /dev/null || c=$?; echo "   exit $c"; grep -E 'Executing script|ecipe|advisor|WARN|abandon' "$O/x" | sort -u | cut -c1-170 | head -30; [ $c = 0 ] && ok "$1 $2 ${3:0:60}" || { no "$1 $2 ${3:0:60}"; sed 's/\x1b\[[0-9;]*m//g' "$O/x" | grep -vE '^ *$|^  - (Down|Inst|Lock|Upg)|Deprecated' | tail -40 | cut -c1-400; }; }
+plain(){ set -- "$@" ""; n="$1 $2 ${3:0:60}"; set -- "${@:1:$#-1}"; echo "== $*"; c=0; env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 "$@" > "$O/x" 2>&1 < /dev/null || c=$?; echo "   exit $c"; grep -E 'Executing script|ecipe|advisor|WARN|abandon' "$O/x" | sort -u | cut -c1-170 | head -30; [ $c = 0 ] && ok "$n" || { no "$n"; sed 's/\x1b\[[0-9;]*m//g' "$O/x" | grep -vE '^ *$|^  - (Down|Inst|Lock|Upg)|Deprecated' | tail -40 | cut -c1-400; }; }
 echo "the environment of the commands:"; env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 env | cut -c1-120; php -v | head -1; composer --version; php -r 'echo "memory_limit ", ini_get("memory_limit"), "\n";'
 cd "$HOME/plain"; git config --global user.email t@example.com; git config --global user.name t
 if [ "$D" != - ]; then ( cd "$GITHUB_WORKSPACE/src"; patch -p1 < "$H/$D.diff"; mv .git "$O/git" ) && ok "the new lock" || no "the new lock"

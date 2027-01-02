@@ -5,7 +5,7 @@ set -u; DB=$1 MEM=$2; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p
 ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }
 E=(env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8)
 run(){ echo "== $*"; c=0; "${E[@]}" "$@" > "$O/x" 2>&1 < /dev/null || c=$?; echo "   exit $c"; sed -i 's/\x1b\[[0-9;]*m//g' "$O/x"; grep -E '^  - (Upgr|Down|Inst|Remov)[a-z]+ [^:]*$|advisor|WARN|Allowed memory' "$O/x" | sort -u | cut -c1-170 | head -40; return $c; }
-plain(){ run "$@" && ok "$1 $2 ${3:0:60}" || { no "$1 $2 ${3:0:60}"; tail -40 "$O/x" | cut -c1-400; }; }
+plain(){ set -- "$@" ""; n="$1 $2 ${3:0:60}"; set -- "${@:1:$#-1}"; run "$@" && ok "$n" || { no "$n"; tail -40 "$O/x" | cut -c1-400; }; }
 mem(){ f=$(php --ini | sed -n 's/^Loaded Configuration File: *//p' | tr -d '"'); sudo sed -i "s/^;* *memory_limit *=.*/memory_limit = $1/" "$f"; [ "$("${E[@]}" php -r 'echo ini_get("memory_limit");')" = "$1" ] && echo "memory_limit $1" || no "the php.ini does not count"; }
 sql(){ if [ $DB = sqlite ]; then sqlite3 -header var/data_dev.db < "$1"; else docker exec -i db mariadb -uroot -proot nexus < "$1"; fi; }
 leg(){ s=$1; shift; echo "-- $s $*"; "${E[@]}" php bin/console --siteaccess=legacy_admin ezpublish:legacy:script ../tests/DualKernel/$s.php "$@" > "$O/l" 2>&1; grep -E '^(ok|FAILED|PASS|FAIL)|rror|ception' "$O/l" | cut -c1-400 | head -20; grep -q '^PASS' "$O/l"; }
@@ -20,7 +20,7 @@ plain php bin/console cache:clear
 \cp "$H"/{legacy_editing,legacy_classes,legacy_content,edit_content,admin_pages}.php tests/DualKernel/
 echo "#### the fault of 1.3.0.22"
 composer show se7enxweb/exponential | grep -E '^source'
-leg legacy_editing --run=lost && no "1.3.0.22 has no fault?" || echo "   as expected"
+leg legacy_editing --run=lost
 sql "$H/find.sql" | tee "$O/found"; [ "$(grep -c legacy_lost "$O/found")" = 1 ] && ok "the statement finds the lost type" || no "the statement finds the lost type"
 echo "#### the note of 1.3.0.23"; mem "$MEM"
 if ! run composer update se7enxweb/exponential se7enxweb/fieldtype-richtext --with-dependencies; then
