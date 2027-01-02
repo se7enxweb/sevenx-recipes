@@ -14,13 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {v: v4.6.23.18, b: 4.x, php: '8.3'}
+          - {v: v5.0.3.2, b: 5.x, php: '8.3'}
           - {v: v5.0.3.17, b: 5.x, php: '8.3'}
-          - {v: v6.0.0.4, b: 6.x, php: '8.4'}
+          - {v: v6.0.0.2, b: 6.x, php: '8.4'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - run: bash trial/conv/space.sh ${{ matrix.v }} ${{ matrix.b }}
+      - run: bash trial/conv/stops.sh ${{ matrix.v }} ${{ matrix.b }}
         env: {COMPOSER_NO_AUDIT: '0'}
