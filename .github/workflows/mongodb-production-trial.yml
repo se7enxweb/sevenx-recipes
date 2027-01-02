@@ -285,16 +285,17 @@ jobs:
           php ../trial/trial/content.php "$PWD" trace /there-is-no-such-page | head -n 20 || true
           look() { echo "$1: $2: $(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$2") $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1)"; }
           look released /there-is-no-such-page; look released /bold_ger/there-is-no-such-page; look released "$path"
-          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 > "$RUNNER_TEMP/access1"; sed 's/^/access before: /' "$RUNNER_TEMP/access1"
-          # does a visitor need no sign-in there, once Exponential has settings for the siteaccess?
+          # Exponential's rules for the siteaccess: a module that is not there is not found, all others answer as before
+          python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views"
+          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" > "$RUNNER_TEMP/access1"; sed 's/^/access before: /' "$RUNNER_TEMP/access1"
           for name in fh_eng bold_eng bold_ger; do
             mkdir -p "src/ezpublish_legacy/app/settings/siteaccess/$name"
-            printf '<?php /* #?ini charset="utf-8"?\n\n[SiteAccessSettings]\nRequireUserLogin=false\n*/ ?>\n' > "src/ezpublish_legacy/app/settings/siteaccess/$name/site.ini.append.php"
+            cp "$RUNNER_TEMP/rules.ini" "src/ezpublish_legacy/app/settings/siteaccess/$name/site.ini.append.php"
           done
           php bin/console cache:clear > /dev/null 2>&1
-          look 'with settings for the siteaccess' /there-is-no-such-page; look 'with settings for the siteaccess' /bold_ger/there-is-no-such-page
-          look 'with settings for the siteaccess' /; look 'with settings for the siteaccess' /legacy_site/; look 'with settings for the siteaccess' /legacy_admin/content/dashboard
-          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 > "$RUNNER_TEMP/access2"
+          look 'with the rules' /; look 'with the rules' /legacy_site/; look 'with the rules' /legacy_admin/content/dashboard
+          python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" > "$RUNNER_TEMP/access2"
+          echo "compared: $(wc -l < "$RUNNER_TEMP/access1") and $(wc -l < "$RUNNER_TEMP/access2") answers"
           diff "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" | sed 's/^/access changed: /' || true
           # the field has no value to show: an empty block for it
           for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done

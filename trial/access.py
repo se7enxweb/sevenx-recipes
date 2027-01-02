@@ -1,6 +1,7 @@
-"""What a visitor and the administrator get at the same addresses: access.py <base>. One line for each, to compare."""
+"""What a visitor and the administrator get at the same addresses: access.py <base> <file with views>. One line for each, to compare."""
 import html, http.cookiejar, re, sys, urllib.error, urllib.parse, urllib.request
 base = sys.argv[1]
+views = open(sys.argv[2]).read().split()
 addresses = ['/', '/there-is-no-such-page', '/login', '/user/login', '/user/register', '/content/view/full/2', '/content/view/full/5',
              '/content/view/full/14', '/content/view/full/43', '/content/view/sitemap/2', '/content/draft', '/content/trash',
              '/content/dashboard', '/content/edit/1', '/setup/cache', '/setup/info', '/setup/menu', '/role/list', '/section/list',
@@ -30,7 +31,20 @@ code, url, text = admin('/login')
 token = re.search(r'name="_csrf_token"[^>]*value="([^"]*)"', text)
 code, url, text = admin('/login_check', {'_username': 'admin', '_password': 'publish', '_csrf_token': token[1] if token else ''})
 print('administrator signed in' if code < 400 and '/login' not in url else f'administrator NOT signed in: {code} {url}')
+code, url, front = visitor('/')
+pictures = re.findall(r'(?:src|href)="(/[^"]*(?:/storage/|/_aliases/|/imagevariations/)[^"]*)"', front)[:3]
+downloads = [p for p in re.findall(r'href="(/[^"]*download[^"]*)"', front)][:3]
+print(f'pictures on the front page: {len(pictures)}, downloads: {len(downloads)}')
+more = ['/content/search?SearchText=fitness', '/search?searchText=fitness', '/content/view/full/5/(offset)/10', '/content/versionview/1/1/eng-GB',
+        '/content/download/1/1', '/ezjscore/hello', '/ezjscore/call/ezjsctemplate::ezjsc:test', '/ezjscore/run', '/no-module/no-view', '/content/no-view',
+        '/there-is-no-such-page/below', '/index.php/content/view/full/2'] + pictures + downloads
 for prefix in ('', '/bold_eng', '/bold_ger'):
-    for path in addresses if not prefix else addresses[:10]:
+    for path in addresses + more if not prefix else addresses[:10]:
         show('visitor', visitor, prefix + path)
         if not prefix: show('administrator', admin, path)
+for path in views:
+    show('visitor, view', visitor, path)
+code, url, text = admin('/logout')
+print('administrator signed out at', urllib.parse.urlsplit(url).path, code)
+for path in ('/setup/info', '/content/dashboard', '/there-is-no-such-page'):
+    show('after the sign-out', admin, path)
