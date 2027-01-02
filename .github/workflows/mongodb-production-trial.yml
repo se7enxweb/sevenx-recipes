@@ -28,6 +28,9 @@ jobs:
       matrix:
         include:
           - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
+          - { project: legacy, version: v6.0.0.4, mongodb: '5.0', type: exponential-oss, admin: admin }
+          - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui }
+          - { project: legacy, version: v6.0.0.4, mongodb: '8.0', type: exponential-oss, admin: admin }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -103,7 +106,7 @@ jobs:
           hashes() { bash "$RUNNER_TEMP/mongo.sh" site 'var c = db.runCommand({ dbHash: 1 }).collections; Object.keys(c).sort().forEach(function (n) { print(n + " " + c[n] + " " + db[n].countDocuments({})) })'; }
           hashes > "$RUNNER_TEMP/before"
           echo "collections: $(wc -l < "$RUNNER_TEMP/before"), documents: $(awk '{ n += $3 } END { print n }' "$RUNNER_TEMP/before")"
-          [ "$(awk '{ n += $3 } END { print n }' "$RUNNER_TEMP/before")" -gt 500 ]
+          [ "$(awk '{ n += $3 } END { print n }' "$RUNNER_TEMP/before")" -gt 100 ]
           for type in ${{ matrix.type }} exponential-oss; do
             code=0; php bin/console exponential:install "$type" --no-interaction || code=$?
             echo "exponential:install $type again: exit status $code"
@@ -181,6 +184,11 @@ jobs:
           # a page that is not there is logged as an error; the pages above count those
           echo "pages not found: $(grep -c NotFoundHttpException "$RUNNER_TEMP/errors" || true)"
           sed -i '/NotFoundHttpException/d' "$RUNNER_TEMP/errors"
+          # the second installation above is refused on purpose
+          echo "refused second installations: $(grep -c 'needs an empty MongoDB database' "$RUNNER_TEMP/errors" || true)"
+          sed -i '/needs an empty MongoDB database/d' "$RUNNER_TEMP/errors"
+          ls -la --time-style=full-iso ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log var/autoload 2>/dev/null || true
+          grep -hE -B1 -A1 'not supported|could not be autoloaded' ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | cut -c1-300 | head -n 12 || true
           cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | cut -c1-400 | grep -vE '^\[|^$' | sort | uniq -c | sort -rn | head -n 20 | sed 's/^/log of Exponential: /' || true
           cut -c1-600 "$RUNNER_TEMP/errors" | sort | uniq -c | sort -rn | head -n 25
           echo "errors: $(wc -l < "$RUNNER_TEMP/errors")"

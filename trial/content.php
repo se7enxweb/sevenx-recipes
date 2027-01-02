@@ -37,7 +37,28 @@ $check = static function (bool $right, string $what): void {
 $contents = $repository->getContentService();
 if ($step === 'create') {
     $check($search() === ['text' => 0, 'name' => 0], 'the word is not in the site before');
-    $type = $repository->getContentTypeService()->loadContentTypeByIdentifier('folder');
+    // Each project has types of its own: one that needs nothing but lines of text
+    $types = [];
+    foreach ($repository->getContentTypeService()->loadContentTypeGroups() as $group) {
+        foreach ($repository->getContentTypeService()->loadContentTypes($group) as $candidate) {
+            $strings = $others = 0;
+            foreach ($candidate->getFieldDefinitions() as $field) {
+                $isString = in_array($field->fieldTypeIdentifier, ['ibexa_string', 'ezstring'], true);
+                $strings += $isString ? 1 : 0;
+                $others += !$isString && $field->isRequired ? 1 : 0;
+            }
+            if ($strings > 0 && $others === 0) {
+                $types[$candidate->identifier] = $candidate;
+            }
+        }
+    }
+    echo 'types that need only text: ', implode(' ', array_keys($types)), "\n";
+    $type = null;
+    foreach (['folder', 'ng_category', 'ng_article', 'article', 'ng_landing_page'] as $identifier) {
+        $type ??= $types[$identifier] ?? null;
+    }
+    $type ??= reset($types);
+    echo 'type: ', $type->identifier, "\n";
     $struct = $contents->newContentCreateStruct($type, $type->mainLanguageCode);
     $struct->remoteId = $remote;
     foreach ($type->getFieldDefinitions() as $field) {
