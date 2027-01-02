@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # editor.sh <version of Legacy> <version name of the bundle> <constraint>: new project, composer require, one block and one inline tag
-set -u; V=$1 N=$2 C=$3; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O/pic"; bad=0; S=se7enxweb/exponential-platform-custom-tags-bundle
+set -u; V=$1 N=$2 C=$3 A=$4 NEW=$5; H=$(cd "$(dirname "$0")"; pwd); O=$RUNNER_TEMP/o; mkdir -p "$O/pic"; bad=0; S=se7enxweb/exponential-platform-custom-tags-bundle
 for v in $(env | grep -oE '^(COMPOSER|APP|SYMFONY)_[A-Z_]*'); do echo "not used here: $v"; unset $v; done
 ok(){ echo "PASS $1"; }; no(){ echo "::error::FAIL $1"; bad=1; }
 run(){ t=$1; shift; "$@" > "$O/x" 2>&1 && ok "$t" || { no "$t"; grep -vE '^ *$|^  - ' "$O/x" | tail -25 | cut -c1-400; return 1; }; }
@@ -9,15 +9,14 @@ case $V in v2.5*) old=1 W=web;; *) old= W=public;; esac
 if [ $old ]; then export SYMFONY_ENV=dev; composer create-project se7enxweb/exponential-platform-legacy:$V p -n --no-progress --no-ansi > "$O/x" 2>&1; c=$?
 else composer create-project se7enxweb/exponential-platform-legacy:$V p -n --no-progress --no-ansi > "$O/x" 2>&1; c=$?; fi
 [ $c = 0 ] && ok "create-project $V" || { no "create-project $V, exit $c"; grep -vE '^ *$|^  - ' "$O/x" | tail -30 | cut -c1-400; }; grep -iE 'advisor' "$O/x" | head -3; [ -f p/vendor/autoload.php ] || exit 1; cd p
-if [ $old ]; then ls app/config/parameters.yml* ; grep -nE 'database|env' app/config/parameters.yml | cut -c1-140; export DATABASE_URL="sqlite:///$PWD/var/data.db"
- python3 - <<'Y'
-import re
-p='app/config/parameters.yml'; s=open(p).read(); print('   drivers in the settings:',re.findall(r'env\(DATABASE[A-Z_]*\)[^\n]*|database_[a-z]+:[^\n]*',s)[:12])
-Y
+if [ $old ]; then 
+ docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=ezplatform mariadb:10.11 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null; for i in $(seq 60); do docker exec database mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
+ sed -i 's/env(DATABASE_HOST): .*/env(DATABASE_HOST): 127.0.0.1/;s/env(DATABASE_PASSWORD): .*/env(DATABASE_PASSWORD): root/' app/config/parameters.yml
 else echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"' >> .env.local; fi
 [ -f bin/install-legacy-links ] && php bin/install-legacy-links > /dev/null 2>&1
 if php bin/console list --raw 2>/dev/null | grep -q '^exponential:install'; then run "database" php bin/console exponential:install exponential-oss -n; else php bin/console list --raw 2>/dev/null | grep -E 'install|database' | cut -c1-120; run "database" php bin/console ezplatform:install clean -n; fi
 yarn install --non-interactive --network-timeout 600000 > "$O/x" 2>&1 && ok "yarn install" || { no "yarn install"; tail -5 "$O/x"; }
+[ "$NEW" = yes ] && { cp -r "$H/../new/3.x/." "$GITHUB_WORKSPACE/ct/"; echo "   with the correction of the add menu"; }
 echo "== composer require, as the notes say"; composer config repositories.ct "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE/ct\",\"options\":{\"symlink\":false,\"versions\":{\"$S\":\"$N\"}}}"
 composer require -n "$S:$C" --no-progress --no-ansi > "$O/x" 2>&1; c=$?; [ $c = 0 ] && ok "composer require $S:$C" || { no "composer require, exit $c"; grep -vE '^ *$|^  - ' "$O/x" | tail -25 | cut -c1-400; }
 grep -iE 'advisor|Configuring|custom-tags' "$O/x" | sort -u | head -8; composer show 2>/dev/null | grep -E 'custom-tags|richtext|admin-ui ' | cut -c1-110
@@ -30,7 +29,7 @@ grep -q '"build"' package.json && { yarn build > "$O/x" 2>&1 || echo "   the the
 E1="app.php"; [ $old ] || E1=index.php
 PHP_CLI_SERVER_WORKERS=4 ENTRY=$E1 php -S 127.0.0.1:8300 -t "$PWD/$W" "$H/router.php" > "$O/srv" 2>&1 & s=$!; sleep 3
 php bin/console debug:config ${old:+ezrichtext} > /dev/null 2>&1
-look(){ NODE_PATH=$RUNNER_TEMP/pw/node_modules "$NODE24" "$H/editor.js" "$@"; c=$?; [ $c = 0 ] && ok "editor, $1" || { no "editor, $1"; tail -3 "$O/srv" | cut -c1-240; grep -hE 'CRITICAL' var/log*/*.log 2>/dev/null | tail -3 | cut -c1-600; }; return $c; }
+look(){ NODE_PATH=$RUNNER_TEMP/pw/node_modules "$NODE24" "$H/editor.js" "$@" "$A"; c=$?; [ $c = 0 ] && ok "editor, $1" || { no "editor, $1"; tail -3 "$O/srv" | cut -c1-240; grep -hE 'CRITICAL' var/log*/*.log 2>/dev/null | tail -3 | cut -c1-600; }; return $c; }
 B=http://127.0.0.1:8300
 if look create $B "$O/pic" "$O/state"; then id=$(cat "$O/state")
  php "$H/stored.php" $id show | tee "$O/first"; for t in callout abbreviation; do grep -q "name=\"$t\"" "$O/first" && ok "$t is stored" || no "$t is not stored"; done

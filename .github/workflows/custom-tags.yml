@@ -14,11 +14,11 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {n: '3.3', v: v3.3.44.24, ref: d68e812cf5ec, bv: 3.0.1, c: '^3.0', php: '8.3', node: '18'}
-          - {n: '2.5', v: v2.5.0.16, ref: 9ac032c2f988, bv: 2.0.0, c: '^2.0', php: '7.4', node: '14'}
-          - {n: '4.6', v: v4.6.23.18, ref: 0a9c32dccec3, bv: 4.0.1, c: '^4.0', php: '8.3', node: '20'}
-          - {n: '5', v: v5.0.3.17, ref: 01c9017040d2, bv: 5.0.1, c: '^5.0', php: '8.4', node: '24'}
-          - {n: '6', v: v6.0.0.4, ref: ff479e2299ba, bv: 6.0.1, c: '^6.0', php: '8.5', node: '24'}
+          - {n: '3.3 as it is', v: v3.3.44.24, ref: d68e812cf5ec, bv: 3.0.1, c: '^3.0', php: '8.3', node: '18', a: /adminui, new: 'no'}
+          - {n: '3.3 corrected', v: v3.3.44.24, ref: d68e812cf5ec, bv: 3.0.1, c: '^3.0', php: '8.3', node: '18', a: /adminui, new: 'yes'}
+          - {n: '2.5', v: v2.5.0.16, ref: 9ac032c2f988, bv: 2.0.0, c: '^2.0', php: '7.4', node: '14', a: /admin, new: 'no'}
+          - {n: '5', v: v5.0.3.17, ref: 01c9017040d2, bv: 5.0.1, c: '^5.0', php: '8.4', node: '24', a: /admin, new: 'no'}
+          - {n: '6', v: v6.0.0.4, ref: ff479e2299ba, bv: 6.0.1, c: '^6.0', php: '8.5', node: '24', a: /admin, new: 'no'}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
@@ -36,7 +36,7 @@ jobs:
           echo "NODE24=$(command -v node)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: {node-version: '${{ matrix.node }}'}
-      - run: bash trial/trial/editor.sh ${{ matrix.v }} ${{ matrix.bv }} '${{ matrix.c }}'
+      - run: bash trial/trial/editor.sh ${{ matrix.v }} ${{ matrix.bv }} '${{ matrix.c }}' ${{ matrix.a }} ${{ matrix.new }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic'}
