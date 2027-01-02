@@ -6,22 +6,24 @@ permissions:
   contents: read
 jobs:
   trial:
-    name: ${{ matrix.t }} ${{ matrix.v }}, PHP 8.3
+    name: ${{ matrix.t }} ${{ matrix.v }}, PHP 8.3, ${{ matrix.i }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {t: exponential-platform-nexus, v: v2.5.0.16, b: 02ff3aff768aa23ab96172302eee07b6b8c45356, w: cjw-exponential-media, node: '22'}
-          - {t: exponential-platform-nexus, v: 1.0.0.20, b: 34775aba31a6e261b6067a4e19efcdcb1e0018c8, w: netgen-media, node: '20'}
+          - {t: exponential-platform-nexus, v: v2.5.0.16, b: 02ff3aff768aa23ab96172302eee07b6b8c45356, w: cjw-exponential-media, node: '22', i: ':imagick'}
+          - {t: exponential-platform-nexus, v: v2.5.0.16, b: 02ff3aff768aa23ab96172302eee07b6b8c45356, w: cjw-exponential-media, node: '22', i: imagick}
+          - {t: exponential-platform-nexus, v: 1.0.0.20, b: 34775aba31a6e261b6067a4e19efcdcb1e0018c8, w: netgen-media, node: '20', i: ':imagick'}
+          - {t: exponential-platform-nexus, v: 1.0.0.20, b: 34775aba31a6e261b6067a4e19efcdcb1e0018c8, w: netgen-media, node: '20', i: imagick}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
         with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql, :redis, :imagick', tools: composer}
+        with: {php-version: '8.3', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql, :redis, ${{ matrix.i }}', tools: composer}
       - uses: actions/setup-node@v4
         with: {node-version: '${{ matrix.node }}'}
       - run: npm install -g yarn
