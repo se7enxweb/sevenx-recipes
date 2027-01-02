@@ -1,0 +1,18 @@
+name: composer.lock fits composer.json
+on:
+  push:
+    branches: [lock-hash-2027-01-02]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: {COMPOSER_NO_AUDIT: '0', GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=-1', tools: 'composer:v2'}
+      - run: bash lockhash/run.sh
