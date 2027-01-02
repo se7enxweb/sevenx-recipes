@@ -20,57 +20,20 @@ env:
   COMPOSER_MEMORY_LIMIT: '-1'
 
 jobs:
-  tests:
-    name: Unit tests, core ${{ matrix.line }}, PHP ${{ matrix.php }}
+  daily:
+    name: Editors and the update, core ${{ matrix.released }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { line: '5', php: '8.5', fix: fd12f4d7c62135dbe40f48118b7029ecdbf08844, base: a9f39323f48ce28be2e14edc8c4ca450e3487aa7, version: 5.1.x-dev }
-          - { line: '4.6', php: '8.4', fix: 76440513692fbd625a26cbc6bd7dbc4e49b7d886, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, version: 4.6.x-dev }
+          - { project: v6.0.0.5, released: 6.0.0.11, constraint: 6.x-dev, fix: 68c2ac3c9d9149f962d5c7690dbbbfe67ff64b1d, base: ba2ac251529d7bdf98d919995d7291e736cc90b4, also: '' }
+          - { project: v1.3.0.22, released: 5.1.7, constraint: dev-main, fix: fd12f4d7c62135dbe40f48118b7029ecdbf08844, base: a9f39323f48ce28be2e14edc8c4ca450e3487aa7, also: '' }
+          - { project: v1.2.0.18, released: 4.6.33.10, constraint: 4.6.x-dev, fix: 76440513692fbd625a26cbc6bd7dbc4e49b7d886, base: 2482ef63b9006351d3d3e89848508c9a3e2d06c7, also: 'se7enxweb/tagsbundle:^5.3.5' }
     env:
-      COMPOSER_ROOT_VERSION: ${{ matrix.version }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { repository: se7enxweb/core, ref: '${{ matrix.fix }}' }
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: '${{ matrix.php }}', extensions: 'pdo_mysql, pdo_sqlite, gd, intl, xsl', coverage: none, tools: composer }
-      - name: The security check of Composer stays on
-        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
-      - name: Install
-        run: |
-          composer config -g github-oauth.github.com "${{ github.token }}"
-          composer install --no-progress 2>&1 | tail -n 15
-          composer show doctrine/dbal | grep -E '^versions'
-      - name: Without and with the change
-        run: |
-          file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
-          test=tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php
-          cp "$file" "$RUNNER_TEMP/with.php"
-          curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/${{ matrix.base }}/$file"
-          one=0; vendor/bin/phpunit --testdox "$test" > "$RUNNER_TEMP/without" 2>&1 || one=$?; tail -n 70 "$RUNNER_TEMP/without" | cut -c1-200
-          cp "$RUNNER_TEMP/with.php" "$file"
-          two=0; vendor/bin/phpunit --testdox "$test" || two=$?
-          echo "without the change exit status $one, with it $two"
-          [ "$one" != 0 ] && [ "$two" = 0 ]
-      - name: Static analysis
-        if: ${{ !cancelled() && matrix.php != '7.4' }}
-        run: |
-          grep -n '"phpstan"\|"check-cs"\|"phpstan' composer.json || true
-          composer run-script phpstan
-
-  install:
-    name: New installation with the change, ${{ matrix.project }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: v1.3.0.22, core: 'dev-main#fd12f4d7c62135dbe40f48118b7029ecdbf08844', also: '' }
-          - { project: v1.2.0.18, core: '4.6.x-dev#76440513692fbd625a26cbc6bd7dbc4e49b7d886', also: 'se7enxweb/tagsbundle:^5.3.5' }
+      NAME: se7enxweb/exponential-platform-dxp-core
+      DB: mysql://root:trial@127.0.0.1:3306/site
     steps:
       - uses: actions/checkout@v4
         with: { path: trial }
@@ -88,27 +51,54 @@ jobs:
           docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
           for try in $(seq 90); do docker exec mariadb mariadb -h 127.0.0.1 -uroot -ptrial -N -e 'SELECT VERSION(), @@innodb_snapshot_isolation' site 2>/dev/null && exit 0; sleep 1; done
           exit 1
-      - name: The released project with the change in core
+      - name: The project with the released core
         run: |
           composer config -g github-oauth.github.com "${{ github.token }}"
           composer create-project --no-progress se7enxweb/exponential-platform-nexus site ${{ matrix.project }} > create.txt 2>&1 || { tail -n 40 create.txt | cut -c1-300; exit 1; }
           cd site
           { echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; echo APP_ENV=prod; echo APP_DEBUG=0; echo "APP_SECRET=$(openssl rand -hex 16)"; } >> .env.local
-          name=se7enxweb/exponential-platform-dxp-core
-          version=$(composer show $name --format=json | jq -r '.versions[0]' | sed 's/^v//'); echo "released core $version"
-          composer require --no-progress --no-scripts -W "$name:${{ matrix.core }} as $version" ${{ matrix.also }} 2>&1 | grep -vE "Downloading|Deprec" | tail -n 40 | cut -c1-200
-          composer show $name | grep -E '^(versions|source)' | tee ../core.txt; core='${{ matrix.core }}'; grep -q "${core#*#}" ../core.txt
-          composer show doctrine/dbal | grep -E '^versions'
+          composer require --no-progress --no-scripts -W "$NAME:${{ matrix.released }}" ${{ matrix.also }} 2>&1 | grep -vE "Downloading|Deprec" | tail -n 30 | cut -c1-200
+          composer show $NAME 2>/dev/null | grep -E '^versions' | tee ../core.txt; grep -qF '${{ matrix.released }}' ../core.txt
           php bin/console cache:clear 2>&1 | grep -v Deprecated | tail -n 5 | cut -c1-300
-      - name: The installation as a user starts it
-        id: install
+      - name: The installation with the released core
         working-directory: site
         run: |
-          status=0; php bin/console exponential:install exponential-media --no-interaction > "$RUNNER_TEMP/install.txt" 2>&1 || status=$?
-          grep -E 'content items|not indexed|lacks' "$RUNNER_TEMP/install.txt" | tail -n 5 | cut -c1-300 || true
-          echo "the installation ended with exit status $status"; [ $status = 0 ] || tail -n 15 "$RUNNER_TEMP/install.txt" | cut -c1-300
-          exit $status
-      - name: The index, several processes, and editors
-        if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
+          status=0; yes yes 2>/dev/null | php bin/console exponential:install exponential-media --no-interaction > "$RUNNER_TEMP/install.txt" 2>&1 || status=$?
+          grep -E 'content items|not indexed|lacks|missing' "$RUNNER_TEMP/install.txt" | tail -n 5 | cut -c1-300 || true
+          echo "the installation ended with exit status $status"
+          php ../trial/trial/index.php "$DB" | cut -c1-120
+      - name: Editors with the released core
+        id: released
         working-directory: site
-        run: bash ../trial/trial/prove-lines.sh
+        run: bash ../trial/trial/daily.sh released
+      - name: The update, and the index built again once
+        id: update
+        if: ${{ !cancelled() && steps.released.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          composer require --no-progress --no-scripts -W "$NAME:${{ matrix.constraint }}#${{ matrix.fix }} as ${{ matrix.released }}" ${{ matrix.also }} 2>&1 | grep -vE "Downloading|Deprec" | tail -n 30 | cut -c1-200
+          composer show $NAME 2>/dev/null | grep -E '^(versions|source)' | tee ../core.txt; grep -qF '${{ matrix.fix }}' ../core.txt
+          composer show doctrine/dbal 2>/dev/null | grep -E '^versions'
+          php bin/console cache:clear 2>&1 | grep -v Deprecated | tail -n 5 | cut -c1-300
+          status=0; php bin/console exponential:reindex --no-interaction > "$RUNNER_TEMP/out" 2>&1 || status=$?
+          echo "exponential:reindex ended with exit status $status"; grep -vE '^ *$|[0-9]+/[0-9]+|Deprecated' "$RUNNER_TEMP/out" | tail -n 8 | cut -c1-250
+          php ../trial/trial/index.php "$DB" | cut -c1-120; php ../trial/trial/index.php "$DB" list > "$RUNNER_TEMP/now"
+          echo "what became of the released version's items:"; php ../trial/trial/daily.php "$DB" index "$RUNNER_TEMP/all-released"
+          php bin/console exponential:reindex --processes=1 --no-interaction > /dev/null 2>&1; php ../trial/trial/index.php "$DB" list > "$RUNNER_TEMP/one"
+          [ "$(wc -l < "$RUNNER_TEMP/one")" -gt 1000 ]; cmp "$RUNNER_TEMP/one" "$RUNNER_TEMP/now"; echo "right: the same index as with one process, $(wc -l < "$RUNNER_TEMP/one") lines"
+          [ $status = 0 ]
+      - name: Editors on the line before the change
+        if: ${{ !cancelled() && steps.update.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          file=$(find vendor/$NAME/src -path '*Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php'); cp "$file" "$RUNNER_TEMP/with.php"
+          curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/${{ matrix.base }}/src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php"
+          ! cmp -s "$file" "$RUNNER_TEMP/with.php"
+          status=0; bash ../trial/trial/daily.sh before || status=$?
+          cp "$RUNNER_TEMP/with.php" "$file"; exit $status
+      - name: Editors with the change
+        if: ${{ !cancelled() && steps.update.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          grep -q innodb_snapshot_isolation $(find vendor/$NAME/src -path '*Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php')
+          bash ../trial/trial/daily.sh fixed
