@@ -1,0 +1,37 @@
+name: The error level while the container is loaded
+on:
+  push:
+    branches: [synergy-error-level-unit-2027-01-02]
+permissions:
+  contents: read
+env:
+  COMPOSER_NO_AUDIT: '0'
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/synergy, ref: '5.4', path: synergy, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'intl, mbstring, xml, dom', tools: composer}
+      - name: the test fails without the correction and passes with it
+        run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          mkdir app && cd app
+          printf '%s' '{"name":"acme/app","autoload":{"psr-4":{"Symfony\\\\":"../synergy/src/Symfony/"},"files":["../synergy/src/Symfony/Contracts/Deprecation/function.php"]},"require":{"phpunit/phpunit":"^9.6","psr/log":"^1.1 || ^2.0","psr/container":"^1.1","psr/event-dispatcher":"^1.0","psr/cache":"^1.0 || ^2.0","symfony/polyfill-mbstring":"^1.27","symfony/polyfill-ctype":"^1.27","symfony/polyfill-php73":"^1.27","symfony/polyfill-php80":"^1.27","symfony/polyfill-php81":"^1.27"}}' > composer.json
+          timeout 240 composer update --no-interaction --no-progress
+          T=../synergy/src/Symfony/Component/HttpKernel/Tests/KernelTest.php
+          run(){ timeout 120 php -d error_reporting=-1 vendor/bin/phpunit --no-configuration --colors=never "$@" $T; }
+          git -C ../synergy apply "$PWD/../trial/check/syn-2-test.patch"
+          echo "== test without the correction"; if run --filter OnlyRemovesWarnings; then echo "unexpected: passed"; exit 1; fi
+          git -C ../synergy apply "$PWD/../trial/check/syn-1-fix.patch"
+          echo "== test with the correction"; run --filter OnlyRemovesWarnings
+          echo "== whole KernelTest"; run
