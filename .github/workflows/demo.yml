@@ -1,0 +1,27 @@
+name: The demo netgen-media with the new packages
+on:
+  push:
+    branches: [netgen-media-packages-trial]
+permissions:
+  contents: read
+jobs:
+  demo:
+    name: Nexus v6.0.0.5, netgen-media, MySQL 8.4, PHP 8.5
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      mysql:
+        image: mysql:8.4
+        env: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: demo}
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/media-site-data, ref: 722afc9fd5e7b35e43db4bccf1bbfabddb2a4983, path: new/media-site-data}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/site-installer-bundle, ref: 31f0a7642a01466a38ff2e283bde696ef596882a, path: new/site-installer-bundle}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.5', coverage: none, ini-values: memory_limit=2G, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli', tools: composer}
+      - run: bash trial/core/demo.sh
