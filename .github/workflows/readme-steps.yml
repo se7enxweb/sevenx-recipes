@@ -25,3 +25,24 @@ jobs:
       - run: |
           composer config -g github-oauth.github.com "${{ github.token }}"
           bash trial/check/readme.sh ${{ matrix.v }} "$PWD/src/README.md"
+  other:
+    name: other ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: legacy-3, p: 'se7enxweb/exponential-platform-legacy:3.x-dev', a: 'exponential-oss --no-interaction'}
+          - {n: legacy-4.6, p: 'se7enxweb/exponential-platform-legacy:4.6.x-dev', a: '--no-interaction'}
+          - {n: legacy-5, p: 'se7enxweb/exponential-platform-legacy:~5.0.3.2', a: '--no-interaction exponential-oss'}
+          - {n: skeleton-4.6, p: 'se7enxweb/exponential-platform-v4x-dxp-skeleton', a: '--no-interaction'}
+          - {n: skeleton-5, p: 'se7enxweb/exponential-platform-dxp-skeleton:~2.0.0.0', a: '--no-interaction exponential-oss'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: composer}
+      - run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          bash trial/check/other.sh '${{ matrix.p }}' ${{ matrix.a }}
