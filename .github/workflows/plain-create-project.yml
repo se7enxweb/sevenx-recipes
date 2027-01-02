@@ -1,0 +1,30 @@
+name: The commands of the notes, nothing else set
+on:
+  push:
+    branches: [plain-create-project-trial]
+permissions:
+  contents: read
+jobs:
+  plain:
+    name: ${{ matrix.n }}, ${{ matrix.m }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {n: nexus-1.3.0.22, m: new, t: exponential-platform-nexus, b: '', v: '1.3.0.22', d: '-', w: exponential-media, php: '8.4', p: ''}
+          - {n: nexus-1.3.0.22, m: update, t: exponential-platform-nexus, b: '', v: '1.3.0.21', d: '-', w: exponential-media, php: '8.4', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/ibexa-site-api se7enxweb/tagsbundle se7enxweb/site-bundle se7enxweb/sevenx_exponential_platform_v5_database_translator lcobucci/jwt'}
+          - {n: legacy-5.0.3.18, m: new, t: exponential-platform-legacy, b: '5.x', v: '5.0.3.18', d: legacy-5.x, w: exponential-oss, php: '8.4', p: ''}
+          - {n: legacy-5.0.3.18, m: new, t: exponential-platform-legacy, b: '5.x', v: '5.0.3.18', d: legacy-5.x, w: exponential-oss, php: '8.3', p: ''}
+          - {n: legacy-5.0.3.18, m: update, t: exponential-platform-legacy, b: '', v: '5.0.3.17', d: '-', w: exponential-oss, php: '8.4', p: 'se7enxweb/exponential-platform-dxp-core se7enxweb/legacy-bridge se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/sevenx_exponential_platform_v5_database_translator se7enxweb/exponential lcobucci/jwt'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        if: matrix.b != ''
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - run: bash trial/core/plain.sh ${{ matrix.m }} ${{ matrix.t }} ${{ matrix.v }} ${{ matrix.d }} ${{ matrix.w }} '${{ matrix.p }}'
