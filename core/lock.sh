@@ -8,5 +8,6 @@ composer update se7enxweb/exponential se7enxweb/fieldtype-richtext --minimal-cha
 grep -E '^  - (Upgr|Down|Inst|Remov)|advisor' "$O/u" | sort -u | cut -c1-170
 K=$(find ezpublish_legacy vendor/se7enxweb/exponential -path '*kernel/classes/ezpersistentobject.php' 2>/dev/null | head -1); echo "$K"
 [ "$(grep -c 'function translatedColumns' "$K")" = 1 ] && echo "PASS the kernel has the correction" || { echo "::error::FAIL the kernel has no correction"; bad=1; }
+for p in exponential fieldtype-richtext; do composer show --locked se7enxweb/$p | grep -E "^(versions|source)"; done
 composer validate --no-check-publish || bad=1; composer audit --locked --no-ansi || bad=1
 git diff --stat; git diff --binary -- composer.json composer.lock symfony.lock > ../out/lock.diff; exit $bad
