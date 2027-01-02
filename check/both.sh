@@ -10,6 +10,10 @@ S="E composer dump-autoload --no-scripts"; for f in bin/console public/index.php
 step published; count published
 patch -d vendor/se7enxweb/synergy -p1 < "$H/syn-1-fix.patch"
 composer config extra.runtime.error_handler '\Ibexa\Contracts\Core\MVC\Symfony\ErrorHandler\Php82HideDeprecationsErrorHandler'; $S > /dev/null 2>&1; echo "setting: $(grep -c Php82Hide vendor/autoload_runtime.php)"; step "setting+Synergy"; count "setting+Synergy"
-cp -r "$O/keep/." .; python3 -I "$H/variant.py"; $S > /dev/null 2>&1; echo "setting: $(grep -c Php82Hide vendor/autoload_runtime.php)"; step "kernel+Synergy"; count "kernel+Synergy"
+cp -r "$O/keep/." .; python3 -I "$H/variant.py" level; $S > /dev/null 2>&1; echo "setting: $(grep -c Php82Hide vendor/autoload_runtime.php)"; step "kernel+Synergy"; count "kernel+Synergy"
 E php -d display_errors=1 -d log_errors=1 -d error_log="$O/phplog" bin/console about > "$O/a" 2>&1; echo "console with a log of PHP: exit $?, in the output $(grep -c 'Deprecated:' "$O/a"), in the log $(grep -c 'Deprecated:' "$O/phplog")"
 patch -R -d vendor/se7enxweb/synergy -p1 < "$H/syn-1-fix.patch"; step "kernel alone"
+cp -r "$O/keep/." .; python3 -I "$H/variant.py" display; php -l src/Kernel.php; $S > /dev/null 2>&1; echo "setting: $(grep -c Php82Hide vendor/autoload_runtime.php)"; step "display off, Synergy as published"; count "display off, Synergy as published"
+E php -d display_errors=1 -d log_errors=1 -d error_log="$O/phplog2" bin/console about > "$O/a" 2>&1; echo "console with a log of PHP: exit $?, in the output $(grep -c 'Deprecated:' "$O/a"), in the log $(grep -c 'Deprecated:' "$O/phplog2")"
+# a real error in a template and a fatal error are still shown to the developer
+sed -i "s#^require_once dirname#// trial\n&#; s#return \$kernel;#if (isset(\$_GET['fatal'])) { \$x = null; \$x->nothing(); } return \$kernel;#" public/index.php; php -l public/index.php; E php -S 127.0.0.1:8300 -t public > /dev/null 2>&1 & sleep 3; curl -s -o "$O/f" -w 'fatal error: %{http_code} %{size_download} bytes, ' 'http://127.0.0.1:8300/?fatal=1'; grep -o -m1 'Call to a member function nothing() on null' "$O/f" | head -1
