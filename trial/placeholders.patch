@@ -1,0 +1,41 @@
+diff --git a/src/bundle/Core/Resources/config/default_settings.yml b/src/bundle/Core/Resources/config/default_settings.yml
+index 0d71b0f..515a812 100644
+--- a/src/bundle/Core/Resources/config/default_settings.yml
++++ b/src/bundle/Core/Resources/config/default_settings.yml
+@@ -156,6 +156,8 @@ parameters:
+     # Templates to use while rendering fields
+     ibexa.site_access.config.default.field_templates:
+         - {template: '%ibexa.default_templates.field_templates%', priority: 0}
++        # Empty blocks of the placeholder field types, after every other template
++        - {template: '@@IbexaCore/content_fields_placeholders.html.twig', priority: -10000}
+ 
+     # Templates for Field edition. Follows the same structure than for field_templates
+     ibexa.site_access.config.default.field_edit_templates: []
+diff --git a/src/bundle/Core/Resources/views/content_fields_placeholders.html.twig b/src/bundle/Core/Resources/views/content_fields_placeholders.html.twig
+new file mode 100644
+index 0000000..3595981
+--- /dev/null
++++ b/src/bundle/Core/Resources/views/content_fields_placeholders.html.twig
+@@ -0,0 +1,22 @@
++{# Blocks of the field types that are registered as placeholders (Ibexa\Core\FieldType\Null\Type) #}
++{# The platform does not read what Exponential stored in such a field, so there is nothing to show. The blocks are empty:
++ # without them a page that shows all fields of a content ends with an error.
++ # This template has the lowest priority. A block of the same name in any other template is used instead. #}
++
++{% block ezcomcomments_field %}{% endblock %}
++{% block ezenum_field %}{% endblock %}
++{% block ezidentifier_field %}{% endblock %}
++{% block ezinisetting_field %}{% endblock %}
++{% block ezmultioption_field %}{% endblock %}
++{% block ezmultioption2_field %}{% endblock %}
++{% block ezmultiprice_field %}{% endblock %}
++{% block ezoption_field %}{% endblock %}
++{% block ezpackage_field %}{% endblock %}
++{% block ezpaex_field %}{% endblock %}
++{% block ezproductcategory_field %}{% endblock %}
++{% block ezrangeoption_field %}{% endblock %}
++{% block ezrecommendation_field %}{% endblock %}
++{% block ezsubtreesubscription_field %}{% endblock %}
++{% block ezsurvey_field %}{% endblock %}
++{% block eztags_field %}{% endblock %}
++{% block ibexa_matrix_field %}{% endblock %}

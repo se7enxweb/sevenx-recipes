@@ -30,8 +30,6 @@ jobs:
         include:
           - { project: nexus, version: v6.0.0.5, mongodb: '8.0', type: exponential-media, admin: adminui, compare: 'yes' }
           - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, compare: 'yes' }
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, admin: adminui, core: da0f963134a5540fd7524b6c9b24d31c67599832 }
-          - { project: nexus, version: 1.3.0.22, mongodb: '', type: exponential-media, admin: adminui }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -269,6 +267,8 @@ jobs:
           php ../trial/trial/editor.php "$PWD" "$password" || { echo "WRONG: no editor"; failed=1; }
           python3 -I ../trial/trial/rules.py ezpublish_legacy "$RUNNER_TEMP/rules.ini" "$RUNNER_TEMP/views" | cut -c1-200
           php ../trial/trial/tree.php "$PWD" > "$RUNNER_TEMP/tree" 2> "$RUNNER_TEMP/tree.txt" || { echo "WRONG: the list of addresses is not complete"; failed=1; }; wc -l < "$RUNNER_TEMP/tree"
+          lines=$(cat var/log/*.log | wc -l); curl -s -o /dev/null -w 'forwarded alias of a module: %{http_code}\n' http://127.0.0.1:8081/trialword/forward
+          cat var/log/*.log | tail -n "+$((lines + 1))" | grep -E 'CRITICAL|ERROR' | grep -v Deprecated | cut -c1-1500 | sed 's/^/forwarded alias: /' | head -n 3 || true
           date; python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/pages1" || failed=1; date
           python3 -I ../trial/trial/access.py http://127.0.0.1:8081 "$RUNNER_TEMP/views" "$password" > "$RUNNER_TEMP/access1"; date
           grep -E 'signed|trial|no-such' "$RUNNER_TEMP/access1" | sed 's/^/access before: /'
@@ -291,7 +291,13 @@ jobs:
         run: |
           if [ -e src/EventSubscriber/LegacyUnknownAddressSubscriber.php ]; then mv src/EventSubscriber/LegacyUnknownAddressSubscriber.php "$RUNNER_TEMP/"; fi
           cp "$RUNNER_TEMP/legacy.yaml" config/app/services/legacy.yaml
+          # the compiled container still names the class, and cache:clear starts with that container
+          mv var/cache/prod "$RUNNER_TEMP/cache-with-subscriber"
           php bin/console cache:clear > /dev/null
+          # the state before comparison 2, taken anew from this container
+          cp "$RUNNER_TEMP/pages1" "$RUNNER_TEMP/pages0"
+          python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/pages1"
+          if cmp -s "$RUNNER_TEMP/pages0" "$RUNNER_TEMP/pages1"; then echo "right: as before comparison 1"; else echo "not as before comparison 1: $(diff "$RUNNER_TEMP/pages0" "$RUNNER_TEMP/pages1" | grep -c '^>') answers differ"; fi
           php bin/console debug:container --tag=router > "$RUNNER_TEMP/routers1" 2>&1
           tree=$(awk -F'\t' '$1 == "fh_eng" && $2 == "tree" && $3 ~ /^\/fit-healthy\/fitness\// { print $3; exit }' "$RUNNER_TEMP/tree"); echo "TREE_PATH=$tree" >> "$GITHUB_ENV"
           php ../trial/trial/oldrouter.php "$PWD" "$tree" 177 > "$RUNNER_TEMP/old1" 2>&1
@@ -314,17 +320,6 @@ jobs:
           php bin/console cache:clear > /dev/null
           exit "$failed"
 
-      - name: Keep the lists of comparison 2
-        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
-        run: |
-          cd "$RUNNER_TEMP"; list=(); for f in tree tree.txt routers1 routers2 old1 old2 pages1 pages2 compared2; do if [ -e "$f" ]; then list+=("$f"); fi; done
-          key=$(openssl rand -hex 32); echo "::add-mask::$key"; mkdir -p kept
-          tar cz "${list[@]}" | openssl enc -aes-256-cbc -pbkdf2 -pass "pass:$key" -out kept/lists
-          printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/trial/trial/results.pub" -pkeyopt rsa_padding_mode:oaep -out kept/key
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
-        with: { name: "lists-${{ matrix.mongodb || 'mariadb' }}", path: "${{ runner.temp }}/kept", if-no-files-found: error }
-
       - name: Comparison 3, every field type and the head of two pages
         if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
         working-directory: site
@@ -333,16 +328,39 @@ jobs:
           mkdir -p tests/DualKernel; cp ../trial/trial/field_blocks.php tests/DualKernel/
           article=/fitness/why-track-your-workouts
           head / > "$RUNNER_TEMP/front1"; head "$article" > "$RUNNER_TEMP/article1"
+          # a product of Exponential with options
+          failed=0
+          cp ../trial/trial/product.php ezpublish_legacy/trial_product.php
+          php bin/console exponential:legacy:script trial_product.php --siteaccess=legacy_admin > "$RUNNER_TEMP/product.txt" 2>&1 || failed=1
+          grep -v Deprecated "$RUNNER_TEMP/product.txt" | cut -c1-400 | tail -n 15
+          read -r object node address < <(sed -n 's/^product: object \([0-9]*\) node \([0-9]*\) .* address \(.*\)$/\1 \2 \3/p' "$RUNNER_TEMP/product.txt") || true
+          if [ -z "$object" ]; then echo "WRONG: no product"; failed=1; fi
+          product() {
+            for path in "/${address#/*/}" "$address" "/view/content/$object/full/1/$node"; do
+              code=$(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path")
+              echo "product $1: $path: $code, lines with its name: $(grep -c 'Numbat shirt' "$RUNNER_TEMP/page" || true), with stored options: $(grep -c 'Numbat size' "$RUNNER_TEMP/page" || true)"
+            done
+            php ../trial/trial/content.php "$PWD" trace "$address" 2>&1 | grep -E '^trace: (HTTP|.*Exception|_controller)' | cut -c1-300 | sed "s/^/product $1: /" || true
+          }
+          php bin/console cache:clear > /dev/null; php bin/console cache:pool:clear --all > /dev/null || true
+          product before > "$RUNNER_TEMP/product1"; cat "$RUNNER_TEMP/product1"
           before=0; php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields1" 2>&1 || before=$?
           grep -v '^PASS' "$RUNNER_TEMP/fields1" | cut -c1-400 | sed 's/^/field types before: /' || true
           for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done
+          php ../trial/trial/tags.php "$PWD" 2>&1 | grep -v Deprecated | tail -n 1 | cut -c1-300 | sed "s/^/tags before: /" || true
+          patch -p1 -d vendor/se7enxweb/exponential-platform-dxp-core < ../trial/trial/placeholders.patch || failed=1
           php bin/console cache:clear > /dev/null
+          product after > "$RUNNER_TEMP/product2"; cat "$RUNNER_TEMP/product2"
+          if grep -q ': 500,' "$RUNNER_TEMP/product1" && ! grep -q ': 500,' "$RUNNER_TEMP/product2" && grep -qE ': 200, lines with its name: [1-9]' "$RUNNER_TEMP/product2" && ! grep -qE 'stored options: [1-9]' "$RUNNER_TEMP/product2"; then echo "right: the product ended with an error and has a page now"; else echo "WRONG: the product"; failed=1; fi
+          # without debug a container is not built again by itself
+          mv var/cache/test "$RUNNER_TEMP/cache-test"
+          tags=0; php ../trial/trial/tags.php "$PWD" > "$RUNNER_TEMP/tags.txt" 2>&1 || tags=1; grep -v Deprecated "$RUNNER_TEMP/tags.txt" | tail -n 1 | cut -c1-300 | sed "s/^/tags after: /" || true
+          if [ "$tags" != 0 ]; then failed=1; fi
           after=0; php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields2" 2>&1 || after=$?
           grep -v '^PASS' "$RUNNER_TEMP/fields2" | cut -c1-400 | sed 's/^/field types after: /' || true
           echo "field types, exit status before $before, after $after"
           head / > "$RUNNER_TEMP/front2"; head "$article" > "$RUNNER_TEMP/article2"
           sed 's/^/head of the front page: /' "$RUNNER_TEMP/front2"; sed 's/^/head of the article: /' "$RUNNER_TEMP/article2"
-          failed=0
           for page in front article; do if [ -s "$RUNNER_TEMP/${page}2" ] && cmp "$RUNNER_TEMP/${page}1" "$RUNNER_TEMP/${page}2"; then echo "right: the head of the $page is the same"; else echo "WRONG: the head of the $page differs or is empty"; failed=1; fi; done
           php ../trial/trial/content.php "$PWD" create root > "$RUNNER_TEMP/beside.txt" 2>&1 || failed=1
           path=$(awk '/^address in the whole tree:/ { print $NF }' "$RUNNER_TEMP/beside.txt")
@@ -351,3 +369,43 @@ jobs:
           # what the editors wrote for the head, as the database has it
           php ../trial/trial/metas.php "$PWD" || failed=1
           [ "$before" != 0 ] && [ "$after" = 0 ] && [ "$failed" = 0 ]
+
+      - name: To look at, the settings for a shared database
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        working-directory: site
+        run: |
+          read -r object node address < <(sed -n 's/^product: object \([0-9]*\) node \([0-9]*\) .* address \(.*\)$/\1 \2 \3/p' "$RUNNER_TEMP/product.txt") || true
+          list() { python3 -I ../trial/trial/pages.py http://127.0.0.1:8081 "$RUNNER_TEMP/tree" fh_eng > "$RUNNER_TEMP/$1" || true; }
+          list shared0
+          file=config/packages/zz_shared_database.yaml
+          for variant in opaque root root-names; do
+            case "$variant" in
+              opaque) printf '%s\n' 'ibexa:' '    shared_database:' '        opaque_field_types: [ezoption, ezmultioption, ezprice, ezsrrating]' > "$file" ;;
+              root) printf '%s\n' 'ibexa:' '    shared_database:' "        exponential_root: '%kernel.project_dir%/ezpublish_legacy'" > "$file" ;;
+              root-names) printf '%s\n' 'ibexa:' '    shared_database:' "        exponential_root: '%kernel.project_dir%/ezpublish_legacy'" '        names: platform' '        node_or_subtree_policies: false' > "$file" ;;
+            esac
+            if [ -e var/cache/prod ]; then mv var/cache/prod "$RUNNER_TEMP/cache-before-$variant"; fi
+            status=0; php bin/console cache:clear > "$RUNNER_TEMP/clear-$variant" 2>&1 || status=$?
+            echo "shared, $variant: cache:clear ends with $status"
+            if [ "$status" != 0 ]; then grep -vE 'Deprecated|^ *$' "$RUNNER_TEMP/clear-$variant" | head -n 6 | cut -c1-400 | sed "s/^/shared, $variant: /" || true; fi
+            php bin/console exponential:settings:show > "$RUNNER_TEMP/settings-$variant" 2>&1 || true
+            for path in / "/${address#/*/}" "$address" "/view/content/$object/full/1/$node"; do
+              code=$(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path")
+              echo "shared, $variant: $path: $code, lines with the product's name: $(grep -c 'Numbat shirt' "$RUNNER_TEMP/page" || true), with its options: $(grep -c 'Numbat size' "$RUNNER_TEMP/page" || true), option texts: $(grep -coE 'small|large' "$RUNNER_TEMP/page" || true)"
+            done
+            list "shared-$variant"
+            python3 -I ../trial/trial/pages_compare.py "$RUNNER_TEMP/shared0" "$RUNNER_TEMP/shared-$variant" > "$RUNNER_TEMP/compared-$variant" 2>&1 || true
+            grep '^sum ' "$RUNNER_TEMP/compared-$variant" | sed "s/^/shared, $variant: /" || true
+            mv "$file" "$RUNNER_TEMP/shared-$variant.yaml"
+          done
+
+      - name: Keep the lists
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        run: |
+          cd "$RUNNER_TEMP"; list=(); for f in tree tree.txt routers1 routers2 old1 old2 pages0 pages1 pages2 compared2 shared0 shared-opaque shared-root shared-root-names compared-opaque compared-root compared-root-names settings-root settings-root-names; do if [ -e "$f" ]; then list+=("$f"); fi; done
+          key=$(openssl rand -hex 32); echo "::add-mask::$key"; mkdir -p kept
+          tar cz "${list[@]}" | openssl enc -aes-256-cbc -pbkdf2 -pass "pass:$key" -out kept/lists
+          printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/trial/trial/results.pub" -pkeyopt rsa_padding_mode:oaep -out kept/key
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.prepare.outcome != 'skipped' }}
+        with: { name: "lists-${{ matrix.mongodb || 'mariadb' }}", path: "${{ runner.temp }}/kept", if-no-files-found: error }

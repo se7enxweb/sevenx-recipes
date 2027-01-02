@@ -2,7 +2,7 @@
 
 /**
  * Renders a field of every registered field type once, without a value, in the given siteaccesses, as
- * ibexa_render_field() does on a page that shows all fields. A field type without a template block ends such a page
+ * ibexa_render_field() does on a page that shows all fields (a user field gets the anonymous user). A field type without a template block ends such a page
  * with an error.
  *
  *   php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger
@@ -15,7 +15,9 @@ declare(strict_types=1);
 
 use App\Kernel;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Core\FieldType\FieldTypeRegistry;
+use Ibexa\Core\FieldType\User\Value as UserValue;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\Templating\Twig\Extension\FieldRenderingExtension;
 use Ibexa\Core\Repository\Values\Content\Content;
@@ -55,6 +57,9 @@ foreach ($siteAccesses as $siteAccess) {
         exit(1);
     }
 
+    $repository = $container->get(Repository::class);
+    $anonymous = (int) $container->get('ibexa.config.resolver')->getParameter('anonymous_user_id');
+
     $id = 0;
     foreach ($fieldTypes as $identifier => $fieldType) {
         ++$id;
@@ -66,14 +71,19 @@ foreach ($siteAccesses as $siteAccess) {
                 new FieldDefinition(['id' => $id, 'identifier' => 'field', 'fieldTypeIdentifier' => $identifier, 'fieldSettings' => $settings]),
             ])]),
             'internalFields' => [
-                new Field(['id' => $id, 'fieldDefIdentifier' => 'field', 'fieldTypeIdentifier' => $identifier, 'languageCode' => $language, 'value' => $fieldType->getEmptyValue()]),
+                new Field(['id' => $id, 'fieldDefIdentifier' => 'field', 'fieldTypeIdentifier' => $identifier, 'languageCode' => $language, 'value' => $identifier === 'ibexa_user' ? new UserValue(['contentId' => $anonymous]) : $fieldType->getEmptyValue()]),
             ],
         ]);
 
         try {
-            $extension->renderField($content, 'field');
+            $repository->sudo(static fn (): string => $extension->renderField($content, 'field'));
             echo "PASS $siteAccess: $identifier\n";
         } catch (Throwable $e) {
+            // A content query is shown by a request of its own. Its block was found when it asks for that request.
+            if ($identifier === 'ibexa_content_query' && str_contains($e->getMessage(), 'Rendering a fragment can only be done when handling a Request')) {
+                echo "PASS $siteAccess: $identifier: has a block; its query needs a request\n";
+                continue;
+            }
             ++$failures;
             echo "FAIL $siteAccess: $identifier: ", $e::class, ': ', strtok($e->getMessage(), "\n"), "\n";
         }
