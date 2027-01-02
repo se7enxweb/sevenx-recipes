@@ -1,4 +1,4 @@
-name: MariaDB 11.8 and the search index
+name: MariaDB 11.8 and the search index, three ways
 
 on:
   push:
@@ -20,82 +20,16 @@ env:
   BASE: b605cd1e9c39dba3c512c4f4ee7e19b0e27e7a48
 
 jobs:
-  tests:
-    name: Tests of core, without and with the change
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      COMPOSER_ROOT_VERSION: 6.0.x-dev
-    steps:
-      - uses: actions/checkout@v4
-        with: { path: trial }
-      - uses: actions/checkout@v4
-        with: { repository: se7enxweb/core, ref: '${{ env.FIX }}', path: core }
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.5', extensions: 'pdo_mysql, pdo_sqlite, gd, pcntl, intl, xsl', coverage: none, tools: composer }
-      - name: The security check of Composer stays on
-        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
-      - name: Install
-        working-directory: core
-        run: |
-          composer config -g github-oauth.github.com "${{ github.token }}"
-          composer require --no-update --no-interaction 'se7enxweb/doctrine-schema:6.x-dev' 'se7enxweb/doctrine-migrations:6.x-dev'
-          composer install --no-progress --no-interaction 2>&1 | tail -n 15
-          cp ../trial/trial/TwoEditorsTest.php tests/integration/Core/Repository/Parallel/
-      - name: Start the servers
-        run: |
-          docker run -d --name mariadb114 -p 33307:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=suite mariadb:11.4
-          docker run -d --name mariadb118 -p 33308:3306 --tmpfs /var/lib/mysql -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=suite mariadb:11.8
-          for s in mariadb114 mariadb118; do
-            for i in $(seq 60); do docker exec $s healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 && break; sleep 2; done
-            docker exec $s mariadb -uroot -ptest -N -e "SELECT VERSION(), @@innodb_snapshot_isolation, @@tx_isolation"
-          done
-      - name: Without the change
-        working-directory: core
-        env: &urls
-          TEST_DATABASES: |
-            MariaDB-11.4 mysql://root:test@127.0.0.1:33307/?serverVersion=11.4.0-MariaDB
-            MariaDB-11.8 mysql://root:test@127.0.0.1:33308/?serverVersion=11.8.0-MariaDB
-        run: |
-          file=src/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabase.php
-          cp "$file" "$RUNNER_TEMP/with.php"
-          curl -fsS -o "$file" "https://raw.githubusercontent.com/se7enxweb/core/$BASE/$file"
-          ! cmp -s "$file" "$RUNNER_TEMP/with.php"
-          one=0; vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped > "$RUNNER_TEMP/without" 2>&1 || one=$?; cut -c1-300 "$RUNNER_TEMP/without" | tail -n 60
-          two=0; vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php || two=$?
-          cp "$RUNNER_TEMP/with.php" "$file"
-          echo "without the change: exit status $one and $two"
-          [ "$one" != 0 ] && [ "$two" != 0 ]; grep -q '1020 Record has changed' "$RUNNER_TEMP/without"
-      - name: With the change
-        if: ${{ !cancelled() }}
-        working-directory: core
-        env: *urls
-        run: |
-          failed=0
-          vendor/bin/phpunit -c phpunit-integration-databases.xml --filter SearchIndexDeadlockTest --testdox --fail-on-skipped || failed=1
-          vendor/bin/phpunit -c phpunit.xml --testdox tests/lib/Search/Legacy/Content/WordIndexer/Gateway/DoctrineDatabaseTest.php || failed=1
-          exit "$failed"
-      - name: To look at, two editors on MariaDB 11.4 and 11.8
-        if: ${{ !cancelled() }}
-        working-directory: core
-        run: |
-          for port in 33307 33308; do
-            export DATABASE_URL="mysql://root:test@127.0.0.1:$port/suite?serverVersion=11.$([ $port = 33307 ] && echo 4 || echo 8).0-MariaDB&charset=utf8mb4"
-            status=0; vendor/bin/phpunit -c phpunit-integration-legacy.xml --testdox tests/integration/Core/Repository/Parallel > "$RUNNER_TEMP/parallel" 2>&1 || status=$?
-            tail -n 90 "$RUNNER_TEMP/parallel" | cut -c1-400 | sed "s/^/$port: /"
-            echo "$port: exit status $status"
-          done
-
   install:
-    name: New installation with the media demo, core ${{ matrix.core && 'with the change' || '6.0.0.11' }}
+    name: Three ways compared, MariaDB ${{ matrix.server }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182 }
-          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: '' }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182, server: '11.8' }
+          - { project: nexus, version: v6.0.0.5, mongodb: '', type: exponential-media, core: 2b1a3e80bbe25a1a93c940224fb184e9d586a182, server: '11.4' }
     env:
       APP_ENV: prod
       APP_DEBUG: '0'
@@ -117,7 +51,7 @@ jobs:
       - name: Start MariaDB
         if: matrix.mongodb == ''
         run: |
-          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
+          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ROOT_PASSWORD=trial -e MARIADB_DATABASE=site mariadb:${{ matrix.server }} --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci
           for try in $(seq 90); do docker exec mariadb mariadb -h 127.0.0.1 -uroot -ptrial -N -e 'SELECT VERSION()' site 2>/dev/null && exit 0; sleep 1; done
           exit 1
       - name: The released project with the newest released packages
@@ -128,7 +62,7 @@ jobs:
           cd site
           {
             if [ -n '${{ matrix.mongodb }}' ]; then echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
-            else echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-11.8.0&charset=utf8mb4"'; fi
+            else echo 'DATABASE_URL="mysql://root:trial@127.0.0.1:3306/site?serverVersion=mariadb-${{ matrix.server }}.0&charset=utf8mb4"'; fi
             echo "APP_SECRET=$(openssl rand -hex 16)"
             echo APP_ENV=prod
             echo APP_DEBUG=0
@@ -172,24 +106,28 @@ jobs:
           echo "Exponential's error log after this step: $(cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | wc -l) lines"
           head -n 6 ezpublish_legacy/var/log/error.log 2>/dev/null | cut -c1-300 || true
 
-      - name: Every content item is in the search index
+      - name: Three ways, three times each with 4 processes, against one process
         if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
         working-directory: site
         run: |
-          count() { docker exec mariadb mariadb -uroot -ptrial -N -e "SELECT COUNT(DISTINCT contentobject_id) FROM $(docker exec mariadb mariadb -uroot -ptrial -N -e "SHOW TABLES LIKE '%search_object_word_link'" site)" site; }
-          errors() { cat var/log/*.log 2>/dev/null | grep -c 'Unable to index' || true; }
-          grep -E 'content items|Re-creating|not indexed|index' "$RUNNER_TEMP/install.txt" | tail -n 8 | cut -c1-300 || true
-          installed=$(count); echo "after the installation: $installed items with words, errors in the log: $(errors)"
-          before=$(errors); status=0
-          php bin/console exponential:reindex --processes=1 > "$RUNNER_TEMP/one.txt" 2>&1 || status=$?
-          one=$(count); echo "after --processes=1: exit status $status, $one items with words, new errors: $(( $(errors) - before ))"
-          failed=0; [ "$status" = 0 ] && [ "$(( $(errors) - before ))" = 0 ] || failed=1
-          if [ -n '${{ matrix.core }}' ]; then
-            if [ "$installed" != "$one" ]; then echo "WRONG: the installation left items out"; failed=1; fi
-            for i in 1 2 3; do
-              before=$(errors); status=0; php bin/console exponential:reindex --processes=4 > "$RUNNER_TEMP/four.txt" 2>&1 || status=$?
-              echo "with 4 processes, $i: exit status $status, $(count) items with words, new errors: $(( $(errors) - before ))"
-              if [ "$status" != 0 ] || [ "$(count)" != "$one" ]; then failed=1; tail -n 5 "$RUNNER_TEMP/four.txt" | cut -c1-300; fi
-            done
-          fi
-          exit "$failed"
+          composer show doctrine/dbal | grep -E '^versions'
+          sql() { docker exec mariadb mariadb -uroot -ptrial -N -e "$1" site; }
+          sql "SELECT VERSION(), @@innodb_snapshot_isolation, @@binlog_format, @@log_bin"
+          numbers() {
+            sql "SELECT CONCAT('items ', (SELECT COUNT(DISTINCT contentobject_id) FROM ibexa_search_object_word_link), ', links ', (SELECT COUNT(*) FROM ibexa_search_object_word_link), ', words ', (SELECT COUNT(DISTINCT word) FROM ibexa_search_word), ', words stored twice ', (SELECT COUNT(*) - COUNT(DISTINCT word) FROM ibexa_search_word), ', wrong counters ', (SELECT COUNT(*) FROM ibexa_search_word w WHERE w.object_count <> (SELECT COUNT(DISTINCT l.contentobject_id) FROM ibexa_search_object_word_link l WHERE l.word_id = w.id)))"
+          }
+          file=$(find vendor/se7enxweb/exponential-platform-dxp-core/src -path '*WordIndexer/Gateway/DoctrineDatabase.php'); [ -f "$file" ]
+          cp "$file" "$RUNNER_TEMP/original.php"
+          export TRIES="$RUNNER_TEMP/tries"
+          ways="recognize committed"; [ "$(sql "SHOW VARIABLES LIKE 'innodb_snapshot_isolation'" | cut -f2)" = ON ] && ways="$ways snapshot"
+          one() {
+            python3 ../trial/trial/variant.py "$RUNNER_TEMP/original.php" "$file" "$1"; php -l "$file" > /dev/null
+            : > "$TRIES"; status=0; start=$(date +%s)
+            php bin/console exponential:reindex --processes=$2 > "$RUNNER_TEMP/out" 2>&1 || status=$?
+            echo "$1, $2 process(es): exit status $status, $(( $(date +%s) - start )) s, $(numbers)"
+            echo "    tries that failed: $(sort "$TRIES" | uniq -c | tr -s ' ' | paste -sd, -)"
+            grep -E '^[0-9]+ of 290' "$RUNNER_TEMP/out" | sed 's/^/    /' || true
+          }
+          one recognize 1
+          [ "$(sql 'SELECT COUNT(*) FROM ibexa_search_object_word_link')" -gt 1000 ] || { echo 'WRONG: nothing to compare'; exit 1; }
+          for way in $ways; do for i in 1 2 3; do one $way 4; done; done
