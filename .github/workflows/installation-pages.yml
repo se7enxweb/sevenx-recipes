@@ -1,4 +1,4 @@
-name: New locks of line 6
+name: Next versions of the templates, new projects and updates
 on:
   push:
     branches: [installation-pages-trial]
@@ -6,29 +6,40 @@ permissions:
   contents: read
 env: {COMPOSER_NO_INTERACTION: '1', COMPOSER_MEMORY_LIMIT: '-1'}
 jobs:
-  lock:
-    name: lock ${{ matrix.n }}
+  trial:
+    name: ${{ matrix.n }}, ${{ matrix.m }}, ${{ matrix.db }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
         include:
-          - {n: legacy-6.x, r: exponential-platform-legacy, ref: 6.x, php: '8.4'}
-          - {n: nexus-6.x, r: exponential-platform-nexus, ref: 6.x, php: '8.4'}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: sqlite}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: sqlite}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: mysql}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: mysql}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: update, db: postgresql}
+          - {n: 'legacy-5.x', t: exponential-platform-legacy, b: '5.x', v: 'v5.0.3.17', w: exponential-oss, a: /admin, php: '8.4', m: new, db: postgresql}
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
       - uses: actions/checkout@v4
-        if: matrix.r
-        with: {repository: 'se7enxweb/${{ matrix.r }}', ref: '${{ matrix.ref }}', path: repo, persist-credentials: false}
+        with: {repository: 'se7enxweb/${{ matrix.t }}', ref: '${{ matrix.b }}', path: src, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
-      - name: The database server
-        if: matrix.db == 'mysql' || matrix.db == 'postgresql'
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: A browser
         run: |
-          if [ "${{ matrix.db }}" = mysql ]; then
+          corepack enable || npm install -g yarn
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          npx playwright --version
+      - name: The database server
+        if: matrix.db != 'sqlite'
+        run: |
+          if [ ${{ matrix.db }} = mysql ]; then
             docker run -d --name database -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=exponential mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
             for i in $(seq 90); do docker exec database mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done
           else
@@ -36,9 +47,8 @@ jobs:
             for i in $(seq 90); do docker exec database psql -h127.0.0.1 -Uexponential -tc 'SELECT version()' 2>/dev/null && exit 0; sleep 2; done
           fi
           exit 1
-      - name: Run it
-        env: {COMPOSER_NO_AUDIT: '0', COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'}
-        run: git config --global user.email t@example.com; git config --global user.name t; bash trial/core/${{ matrix.s || format('lk.sh {0}', matrix.n) }}
+      - env: {COMPOSER_NO_AUDIT: '0'}
+        run: bash trial/core/nl.sh ${{ matrix.m }} ${{ matrix.db }} ${{ matrix.t }} ${{ matrix.b }} ${{ matrix.v }} ${{ matrix.w }} ${{ matrix.a }}
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.r
-        with: {name: '${{ matrix.n }}', path: out}
+        if: always()
+        with: {name: 'pictures ${{ matrix.n }} ${{ matrix.m }} ${{ matrix.db }}', path: '${{ runner.temp }}/o/pic.*'}
