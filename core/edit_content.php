@@ -122,7 +122,7 @@ if (($argv[1] ?? '') === 'existing') {
         $contents = $repository->getContentService();
         $types = $repository->getContentTypeService();
         $found = 0;
-        foreach (["legacy_$run" => 'title', 'folder' => 'name', 'ng_folder' => 'title'] as $identifier => $field) {
+        foreach (["legacy_$run" => 'title', 'folder' => 'name', 'ng_folder' => 'title', 'ng_article' => 'title'] as $identifier => $field) {
             try {
                 $id = $contents->loadContentInfoByRemoteId("legacy-$run-$identifier")->id;
             } catch (Throwable $e) {
