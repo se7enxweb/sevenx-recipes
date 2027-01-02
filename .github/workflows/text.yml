@@ -1,0 +1,39 @@
+name: The database lines of the guides
+on:
+  push:
+    branches: [database-url-text-2027-01-02]
+permissions:
+  contents: read
+jobs:
+  text:
+    name: ${{ matrix.r }} ${{ matrix.b }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {r: exponential-platform-legacy, b: '3.x', p: 'se7enxweb/exponential-platform-legacy:3.x-dev', a: 'exponential-oss --no-interaction'}
+          - {r: exponential-platform-legacy, b: '4.6.x', p: 'se7enxweb/exponential-platform-legacy:4.6.x-dev', a: '--no-interaction'}
+          - {r: exponential-platform-legacy, b: '5.x', p: 'se7enxweb/exponential-platform-legacy:~5.0.3.2', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-legacy, b: '6.x', p: 'se7enxweb/exponential-platform-legacy:~6.0.0.0', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-dxp-skeleton, b: '4.6', p: 'se7enxweb/exponential-platform-v4x-dxp-skeleton:4.6.x-dev', a: '--no-interaction'}
+          - {r: exponential-platform-dxp-skeleton, b: '5.x', p: 'se7enxweb/exponential-platform-dxp-skeleton:~2.0.0.0', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-dxp-skeleton, b: '6.x', p: 'se7enxweb/exponential-platform-dxp-skeleton', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-v4x-dxp-skeleton, b: 'master', p: 'se7enxweb/exponential-platform-v4x-dxp-skeleton', a: '--no-interaction'}
+          - {r: exponential-platform-v4x-dxp-skeleton, b: '4.6', p: 'se7enxweb/exponential-platform-v4x-dxp-skeleton', a: '--no-interaction'}
+          - {r: exponential-platform-dxp-starter, b: '2.x', p: 'se7enxweb/exponential-platform-dxp-skeleton:~2.0.0.0', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-dxp-starter, b: 'main', p: 'se7enxweb/exponential-platform-dxp-skeleton', a: '--no-interaction exponential-oss'}
+          - {r: exponential-platform-legacy-starter, b: 'main', p: 'se7enxweb/exponential-platform-legacy', a: '--no-interaction exponential-oss'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
+      - run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root mariadb:10.11 > /dev/null
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_USER=your_db_user -e POSTGRES_PASSWORD=your_db_password -e POSTGRES_DB=your_db_name postgres:16 > /dev/null
+          for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' > /dev/null 2>&1 && break; sleep 2; done
+          docker exec db mariadb -uroot -proot -e "CREATE USER 'user'@'%' IDENTIFIED BY 'password'; CREATE USER 'your_db_user'@'%' IDENTIFIED BY 'your_db_password'; CREATE DATABASE exponential CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci; CREATE DATABASE your_db_name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci; GRANT ALL ON exponential.* TO 'user'@'%'; GRANT ALL ON your_db_name.* TO 'your_db_user'@'%'"
+          bash check/text.sh ${{ matrix.r }} ${{ matrix.b }} ${{ matrix.p }} ${{ matrix.a }}
