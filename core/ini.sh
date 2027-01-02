@@ -10,6 +10,8 @@ same(){ diff "$O/$1.list" "$O/$2.list" > "$O/d" && diff "$O/$1.env" "$O/$2.env" 
 use(){ cd "$1"; echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"' >> .env.local; plain php bin/console exponential:install "$W" --no-interaction; plain php bin/console cache:clear; plain php bin/console exponential:reindex; cd ..; }
 limit -1; plain composer create-project "$N" a; list a
 limit 1G; plain composer create-project "$N" b; list b; same a b; use b
+limit 128M; echo "== the project that stopped for lack of memory"; "${E[@]}" composer create-project "$N" d > "$O/x" 2>&1 < /dev/null && no "it did not stop" || echo "   stopped, memory errors: $(grep -c 'Allowed memory' "$O/x")"
+limit 1G; cd d; plain composer install; cd ..; list d; same a d; use d
 limit 128M; echo 'memory_limit = 1G' > "$HOME/php-settings/memory.ini"; E+=(PHP_INI_SCAN_DIR=":$HOME/php-settings"); echo "#### a folder of one's own: memory_limit $("${E[@]}" php -r 'echo ini_get("memory_limit");'), pdo_sqlite still loaded: $("${E[@]}" php -m | grep -c pdo_sqlite)"
 plain composer create-project "$N" c; list c; same a c; use c
 echo "RESULT $([ $bad = 0 ] && echo green || echo red)"; exit $bad
