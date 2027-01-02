@@ -19,7 +19,7 @@ plain php bin/console exponential:install "$WT" --no-interaction
 if [ $M = update ]; then
   if grep -q layouts-core <<< "$ALL" && grep -q '"netgen/layouts-core"' symfony.lock; then python3 -I -c "import json;d=json.load(open('symfony.lock'));d.pop('netgen/layouts-core');open('symfony.lock','w').write(json.dumps(d,indent=4)+chr(10))"; fi
   [[ $V = v1.2.* ]] && { python3 -I "$H/conflict.py" && echo "   the line conflict of composer.json changed"; }
-  plain composer update $ALL --with-dependencies
+  WD=--with-dependencies; [[ $V = v1.2.* ]] && WD=--with-all-dependencies; plain composer update $ALL $WD
   [[ $V = v1.2.* ]] || grep -q IbexaDoctrineMigrationsBundle config/bundles.php || { python3 -I "$H/line.py" && echo "   the line of the bundle added"; }
 fi
 plain php bin/console cache:clear
