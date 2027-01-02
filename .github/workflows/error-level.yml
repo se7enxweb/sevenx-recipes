@@ -1,37 +1,23 @@
-name: The error level while the container is loaded
+name: The console with php.ini-development
 on:
   push:
     branches: [synergy-error-level-2027-01-02]
 permissions:
   contents: read
-env:
-  COMPOSER_NO_AUDIT: '0'
 jobs:
-  test:
-    name: PHP ${{ matrix.php }}
+  console:
+    name: console PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.4']
+        php: ['8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
         with: {path: trial, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: se7enxweb/synergy, ref: '5.4', path: synergy, persist-credentials: false}
       - uses: shivammathur/setup-php@v2
-        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'intl, mbstring, xml, dom', tools: composer}
-      - name: the test fails without the correction and passes with it
-        run: |
+        with: {php-version: '${{ matrix.php }}', ini-file: development, coverage: none, ini-values: 'memory_limit=2G, date.timezone=UTC', extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', tools: composer}
+      - run: |
           composer config -g github-oauth.github.com "${{ github.token }}"
-          mkdir app && cd app
-          printf '%s' '{"name":"acme/app","minimum-stability":"dev","prefer-stable":true,"repositories":[{"type":"path","url":"../synergy"}],"require":{"se7enxweb/synergy":"5.4.x-dev","phpunit/phpunit":"^9.6"}}' > composer.json
-          composer update --no-interaction --no-progress 2>&1 | tail -15
-          T=../synergy/src/Symfony/Component/HttpKernel/Tests/KernelTest.php
-          run(){ php -d error_reporting=-1 vendor/bin/phpunit --no-configuration --colors=never "$@" $T; }
-          git -C ../synergy apply "$PWD/../trial/check/syn-2-test.patch"
-          echo "== test without the correction"; if run --filter OnlyRemovesWarnings; then echo "unexpected: passed"; exit 1; fi
-          git -C ../synergy apply "$PWD/../trial/check/syn-1-fix.patch"
-          echo "== test with the correction"; run --filter OnlyRemovesWarnings
-          echo "== whole KernelTest"; run
+          bash trial/check/console.sh v1.1.0.22
