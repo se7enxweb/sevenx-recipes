@@ -1,0 +1,8 @@
+<?php // editors.php <address> <outputs...>: is the content that was reported as published there, complete and in the index?
+require __DIR__ . '/con.php'; $d = con($argv[1]); $d->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$n = there($d, 'ibexa_content'); [$c, $t, $f, $l] = $n ? ['ibexa_content', 'ibexa_content_tree', 'ibexa_content_field', 'ibexa_search_object_word_link'] : ['ezcontentobject', 'ezcontentobject_tree', 'ezcontentobject_attribute', 'ezsearch_object_word_link'];
+$ids = []; foreach (array_slice($argv, 2) as $file) { $j = json_decode((string) @file_get_contents($file), true); if (!$j) { echo "   no output of an editor: ", substr((string) @file_get_contents($file), 0, 300), "\n"; continue; } echo "   editor {$j['who']}: reported as published ", count($j['done']), ', errors ', json_encode($j['errors']), "\n"; array_push($ids, ...$j['done']); }
+$col = fn ($t) => array_key_exists('contentobject_id', $d->query("SELECT * FROM $t LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: []) ? 'contentobject_id' : 'content_id';
+$in = implode(',', $ids ?: [0]); $one = fn ($q) => (int) $d->query($q)->fetchColumn();
+echo '   in the database: published ', $one("SELECT COUNT(*) FROM $c WHERE status=1 AND id IN ($in)"), ', with a location ', $one("SELECT COUNT(DISTINCT {$col($t)}) FROM $t WHERE {$col($t)} IN ($in)"), ', with fields ', $one("SELECT COUNT(DISTINCT {$col($f)}) FROM $f WHERE {$col($f)} IN ($in)"), ', in the search index ', $one("SELECT COUNT(DISTINCT {$col($l)}) FROM $l WHERE {$col($l)} IN ($in)"), ' of ', count($ids), "\n";
+echo '   items of the editors in any state: ', $one("SELECT COUNT(*) FROM $c WHERE remote_id LIKE 'editor-%'"), ', published ', $one("SELECT COUNT(*) FROM $c WHERE remote_id LIKE 'editor-%' AND status=1"), "\n";
