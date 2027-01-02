@@ -5,6 +5,29 @@ on:
 permissions:
   contents: read
 jobs:
+  new:
+    name: new ${{ matrix.t }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {COMPOSER_NO_AUDIT: '0'}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {t: legacy, r: exponential-platform-legacy, b: 4.6.x, v: 4.6.x-dev, node: '20'}
+          - {t: skeleton, r: exponential-platform-v4x-dxp-skeleton, b: '4.6', v: dev-4.6, node: '22'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: 'se7enxweb/${{ matrix.r }}', ref: '${{ matrix.b }}', path: package, persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none, ini-values: 'memory_limit=-1, date.timezone=UTC', extensions: 'gd, intl, xsl, curl, mbstring, zip, sodium, pdo_sqlite, sqlite3', tools: 'composer:v2'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '${{ matrix.node }}'}
+      - run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          bash trial/first/run.sh ${{ matrix.t }} ${{ matrix.v }}
   old:
     name: ${{ matrix.r }} ${{ matrix.v }}
     runs-on: ubuntu-latest

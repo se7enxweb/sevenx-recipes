@@ -19,8 +19,8 @@ pages "before" -
 echo "#### the changed recipe is out"; sed -i "s#https://raw.githubusercontent.com/se7enxweb/sevenx-recipes/master/index.json#$new#" composer.json; git commit -qam endpoint; composer clear-cache > /dev/null 2>&1
 q composer install; state; q composer update se7enxweb/synergy; state; q composer reinstall se7enxweb/synergy; state; git add -A; git commit -qm updated --allow-empty; pages "after composer update" -
 composer recipes se7enxweb/synergy 2>&1 | grep -vE '^ *$' | head -12 | cut -c1-200
-echo "#### composer recipes:update, files unchanged"; composer recipes:update se7enxweb/synergy > "$W/x.txt" 2>&1; echo "exit $?"; grep -vE '^ *$' "$W/x.txt" | head -20 | cut -c1-200; state; git diff HEAD --stat | tail -8; pages "after recipes:update" must
-git reset -q --hard HEAD; git clean -fdq
+echo "#### composer recipes:update, files unchanged"; for k in se7enxweb/synergy se7enxweb/exponential-platform-dxp; do echo "-- $k"; composer recipes:update $k > "$W/x.txt" 2>&1; echo "exit $?"; grep -vE '^ *$' "$W/x.txt" | head -14 | cut -c1-200; state; git add -A; git commit -qm "$k" --allow-empty; done; git diff HEAD~2 --stat | tail -8; pages "after recipes:update" must
+git reset -q --hard HEAD~2; git clean -fdq
 echo "#### composer recipes:update, Kernel.php with an own method"; sed -i 's/^    use MicroKernelTrait;/&\n\n    public function ownMethod(): int\n    {\n        return 1;\n    }/' src/Kernel.php; php -l src/Kernel.php; git commit -qam own; composer recipes:update se7enxweb/synergy > "$W/x.txt" 2>&1; echo "exit $?"; grep -iE 'conflict|updated|error|could not' "$W/x.txt" | head; state; cat src/Kernel.php
 git reset -q --hard HEAD~1; git clean -fdq
 echo "#### the three files copied by hand from the recipe"; for f in $F; do cp "$W/trial/se7enxweb/synergy/5.4/$f" $f; done; pages "files copied" must
