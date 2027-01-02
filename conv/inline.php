@@ -6,7 +6,7 @@ $conf = static fn ($v) => '<ezconfig>' . implode('', array_map(static fn ($a, $b
 $in = static fn ($n, $x, $v) => "<eztemplateinline name=\"$n\"><ezcontent>$x</ezcontent>" . $conf($v) . '</eztemplateinline>'; $co = ['variant' => 'tip', 'title' => 'A title']; $ab = ['title' => 'Full name'];
 $C = [ // stored => expected
  'block' => ['<para>Text before ' . $in('callout', '<para>Text inside</para>', $co) . ' text after</para>', '<para>Text before </para><eztemplate name="callout"><ezcontent><para>Text inside</para></ezcontent>' . $conf($co) . '</eztemplate><para> text after</para>'],
- 'inline' => ['<para>Text before ' . $in('abbreviation', '<para>Text inside</para>', $ab) . ' text after</para>', '<para>Text before ' . $in('abbreviation', 'Text inside', $ab) . ' text after</para>'],
+ 'inline' => ['<para>Text before ' . $in('test_term', '<para>Text inside</para>', $ab) . ' text after</para>', '<para>Text before ' . $in('test_term', 'Text inside', $ab) . ' text after</para>'],
  'unknown' => ['<para>Text before ' . $in('not_defined_here', '<para>Text inside</para>', $ab) . ' text after</para>', null],
  'plain' => ['<para>Text before text after</para>', null],
 ];
@@ -24,6 +24,6 @@ $ids = json_decode(file_get_contents($argv[2]), true); $bad = 0;
 if ($argv[1] === 'state') { foreach ($ids as $n => $x) { echo $n, ' ', json_encode($rows($x[0])), "\n"; } exit; }
 if ($argv[1] === 'check') { foreach ($ids as $n => $x) { $r = $rows($x[0]); $want = $w($C[$n][1] ?? $C[$n][0]); $good = count($r) === 2; foreach ($r as $q) { $good = $good && $q['data_text'] === $want && $q['data_type_string'] === 'ibexa_richtext'; } echo $good ? '  good  ' : '  WRONG ', $n, $good ? '' : ' ' . json_encode($r), "\n"; $bad += $good ? 0 : 1; } exit($bad ? 1 : 0); }
 foreach ($ids as $n => $x) { $h = @file_get_contents('http://127.0.0.1:8080' . $x[1], false, stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 120]])); preg_match('#HTTP/\S+ (\d+)#', $http_response_header[0] ?? '', $m); $b = preg_match('#<main>(.*?)</main>#s', (string) $h, $q) ? trim(preg_replace('/\s+/', ' ', $q[1])) : 'no text part'; $t = trim(preg_replace('/\s+/', ' ', strip_tags($b)));
-    $d = new DOMDocument(); @$d->loadHTML('<?xml encoding="UTF-8">' . $b); $xp = new DOMXPath($d); $inP = $xp->query('//p[contains(., "Text before") and contains(., "Text inside")]')->length; $good = ($m[1] ?? '') === '200' && substr_count($t, 'Text before') === 1 && substr_count($t, 'text after') === 1 && ($n === 'plain' || $n === 'unknown' || substr_count($t, 'Text inside') === 1) && ($n !== 'block' || ($inP === 0 && strpos($t, 'A title') !== false)) && ($n !== 'inline' || $inP === 1);
+    $d = new DOMDocument(); @$d->loadHTML('<?xml encoding="UTF-8">' . $b); $xp = new DOMXPath($d); $inP = $xp->query('//p[contains(., "Text before") and contains(., "Text inside")]')->length; $good = ($m[1] ?? '') === '200' && substr_count($t, 'Text before') === 1 && substr_count($t, 'text after') === 1 && ($n === 'plain' || $n === 'unknown' || substr_count($t, 'Text inside') === 1) && ($n !== 'block' || ($inP === 0 && strpos($t, 'A title') !== false)) && ($n !== 'inline' || ($inP === 1 && strpos($b, '<dfn title="Full name">Text inside</dfn>') !== false));
     echo $good ? '  good  ' : '  WRONG ', $n, ' HTTP ', $m[1] ?? '?', ': ', substr($b, 0, 700), "\n"; $bad += $good ? 0 : 1; }
 exit($bad ? 1 : 0);

@@ -9,6 +9,8 @@ diff -r ../package/lib "vendor/$P/lib" && diff -r ../package/bundle "vendor/$P/b
 php bin/console exponential:install exponential-oss -n > "$O/x" 2>&1 && ok database || { no database; short "$O/x" 8; exit 1; }
 mkdir -p templates/inline_tag_test config/packages; echo '<main>{{ ibexa_render_field(content, "body") }}</main>' > templates/inline_tag_test/full.html.twig
 printf '%s\n' 'ibexa:' '    system:' '        default:' '            content_view:' '                full:' '                    inline_tag_test:' "                        template: 'inline_tag_test/full.html.twig'" '                        match:' '                            Identifier\ContentType: [inline_tag_test]' > config/packages/inline_tag_test.yaml
+echo '<dfn title="{{ params.title|default("") }}">{{ content|raw }}</dfn>' > templates/inline_tag_test/term.html.twig
+printf '%s\n' 'ibexa_fieldtype_richtext:' '    custom_tags:' '        test_term:' "            template: 'inline_tag_test/term.html.twig'" "            icon: '/bundles/ibexaicons/img/all-icons.svg#tag'" '            is_inline: true' '            attributes:' '                title:' '                    type: string' > config/packages/inline_tag_term.yaml
 php bin/console cache:clear > "$O/cc" 2>&1 && ok cache:clear || { no cache:clear; short "$O/cc" 8; exit 1; }
 php bin/console about 2>/dev/null | grep -E '^ *(Environment|Debug) ' ; php "$H/inline.php" create "$O/ids" || { no "texts stored"; exit 1; }
 nohup php -S 127.0.0.1:8080 -t public public/index.php > "$O/server" 2>&1 & for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 2; done
