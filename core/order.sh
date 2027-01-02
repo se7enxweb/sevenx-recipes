@@ -17,7 +17,7 @@ if [ "$NEW" ]; then N=${P%%:*}; W=src; [ $T = nexus ] && W=src12; plain composer
 echo "DATABASE_URL=\"$U?serverVersion=mariadb-$V&charset=utf8mb4\"" >> .env.local; grep -hE '^APP_ENV' .env .env.local
 plain php bin/console exponential:install $I --no-interaction
 logs(){ cat var/log/*.log 2>/dev/null | grep -E '\.(ERROR|CRITICAL|WARNING):' | grep -iE 'index|1020|Record has changed|SAVEPOINT' | grep -oE 'SQLSTATE\[[^]]*\]:? ?[^:]*: [0-9]+ [A-Za-z ]{0,70}|Unable to index[^{]{0,40}|Indexing [0-9]+ content items together failed' | sed -E 's/SAVEPOINT_?[A-Z0-9_]*/SAVEPOINT/g' | sort | uniq -c | sort -rn | head -6; for f in var/log/*.log; do [ -f "$f" ] && mv "$f" "$O/$(date +%s%N).log"; done; }
-if [ $T = legacy ]; then echo "-- the project gets its files, as INSTALL.md says"; plain yarn install; plain yarn build:dev; plain yarn ibexa:build; fi
+if [ $T = legacy ]; then echo "-- the project gets its files, as INSTALL.md says"; plain yarn install; plain yarn dev; plain yarn ibexa:build; fi
 echo "-- after the installation"; php "$H/index.php" "$U"; logs
 limit $L
 if [ "$NEW" ]; then echo "-- a new project, no update"
