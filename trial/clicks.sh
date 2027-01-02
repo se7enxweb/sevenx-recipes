@@ -12,5 +12,7 @@ PHP_CLI_SERVER_WORKERS=4 ENTRY=index.php php -S 127.0.0.1:8300 -t "$PWD/public" 
 mapfile -t ids < <(php "$H/trans.php" new 8); echo "contents: ${ids[*]}"; k=0
 go(){ echo "== $1: autosave $(php "$H/trans.php" autosave $2), base language $3"; NODE_PATH=$RUNNER_TEMP/pw/node_modules "$NODE24" "$H/click.js" http://127.0.0.1:8300 /admin "$O/pic" "${ids[$k]}" $3 "$1"; c=$?; echo "   result $c, $(php "$H/trans.php" show ${ids[$k]%/*})"; [ $c = 0 ] || grep -ahE 'request.CRITICAL' var/log/*.log 2>/dev/null | tail -1 | cut -c1-420; k=$((k+1)); }
 go 1-on-base on yes; go 2-on-nobase on no; go 3-off-base off yes; go 4-off-nobase off no; go 5-typed on typed
-F=vendor/se7enxweb/admin-ui/src/lib/View/Filter/ContentTranslateViewFilter.php; sed -i "s/^\( *\)'contentUpdateStruct' => \$contentUpdate,/&\n\1'struct' => \$contentUpdate,/" $F; echo "== with the option passed on"; grep -n "truct' =>" $F; php -l $F; run cache:clear php bin/console cache:clear
+T(){ case $V in v4*) return;; esac; echo "== test $1"; php "$O/../phpunit.phar" --bootstrap vendor/autoload.php "$H/ContentTranslateViewFilterTest.php" 2>&1 | tail -22 | cut -c1-260; }
+curl -sSLf -o "$O/../phpunit.phar" https://phar.phpunit.de/phpunit-11.phar; T 'as published'
+F=vendor/se7enxweb/admin-ui/src/lib/View/Filter/ContentTranslateViewFilter.php; sed -i "s/^\( *\)'contentUpdateStruct' => \$contentUpdate,/&\n\1'struct' => \$contentUpdate,/" $F; echo "== with the option passed on"; grep -n "truct' =>" $F; php -l $F; T 'with the option'; run cache:clear php bin/console cache:clear
 go 6-fixed-off-base off yes; go 7-fixed-off-nobase off no; go 8-fixed-typed on typed; kill $s
