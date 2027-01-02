@@ -298,8 +298,20 @@ jobs:
           echo "compared: $(wc -l < "$RUNNER_TEMP/access1") and $(wc -l < "$RUNNER_TEMP/access2") answers"
           diff "$RUNNER_TEMP/access1" "$RUNNER_TEMP/access2" | sed 's/^/access changed: /' || true
           # the field has no value to show: an empty block for it
+          head() { curl -s -m 120 "http://127.0.0.1:8081$1" | tr '\n' ' ' | grep -oE '<(meta|title)[^>]*>([^<]*</title>)?' | cut -c1-200; }
+          mkdir -p tests/DualKernel; cp ../trial/trial/field_blocks.php tests/DualKernel/
+          for page in / /fitness/why-track-your-workouts; do head "$page" > "$RUNNER_TEMP/head1$(basename "$page" | tr -d /)"; done
+          echo "field types before, exit: $(php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields1" 2>&1; echo $?)"
+          grep -v '^PASS' "$RUNNER_TEMP/fields1" | cut -c1-400 | sed 's/^/field types before: /' || true
           for file in $(find templates -path '*content/parts/content_fields.html.twig'); do printf '\n{%% block novaseometas_field %%}{%% endblock %%}\n' >> "$file"; echo "block added to $file"; done
           php bin/console cache:clear > /dev/null 2>&1
           look 'with a block for the field' "$path"
+          echo "field types after, exit: $(php tests/DualKernel/field_blocks.php fh_eng bold_eng bold_ger > "$RUNNER_TEMP/fields2" 2>&1; echo $?)"
+          grep -v '^PASS' "$RUNNER_TEMP/fields2" | cut -c1-400 | sed 's/^/field types after: /' || true
+          for page in / /fitness/why-track-your-workouts; do
+            name=head1$(basename "$page" | tr -d /); head "$page" > "$RUNNER_TEMP/head2"
+            sed "s#^#head of $page: #" "$RUNNER_TEMP/head2"
+            if [ -s "$RUNNER_TEMP/head2" ] && cmp -s "$RUNNER_TEMP/$name" "$RUNNER_TEMP/head2"; then echo "right: the head of $page is the same"; else echo "WRONG: the head of $page differs or is empty"; fi
+          done
           if [ "$(grep -c 'Quokkaberry second' "$RUNNER_TEMP/page")" -gt 0 ]; then echo "the page shows the content"; fi
           php ../trial/trial/content.php "$PWD" remove root
