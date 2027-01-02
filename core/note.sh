@@ -16,6 +16,9 @@ plain composer create-project se7enxweb/exponential-platform-nexus:1.3.0.22 p; c
 grep -hE '^APP_ENV' .env .env.local 2>/dev/null
 if [ $DB = sqlite ]; then echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"' >> .env.local; else echo 'DATABASE_URL="mysql://root:root@127.0.0.1:3306/nexus?serverVersion=10.11.0-MariaDB&charset=utf8mb4"' >> .env.local; fi
 plain php bin/console exponential:install exponential-media --no-interaction
+# the files of the website, as the guide of the installation says: an existing project has them
+plain yarn install
+plain yarn build:dev
 plain php bin/console cache:clear
 \cp "$H"/{legacy_editing,legacy_classes,legacy_content,edit_content,admin_pages}.php tests/DualKernel/
 echo "#### the fault of 1.3.0.22"

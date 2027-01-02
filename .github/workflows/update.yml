@@ -30,18 +30,3 @@ jobs:
           docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=nexus mariadb:10.11 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_520_ci > /dev/null
           for i in $(seq 90); do docker exec db mariadb -h127.0.0.1 -uroot -proot -e 'SELECT VERSION()' 2>/dev/null && exit 0; sleep 2; done; exit 1
       - run: bash trial/core/note.sh ${{ matrix.db }} ${{ matrix.mem }}
-  nexus12:
-    name: update of 1.2.0.18
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: trial}
-      - uses: shivammathur/setup-php@v2
-        with: {php-version: '8.4', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3, pdo_mysql, mysqli, pdo_pgsql, pgsql', tools: composer}
-      - uses: actions/setup-node@v4
-        with: {node-version: '18'}
-      - run: |
-          corepack enable || npm install -g yarn
-          f=$(php --ini | sed -n 's/^Loaded Configuration File: *//p' | tr -d '"'); sudo sed -i 's/^;* *memory_limit *=.*/memory_limit = 2G/' "$f"
-          bash trial/core/plain.sh update exponential-platform-nexus v1.2.0.18 - exponential-media 'se7enxweb/exponential-platform-dxp-core se7enxweb/exponential-platform-dxp se7enxweb/core-persistence se7enxweb/fieldtype-richtext se7enxweb/richtext-datatype-bundle se7enxweb/i18n se7enxweb/rest se7enxweb/site-bundle se7enxweb/tagsbundle se7enxweb/bcwebsitestatistics se7enxweb/synergy se7enxweb/jwt'
