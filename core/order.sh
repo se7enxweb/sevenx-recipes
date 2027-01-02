@@ -17,6 +17,7 @@ if [ "$NEW" ]; then N=${P%%:*}; W=src; [ $T = nexus ] && W=src12; plain composer
 echo "DATABASE_URL=\"$U?serverVersion=mariadb-$V&charset=utf8mb4\"" >> .env.local; grep -hE '^APP_ENV' .env .env.local
 plain php bin/console exponential:install $I --no-interaction
 logs(){ cat var/log/*.log 2>/dev/null | grep -E '\.(ERROR|CRITICAL|WARNING):' | grep -iE 'index|1020|Record has changed|SAVEPOINT' | grep -oE 'SQLSTATE\[[^]]*\]:? ?[^:]*: [0-9]+ [A-Za-z ]{0,70}|Unable to index[^{]{0,40}|Indexing [0-9]+ content items together failed' | sed -E 's/SAVEPOINT_?[A-Z0-9_]*/SAVEPOINT/g' | sort | uniq -c | sort -rn | head -6; for f in var/log/*.log; do [ -f "$f" ] && mv "$f" "$O/$(date +%s%N).log"; done; }
+if [ $T = legacy ]; then echo "-- the project gets its files, as INSTALL.md says"; plain yarn install; plain yarn build:dev; plain yarn ibexa:build; fi
 echo "-- after the installation"; php "$H/index.php" "$U"; logs
 limit $L
 if [ "$NEW" ]; then echo "-- a new project, no update"
@@ -37,9 +38,9 @@ fi
 echo "-- errors during the update"; logs
 php -S 127.0.0.1:8080 -t public > "$O/server" 2>&1 & sleep 3
 pages="/"; [ $T = legacy ] && pages="/ /admin/login /legacy_site/ /legacy_admin/user/login"
-for p in $pages; do s=$(curl -s -L -o "$O/page" -w '%{http_code}' "http://127.0.0.1:8080$p"); echo "   $p: HTTP $s, $(stat -c %s "$O/page") bytes"; [ "$s" = 200 ] || no "$p"; done
+for p in $pages; do s=$(curl -s -L -o "$O/page" -w '%{http_code}' "http://127.0.0.1:8080$p"); echo "   $p: HTTP $s, $(stat -c %s "$O/page") bytes"; [ "$s" = 200 ] || { no "$p"; grep -oE "<title>[^<]*" "$O/page" | head -1; }; done
 limit 2G
-if [ $T = legacy ]; then mkdir -p tests; cp -r "$GITHUB_WORKSPACE/src/tests/DualKernel" tests/; for i in 1 2 3 4 5 6 7 8; do php tests/DualKernel/symfony_content.php write "order-$i" "Lighthouse number $i" > "$O/w" 2>&1 || { tail -3 "$O/w" | cut -c1-300; no "content $i"; }; done; fi
+if [ $T = legacy ]; then mkdir -p tests; cp -r "$GITHUB_WORKSPACE/src/tests/DualKernel" tests/; for i in $(seq 150); do php tests/DualKernel/symfony_content.php write "order-$i" "Lighthouse number $i" > "$O/w" 2>&1 || { tail -3 "$O/w" | cut -c1-300; no "content $i"; }; done; fi
 echo "-- content published by the platform"; php "$H/index.php" "$U"; logs
 idx(){ c=0; n="$*"; yes yes 2>/dev/null | php bin/console exponential:reindex "$@" > "$O/r" 2>&1 || c=$?; echo "reindex $n: exit $c, $(grep -oE 'using .*process(es)?' "$O/r" | head -1), not indexed: $(grep -E 'not indexed' "$O/r" | sed 's/.*: //' | tr ',' '\n' | grep -c .)"; php "$H/index.php" "$U" | cut -c1-260; logs; }
 iso(){ docker exec db mariadb -uroot -proot -h127.0.0.1 -e "SET GLOBAL innodb_snapshot_isolation=$1; SELECT 'innodb_snapshot_isolation', @@GLOBAL.innodb_snapshot_isolation" | tail -1; }

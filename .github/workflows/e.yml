@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{t: legacy, l: 2G, n: '24'}, {t: legacy, l: 128M, n: '24'}, {t: nexus, l: 2G, n: '18'}, {t: legacy, l: new, n: '24'}, {t: nexus, l: new, n: '18'}]
+        j: [{t: legacy, l: 2G, n: '24'}, {t: legacy, l: 128M, n: '24'}]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
