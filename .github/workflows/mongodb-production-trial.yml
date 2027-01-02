@@ -194,5 +194,6 @@ jobs:
           file=config/packages/zz_shared_database.yaml
           printf '%s\n' 'ibexa:' '    shared_database:' '        opaque_field_types: [ezoption, ezmultioption, ezprice, ezsrrating]' > "$file"; php bin/console cache:clear > /dev/null; show types-named
           printf '%s\n' 'ibexa:' '    shared_database:' "        exponential_root: '%kernel.project_dir%/ezpublish_legacy'" > "$file"; php bin/console cache:clear > /dev/null; show root-named
+          printf '%s\n' 'ibexa:' '    shared_database:' "        exponential_root: '%kernel.project_dir%/ezpublish_legacy'" '        names: platform' > "$file"; php bin/console cache:clear > /dev/null; show root-and-names
           if grep -q ': 500,' "$RUNNER_TEMP/product-before" && ! grep -q ': 500,' "$RUNNER_TEMP/product-after" && grep -q ': 200, lines with its name: [1-9]' "$RUNNER_TEMP/product-after"; then echo "right: the product ended with an error and has a page now"; else echo "WRONG: the product"; failed=1; fi
           exit $failed
