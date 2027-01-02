@@ -1,0 +1,40 @@
+name: Custom tags in new projects, as an editor uses them
+on:
+  push:
+    branches: [custom-tags-editor-trial]
+permissions:
+  contents: read
+jobs:
+  editor:
+    name: Platform ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {n: '4.6', v: v4.6.23.18, ref: 0a9c32dccec3, bv: 4.0.1, c: '^4.0', php: '8.3', node: '20', a: /admin, new: '4.6.33.5'}
+          - {n: '5', v: v5.0.3.17, ref: 01c9017040d2, bv: 5.0.1, c: '^5.0', php: '8.4', node: '24', a: /admin, new: '5.0.11.3'}
+          - {n: '6', v: v6.0.0.4, ref: ff479e2299ba, bv: 6.0.1, c: '^6.0', php: '8.5', node: '24', a: /admin, new: '6.0.0.4'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: trial}
+      - uses: actions/checkout@v4
+        with: {repository: se7enxweb/exponential-platform-custom-tags-bundle, path: ct, fetch-depth: 0, persist-credentials: false}
+      - run: git -C ct checkout -q ${{ matrix.ref }}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none, extensions: 'gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3', ini-values: 'memory_limit=-1, date.timezone=UTC, opcache.jit=disable', tools: composer}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: A browser
+        run: |
+          mkdir "$RUNNER_TEMP/pw"; cd "$RUNNER_TEMP/pw"; npm init -y > /dev/null
+          { npm i playwright && npx playwright install --with-deps chromium; } > ../pw.log 2>&1 || { tail -25 ../pw.log; exit 1; }
+          echo "NODE24=$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: {node-version: '${{ matrix.node }}'}
+      - run: bash trial/trial/editor.sh ${{ matrix.v }} ${{ matrix.bv }} '${{ matrix.c }}' ${{ matrix.a }} ${{ matrix.new }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'pictures ${{ matrix.n }}', path: '${{ runner.temp }}/o/pic'}
