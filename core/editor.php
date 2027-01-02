@@ -1,7 +1,7 @@
 <?php // editor.php <name> <number> <start time>: one editor publishes own content, one item after the other; prints what the platform said
 use App\Kernel; use Symfony\Component\Dotenv\Dotenv;
 require getcwd() . '/vendor/autoload.php'; (new Dotenv())->bootEnv(getcwd() . '/.env');
-[, $who, $n, $at] = $argv; $k = new Kernel((string) $_SERVER['APP_ENV'], false); $k->boot(); $r = $k->getContainer()->get('ezpublish.api.repository');
+[, $who, $n, $at] = $argv; $k = new Kernel((string) $_SERVER['APP_ENV'], false); $k->boot(); $box = $k->getContainer(); $r = $box->get($box->has('ibexa.api.repository') ? 'ibexa.api.repository' : 'ezpublish.api.repository');
 $done = []; $err = [];
 $r->sudo(function ($r) use ($who, $n, $at, &$done, &$err) {
     $cts = $r->getContentTypeService(); $cs = $r->getContentService(); $type = $field = null;

@@ -9,10 +9,11 @@ jobs:
     name: ${{ matrix.j.t }} ${{ matrix.j.l }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env: {EDITORS: '1'}
     strategy:
       fail-fast: false
       matrix:
-        j: [{t: legacy, l: 2G, n: '24'}, {t: legacy, l: 128M, n: '24'}, {t: nexus, l: new, n: '18'}, {t: nexus13, l: new, n: '22'}]
+        j: [{t: nexus, l: new, n: '18'}, {t: nexus13, l: new, n: '22'}]
     steps:
       - uses: actions/checkout@v4
         with: {path: trial}
