@@ -27,7 +27,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
-use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -78,14 +77,15 @@ final class ContentTranslateViewFilterTest extends TestCase
             }
         );
 
-        $request = new Request([], [], [
+        $event = new FilterViewBuilderParametersEvent(new Request([], [], [
             'contentId' => 41,
             'toLanguageCode' => 'ger-DE',
             'fromLanguageCode' => $baseLanguageCode,
-        ]);
-        $parameters = new ParameterBag([
-            '_controller' => 'Ibexa\Bundle\AdminUi\Controller\ContentEditController::translateAction',
-        ]);
+        ]));
+        $event->getParameters()->set(
+            '_controller',
+            'Ibexa\Bundle\AdminUi\Controller\ContentEditController::translateAction'
+        );
 
         (new ContentTranslateViewFilter(
             $contentService,
@@ -93,9 +93,9 @@ final class ContentTranslateViewFilterTest extends TestCase
             $contentTypeService,
             $formFactory,
             $this->createMock(UserLanguagePreferenceProviderInterface::class)
-        ))->handleContentTranslateForm(new FilterViewBuilderParametersEvent($parameters, $request));
+        ))->handleContentTranslateForm($event);
 
-        self::assertSame($form, $parameters->get('form'));
+        self::assertSame($form, $event->getParameters()->get('form'));
         self::assertInstanceOf(ContentTranslationData::class, $resolved['data']);
         self::assertSame($resolved['data'], $resolved['struct']);
         self::assertSame('ger-DE', $resolved['languageCode']);
