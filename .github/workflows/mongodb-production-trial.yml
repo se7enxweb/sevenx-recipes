@@ -1,0 +1,187 @@
+name: New installations on MongoDB in production
+
+# Complete new installations of the released projects with the released packages, APP_ENV=prod. One job at a time.
+
+on:
+  push:
+    branches: [mongodb-production-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mongodb-production-trial
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  site:
+    name: ${{ matrix.project }} ${{ matrix.version }}, MongoDB ${{ matrix.mongodb }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { project: nexus, version: v6.0.0.5, mongodb: '5.0', type: exponential-media, admin: adminui }
+    env:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+      COMPOSER_NO_INTERACTION: '1'
+      COMPOSER_MEMORY_LIMIT: '-1'
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: trial }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mongodb, gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, sodium, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1, date.timezone=UTC, opcache.jit=disable
+          coverage: none
+          tools: composer
+      - name: The security check of Composer stays on
+        # setup-php switches it off
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+      - name: Start a replica set with one member
+        run: |
+          docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+          cat > "$RUNNER_TEMP/mongo.sh" <<'S'
+          #!/usr/bin/env bash
+          # mongo.sh <database> <script>
+          docker exec replica sh -c '$(command -v mongosh || command -v mongo) --quiet "$1" --eval "$2"' sh "$1" "$2"
+          S
+          mongo() { bash "$RUNNER_TEMP/mongo.sh" "$@"; }
+          for try in $(seq 60); do mongo admin 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
+          mongo admin 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+          for try in $(seq 60); do [ "$(mongo admin 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
+          [ "$(mongo admin 'db.hello().isWritablePrimary')" = true ]
+          echo "MongoDB $(mongo admin 'db.version()')"
+
+      - name: The released project with the newest released packages
+        run: |
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          composer create-project --no-install --no-scripts --no-progress \
+            se7enxweb/exponential-platform-${{ matrix.project }} site ${{ matrix.version }}
+          cd site
+          {
+            echo 'DATABASE_URL="mongodb://127.0.0.1:27017/site"'
+            echo "APP_SECRET=$(openssl rand -hex 16)"
+            echo APP_ENV=prod
+            echo APP_DEBUG=0
+          } >> .env.local
+          composer update --no-progress --no-scripts 'se7enxweb/*' --with-dependencies 2>&1 | grep -vE '^  - (Downloading|Installing|Syncing)'
+          # the library Exponential uses, as the guide says
+          composer require --no-progress --no-scripts mongodb/mongodb
+          composer show | grep -E '^(mongodb/|se7enxweb/)' | cut -c1-90
+          composer show se7enxweb/exponential-platform-dxp-core --format=json | jq -e '.versions[0] == "v6.0.0.11"'
+          composer audit || true
+          php bin/install-legacy-links
+
+      - name: The environment, and the check before an installation
+        working-directory: site
+        run: |
+          php bin/console cache:clear
+          php bin/console about | grep -E 'Environment|Debug|PHP  '
+          code=0; php bin/console exponential:database:check --for-installation || code=$?
+          echo "exponential:database:check --for-installation: exit status $code"
+
+      - name: The installation as a user starts it
+        id: install
+        working-directory: site
+        run: |
+          php bin/console ezpublish:legacy:assets_install --symlink --relative --force public
+          php bin/console exponential:install ${{ matrix.type }} --no-interaction | tee "$RUNNER_TEMP/install.txt"
+
+      - name: The installation again changes nothing
+        working-directory: site
+        run: |
+          # dbHash is a checksum of every collection, made by the server
+          hashes() { bash "$RUNNER_TEMP/mongo.sh" site 'var c = db.runCommand({ dbHash: 1 }).collections; Object.keys(c).sort().forEach(function (n) { print(n + " " + c[n] + " " + db[n].countDocuments({})) })'; }
+          hashes > "$RUNNER_TEMP/before"
+          echo "collections: $(wc -l < "$RUNNER_TEMP/before"), documents: $(awk '{ n += $3 } END { print n }' "$RUNNER_TEMP/before")"
+          [ "$(awk '{ n += $3 } END { print n }' "$RUNNER_TEMP/before")" -gt 500 ]
+          for type in ${{ matrix.type }} exponential-oss; do
+            code=0; php bin/console exponential:install "$type" --no-interaction || code=$?
+            echo "exponential:install $type again: exit status $code"
+            hashes > "$RUNNER_TEMP/after"
+            if diff "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"; then echo "nothing was changed"; else failed=1; fi
+          done
+          exit "${failed:-0}"
+
+      - name: The check of the database
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: site
+        run: |
+          code=0; php bin/console exponential:database:check || code=$?
+          echo "exponential:database:check: exit status $code"
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Project scripts and front-end assets for production
+        id: assets
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: site
+        run: |
+          php bin/console assets:install --symlink --relative public
+          php bin/console ezpublish:legacybundles:install_extensions --relative
+          if [ '${{ matrix.project }}' = nexus ]; then php bin/console ngsite:symlink:project; fi
+          php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php | tail -n 5
+          corepack enable || npm install -g yarn
+          yarn install --non-interactive | tail -n 3
+          composer run-script ibexa-assets | tail -n 5
+          if [ '${{ matrix.project }}' = nexus ]; then yarn build:prod | tail -n 5; else yarn build | tail -n 3; yarn ibexa:build | tail -n 3; fi
+          php bin/console cache:clear
+
+      - name: The pages of the site
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        working-directory: site
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8081 -t public public/index.php > var/server.log 2>&1 &
+          # a server of its own that hands out files, as Apache, nginx and Velocity do
+          nohup php -S 127.0.0.1:8082 -t public > var/files.log 2>&1 &
+          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8081/ && break; sleep 2; done
+          if [ '${{ matrix.project }}' = nexus ]; then bash ../trial/trial/pages.sh; fi
+          for path in / /legacy_site/ /legacy_site/content/view/full/2 /legacy_admin/user/login; do
+            code=$(curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code}' "http://127.0.0.1:8081$path")
+            echo "$path: HTTP $code, $(stat -c %s "$RUNNER_TEMP/page") bytes, $(tr '\n' ' ' < "$RUNNER_TEMP/page" | grep -oiE '<title>[^<]*' | head -n 1 | cut -c8-120)"
+            [ "$code" = 200 ] || failed=1
+          done
+          exit "${failed:-0}"
+
+      - name: Create, publish, find and remove
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        working-directory: site
+        run: |
+          php ../trial/trial/content.php "$PWD" create | tee "$RUNNER_TEMP/content.txt"
+          path=/content/location/$(awk '/^location/ { print $2 }' "$RUNNER_TEMP/content.txt")
+          [[ $path =~ ^/content/location/[0-9]+$ ]] || path=missing
+          page() { curl -s -L -m 120 -o "$RUNNER_TEMP/page" -w '%{http_code} %{url_effective}' "http://127.0.0.1:8081$1"; }
+          address=$(page "$path"); echo "its page: $address"
+          [ "${address%% *}" = 200 ] && grep -q 'Quokkaberry second' "$RUNNER_TEMP/page"
+          php ../trial/trial/content.php "$PWD" remove
+          address=$(page "$path"); echo "its page after the removal: $address"
+          [ "${address%% *}" = 404 ]
+
+      - name: Sign in to the administration and open its pages
+        if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
+        working-directory: site
+        run: python3 -I ../trial/trial/crawl.py http://127.0.0.1:8081 ${{ matrix.admin }}
+
+      - name: The logs of production have no error
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: site
+        run: |
+          ls -la var/log || true
+          grep -hE '"level_name":"(CRITICAL|ERROR|EMERGENCY|ALERT)|\.(CRITICAL|ERROR|EMERGENCY|ALERT):' var/log/*.log 2>/dev/null | cut -c1-900 > "$RUNNER_TEMP/errors" || true
+          grep -iE 'fatal|uncaught' var/server.log 2>/dev/null | cut -c1-900 >> "$RUNNER_TEMP/errors" || true
+          # a page that is not there is logged as an error; the pages above count those
+          echo "pages not found: $(grep -c NotFoundHttpException "$RUNNER_TEMP/errors" || true)"
+          sed -i '/NotFoundHttpException/d' "$RUNNER_TEMP/errors"
+          cat ezpublish_legacy/var/log/error.log ezpublish_legacy/var/*/log/error.log 2>/dev/null | cut -c1-400 | grep -vE '^\[|^$' | sort | uniq -c | sort -rn | head -n 20 | sed 's/^/log of Exponential: /' || true
+          cut -c1-600 "$RUNNER_TEMP/errors" | sort | uniq -c | sort -rn | head -n 25
+          echo "errors: $(wc -l < "$RUNNER_TEMP/errors")"
+          [ ! -s "$RUNNER_TEMP/errors" ]
